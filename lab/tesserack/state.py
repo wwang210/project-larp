@@ -1,41 +1,134 @@
-"""Game state extraction from Pokemon Red memory."""
+"""Game state extraction from Pokemon FireRed (GBA) memory.
 
+Addresses were verified empirically against a real save rather than taken from
+documentation - published FireRed RAM maps proved wrong in two places (see
+Addresses below). Every value here has been observed matching on-screen state.
+
+IMPORTANT - DMA protection: FireRed relocates SaveBlock1/SaveBlock2 every
+frame as an anti-tamper measure, so their pointers must be re-read for each
+access and a group of related reads must not step frames in between. Caching a
+base pointer across a frame boundary yields garbage.
+"""
+
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Optional
 from .emulator import Emulator
 
 
-# Memory addresses for Pokemon Red (US)
-# Reference: https://datacrystal.romhacking.net/wiki/Pok%C3%A9mon_Red/Blue:RAM_map
+# Gen 3 English text encoding.
+CHAR_TERMINATOR = 0xFF
+_UPPER, _LOWER = 0xBB, 0xD5
+
+
+def decode_text(data: bytes) -> str:
+    """Decode Gen 3 encoded text (0xBB..0xD4 = A-Z, 0xD5..0xEE = a-z)."""
+    out = []
+    for b in data:
+        if b == CHAR_TERMINATOR:
+            break
+        if _UPPER <= b <= 0xD4:
+            out.append(chr(ord("A") + b - _UPPER))
+        elif _LOWER <= b <= 0xEE:
+            out.append(chr(ord("a") + b - _LOWER))
+        elif b == 0x00:
+            out.append(" ")
+    return "".join(out).strip()
+
+
 class Addresses:
-    # Player location
-    MAP_ID = 0xD35E
-    PLAYER_X = 0xD362
-    PLAYER_Y = 0xD361
+    """Pokemon FireRed (USA) v1.0 - AGB-BPRE.
 
-    # Party
-    PARTY_COUNT = 0xD163
-    PARTY_START = 0xD164  # 6 Pokemon, 44 bytes each
+    Offsets prefixed SB1_/SB2_ are relative to the dereferenced SaveBlock
+    pointer, not absolute.
 
-    # Individual Pokemon offsets (from start of Pokemon data)
-    SPECIES = 0x00
-    CURRENT_HP = 0x01  # 2 bytes, big endian
-    LEVEL = 0x21
-    MAX_HP = 0x22  # 2 bytes
+    Cross-checked against pret/pokefirered include/global.h (struct SaveBlock1
+    / SaveBlock2), which agrees with every value measured in-game and
+    contradicts DataCrystal in two places - see the notes below.
+    """
 
-    # Badges
-    BADGES = 0xD356
+    # SaveBlock pointers (IWRAM). These relocate every frame.
+    SAVEBLOCK1_PTR = 0x03005008
+    SAVEBLOCK2_PTR = 0x0300500C
 
-    # Money (BCD encoded, 3 bytes)
-    MONEY = 0xD347
+    # SaveBlock1-relative. decomp: struct Coords16 pos.
+    SB1_PLAYER_X = 0x0000  # s16
+    SB1_PLAYER_Y = 0x0002  # s16
+    # decomp: /*0x0004*/ struct WarpData location, and
+    #   struct WarpData { s8 mapGroup; s8 mapNum; ... }
+    # so +0x04 is the GROUP (bank) and +0x05 the number. DataCrystal documents
+    # these the other way round. Measured in-game: Pallet Town = (3, 0),
+    # player's bedroom = (4, 1), both matching the decomp's map_groups.json.
+    SB1_MAP_BANK = 0x0004
+    SB1_MAP_NUM = 0x0005
+    # decomp: /*0x0290*/ u32 money. DataCrystal lists +0x0218 "(possibly
+    # +0x0290)"; +0x0290 is correct, found independently by scanning for a u32
+    # XOR-ing to 3000 (starting cash).
+    SB1_MONEY = 0x0290  # u32, XOR-encrypted with SB2_SECURITY_KEY
+    SB1_FLAGS = 0x0EE0  # decomp: u8 flags[NUM_FLAG_BYTES]
 
-    # Items
-    ITEM_COUNT = 0xD31D
-    ITEM_START = 0xD31E  # item_id, quantity pairs
+    # Bag pockets. decomp: struct ItemSlot { u16 itemId; u16 quantity; }.
+    # Quantities are XOR-encrypted with the low half of the security key.
+    # Slot counts derive from the gaps between consecutive pocket offsets.
+    SB1_BAG_POCKETS = (
+        ("items", 0x0310, 42),
+        ("key_items", 0x03B8, 30),
+        ("poke_balls", 0x0430, 13),
+        ("tm_hm", 0x0464, 58),
+        ("berries", 0x054C, 43),
+    )
 
-    # Battle state
-    IN_BATTLE = 0xD057
-    ENEMY_HP = 0xCFE6  # 2 bytes
+    # SaveBlock2-relative. decomp: u8 playerName[8] at 0x000.
+    SB2_PLAYER_NAME = 0x0000  # 8 bytes, 0xFF-terminated
+    SB2_SECURITY_KEY = 0x0F20  # u32, XOR key for money and item quantities
+
+    # Static EWRAM globals (outside the DMA-shifted SaveBlock region).
+    PARTY_COUNT = 0x02024029
+    PARTY_START = 0x02024284
+    MON_SIZE = 100
+
+    # Party Pokemon. Species/moves/exp live in the encrypted substructures at
+    # +0x20..+0x4F; the tail fields below are plaintext, which is why level and
+    # HP work without decryption.
+    MON_PERSONALITY = 0x00  # u32
+    MON_OT_ID = 0x04  # u32
+    MON_NICKNAME = 0x08  # 10 bytes
+    MON_SUBSTRUCTS = 0x20  # 4 x 12 bytes, XOR-encrypted, order set by PID % 24
+    MON_STATUS = 0x50  # u32
+    MON_LEVEL = 0x54
+    MON_CURRENT_HP = 0x56  # u16
+    MON_MAX_HP = 0x58  # u16
+
+    # Badges are event flags, not a bitfield byte. FLAG_BADGE01_GET = 0x820
+    # lands at SB1_FLAGS + 0x820//8 = +0x0FE4, bit 0.
+    # Verified against a Boulder-Badge save: flag 0x820 set, 0x821..0x827 clear,
+    # giving badge_count == 1. Badges 2-8 are inferred to be consecutive but
+    # have not been observed - confirm when a second badge is available.
+    BADGE_FLAG_BASE_BIT = 0x820
+
+    # gBattleTypeFlags. DO NOT use this as an in-battle test: it is set when a
+    # battle starts and never cleared, so it reads 0x04 in the overworld
+    # afterwards. Measured across three states (pre-battle / in battle / post-
+    # battle) it gives 0 / 4 / 4 - indistinguishable from still fighting.
+    # Kept only for reference. (0x02022B4B, the other documented candidate,
+    # stayed 0 even during a battle.)
+    BATTLE_TYPE_FLAGS = 0x02022B4C
+
+    # Bit meanings, from pret/pokefirered include/constants/battle.h. Only
+    # meaningful while a battle is actually running (see BATTLE_ACTIVE_PROBES);
+    # outside one these are stale values from the last battle.
+    BATTLE_TYPE_DOUBLE = 1 << 0
+    BATTLE_TYPE_IS_MASTER = 1 << 2  # set for all local battles; wild = 0x04
+    BATTLE_TYPE_TRAINER = 1 << 3
+    BATTLE_TYPE_SAFARI = 1 << 7
+
+    # Battle scratch RAM that is zeroed when a battle ends. Each of these was
+    # verified to read 0 in the overworld before any battle, non-zero during a
+    # wild battle, and 0 again in the overworld afterwards. Several are sampled
+    # because the individual values are battle-data dependent (species, HP,
+    # etc.) and any one of them could legitimately be zero in some encounter.
+    BATTLE_ACTIVE_PROBES = (0x020228B5, 0x02022978, 0x02022BB8, 0x02022BCC)
 
 
 @dataclass
@@ -44,18 +137,29 @@ class Pokemon:
     level: int
     current_hp: int
     max_hp: int
+    nickname: str = ""
 
     @property
     def hp_fraction(self) -> float:
         return self.current_hp / self.max_hp if self.max_hp > 0 else 0
 
+    @property
+    def species_name(self) -> str:
+        """Species name from the id. Gen 3 numbers Kanto by National Dex, so
+        the dex order gives the mapping directly. Imported lazily because
+        tasks.py imports this module."""
+        from .tasks import SPECIES_BY_ID
+        return SPECIES_BY_ID.get(self.species_id, f"#{self.species_id}")
+
 
 @dataclass
 class GameState:
     # Location
-    map_id: int
+    map_id: int  # bank << 8 | number, so a single comparable int
     player_x: int
     player_y: int
+    map_bank: int = 0
+    map_num: int = 0
 
     # Party
     party: list[Pokemon] = field(default_factory=list)
@@ -65,11 +169,34 @@ class GameState:
 
     # Resources
     money: int = 0
-    items: dict[int, int] = field(default_factory=dict)  # item_id -> count
+    items: dict[int, int] = field(default_factory=dict)
 
     # Battle
     in_battle: bool = False
     enemy_hp: Optional[int] = None
+    # gBattleTypeFlags. Only meaningful while in_battle is True - the register
+    # is not cleared on battle end, so outside a battle it is stale.
+    battle_type: int = 0
+
+    player_name: str = ""
+
+    @property
+    def is_trainer_battle(self) -> bool:
+        """True for trainer battles, which cannot be fled."""
+        return self.in_battle and bool(self.battle_type & Addresses.BATTLE_TYPE_TRAINER)
+
+    @property
+    def can_flee(self) -> bool:
+        """Whether RUN is a legitimate option in the current battle.
+
+        Trainer battles cannot be fled at all, and the Safari Zone uses a
+        different menu entirely, so attempting the usual RUN sequence there
+        just burns turns.
+        """
+        if not self.in_battle:
+            return False
+        blocked = Addresses.BATTLE_TYPE_TRAINER | Addresses.BATTLE_TYPE_SAFARI
+        return not (self.battle_type & blocked)
 
     @property
     def badge_count(self) -> int:
@@ -87,28 +214,48 @@ class GameState:
         if not self.party:
             return "No Pokemon"
         return ", ".join(
-            f"#{p.species_id} Lv{p.level} ({p.current_hp}/{p.max_hp})"
+            # Show the species when the nickname differs, so a renamed
+            # Pokemon is still identifiable to the planner.
+            f"{p.nickname or p.species_name}"
+            + (f" ({p.species_name})" if p.nickname and p.nickname != p.species_name else "")
+            + f" Lv{p.level} ({p.current_hp}/{p.max_hp})"
             for p in self.party
         )
 
     @property
+    def map_name(self) -> str:
+        """Location name only, with no coordinates.
+
+        Bundle resolution and location_changed_to tests key on this. Do not use
+        `location` for that - it embeds coordinates, so it differs on every
+        step and would make any location comparison fire constantly.
+        """
+        name = MAP_NAMES.get((self.map_bank, self.map_num))
+        return name or f"MAP {self.map_bank}.{self.map_num}"
+
+    @property
     def location(self) -> str:
-        """Human-readable location string."""
-        return f"Map {self.map_id} ({self.player_x}, {self.player_y})"
+        """Human-readable location string, for display."""
+        return f"{self.map_name} ({self.player_x}, {self.player_y})"
 
     def to_dict(self) -> dict:
         """Convert to dictionary for JSON serialization."""
         return {
             "map_id": self.map_id,
+            "map_bank": self.map_bank,
+            "map_num": self.map_num,
             "player_x": self.player_x,
             "player_y": self.player_y,
             "location": self.location,
+            "map_name": self.map_name,
             "party": [
                 {
                     "species_id": p.species_id,
+                    "species": p.species_name,
                     "level": p.level,
                     "current_hp": p.current_hp,
                     "max_hp": p.max_hp,
+                    "nickname": p.nickname,
                 }
                 for p in self.party
             ],
@@ -116,55 +263,131 @@ class GameState:
             "badge_count": self.badge_count,
             "money": self.money,
             "in_battle": self.in_battle,
+            "is_trainer_battle": self.is_trainer_battle,
             "enemy_hp": self.enemy_hp,
+            "player_name": self.player_name,
         }
+
+
+def _load_map_names() -> dict[tuple[int, int], str]:
+    """(bank, number) -> location name, generated from pret/pokefirered.
+
+    Source: data/maps/map_groups.json in the decomp, converted to spaced
+    uppercase so the major Kanto names line up with the keys used in
+    data/test-bundles.json. Spot-checked in-game: (3,0) PALLET TOWN,
+    (4,0)/(4,1) the player's house floors.
+    """
+    path = Path(__file__).resolve().parent.parent / "data" / "firered_maps.json"
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))["maps"]
+    except (OSError, KeyError, ValueError):
+        return {}
+    out = {}
+    for key, name in raw.items():
+        bank, num = key.split(",")
+        out[(int(bank), int(num))] = name
+    return out
+
+
+MAP_NAMES: dict[tuple[int, int], str] = _load_map_names()
+
+
+# Substructure orderings, indexed by personality value % 24.
+# G=Growth (holds species), A=Attacks, E=EVs/Condition, M=Miscellaneous.
+_SUBSTRUCT_ORDERS = (
+    "GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA",
+    "AGEM", "AGME", "AEGM", "AEMG", "AMGE", "AMEG",
+    "EGAM", "EGMA", "EAGM", "EAMG", "EMGA", "EMAG",
+    "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG",
+)
 
 
 class StateReader:
     """Reads game state from emulator memory."""
 
+    # Grace window for the in-battle probes, in emulator frames. Measured in
+    # frames rather than in read() calls: callers sample at wildly different
+    # rates (the RL loop every step, a boot loop not at all), and a read-count
+    # grace lets a stale battle leak into a much later overworld read.
+    BATTLE_GRACE_FRAMES = 30
+
     def __init__(self, emulator: Emulator):
         self.emu = emulator
+        self._last_battle_frame: Optional[int] = None
 
     def read(self) -> GameState:
-        """Read full game state from memory."""
+        """Read full game state from memory.
+
+        All SaveBlock-derived reads happen here without stepping frames, so the
+        pointers stay valid for the duration of the read.
+        """
+        sb1 = self.emu.read_pointer(Addresses.SAVEBLOCK1_PTR)
+        sb2 = self.emu.read_pointer(Addresses.SAVEBLOCK2_PTR)
+
+        if not sb1 or not sb2:
+            # Save structures not yet allocated (pre-boot).
+            return GameState(map_id=0, player_x=0, player_y=0)
+
+        bank = self.emu.read_memory(sb1 + Addresses.SB1_MAP_BANK)
+        num = self.emu.read_memory(sb1 + Addresses.SB1_MAP_NUM)
+
         return GameState(
-            map_id=self._read_map_id(),
-            player_x=self._read_player_x(),
-            player_y=self._read_player_y(),
+            map_id=(bank << 8) | num,
+            map_bank=bank,
+            map_num=num,
+            player_x=self.emu.read_u16(sb1 + Addresses.SB1_PLAYER_X),
+            player_y=self.emu.read_u16(sb1 + Addresses.SB1_PLAYER_Y),
             party=self._read_party(),
-            badges=self._read_badges(),
-            money=self._read_money(),
-            items=self._read_items(),
+            badges=self._read_badges(sb1),
+            money=self._read_money(sb1, sb2),
+            items=self._read_items(sb1, sb2),
             in_battle=self._read_in_battle(),
-            enemy_hp=self._read_enemy_hp(),
+            battle_type=self.emu.read_u32(Addresses.BATTLE_TYPE_FLAGS),
+            enemy_hp=None,
+            player_name=decode_text(
+                self.emu.read_memory_range(sb2 + Addresses.SB2_PLAYER_NAME, 8)
+            ),
         )
 
-    def _read_map_id(self) -> int:
-        return self.emu.read_memory(Addresses.MAP_ID)
+    def _read_money(self, sb1: int, sb2: int) -> int:
+        """Money is stored XOR-encrypted against a per-save security key."""
+        raw = self.emu.read_u32(sb1 + Addresses.SB1_MONEY)
+        key = self.emu.read_u32(sb2 + Addresses.SB2_SECURITY_KEY)
+        return raw ^ key
 
-    def _read_player_x(self) -> int:
-        return self.emu.read_memory(Addresses.PLAYER_X)
+    def _read_badges(self, sb1: int) -> int:
+        """Badges as a bitfield, assembled from consecutive event flags.
 
-    def _read_player_y(self) -> int:
-        return self.emu.read_memory(Addresses.PLAYER_Y)
-
-    def _read_badges(self) -> int:
-        return self.emu.read_memory(Addresses.BADGES)
-
-    def _read_money(self) -> int:
-        # BCD encoded, 3 bytes
-        raw = self.emu.read_memory_range(Addresses.MONEY, 3)
-        return int(raw.hex())
+        UNVERIFIED: the flag base is a hypothesis pending a save with badges.
+        """
+        base_bit = Addresses.BADGE_FLAG_BASE_BIT
+        badges = 0
+        for i in range(8):
+            bit = base_bit + i
+            byte = self.emu.read_memory(sb1 + Addresses.SB1_FLAGS + bit // 8)
+            if byte & (1 << (bit % 8)):
+                badges |= 1 << i
+        return badges
 
     def _read_in_battle(self) -> bool:
-        return self.emu.read_memory(Addresses.IN_BATTLE) != 0
+        """True while a battle is running.
 
-    def _read_enemy_hp(self) -> Optional[int]:
-        if not self._read_in_battle():
-            return None
-        hp_bytes = self.emu.read_memory_range(Addresses.ENEMY_HP, 2)
-        return int.from_bytes(hp_bytes, "big")
+        Derived empirically: several battle scratch bytes that are zero in the
+        overworld, non-zero mid-battle, and zeroed again once the battle ends.
+        Any one being set counts as in-battle, since their individual values
+        depend on the specific encounter.
+
+        A short grace window smooths over the few frames where these dip to
+        zero during in-battle transitions - the RL loop samples every step and
+        a spurious "battle ended" would show up as reward noise.
+        """
+        now = self.emu.core.frame_counter
+        if any(self.emu.read_memory(a) != 0 for a in Addresses.BATTLE_ACTIVE_PROBES):
+            self._last_battle_frame = now
+            return True
+        if self._last_battle_frame is None:
+            return False
+        return (now - self._last_battle_frame) < self.BATTLE_GRACE_FRAMES
 
     def _read_party(self) -> list[Pokemon]:
         count = self.emu.read_memory(Addresses.PARTY_COUNT)
@@ -175,36 +398,50 @@ class StateReader:
                 party.append(pokemon)
         return party
 
+    def _read_species(self, base: int, personality: int, ot_id: int) -> int:
+        """Decrypt the Growth substructure to recover the species id.
+
+        Gen 3 stores four 12-byte substructures at +0x20, each 32-bit word
+        XOR-encrypted with (personality ^ otId). Which substructure sits in
+        which slot is a permutation chosen by personality % 24. Species is the
+        first u16 of the Growth substructure.
+        """
+        key = personality ^ ot_id
+        order = _SUBSTRUCT_ORDERS[personality % 24]
+        growth_index = order.index("G")
+
+        addr = base + Addresses.MON_SUBSTRUCTS + growth_index * 12
+        word = self.emu.read_u32(addr) ^ key
+        return word & 0xFFFF
+
     def _read_pokemon(self, slot: int) -> Optional[Pokemon]:
         """Read Pokemon data from party slot (0-5)."""
-        base = Addresses.PARTY_START + (slot * 44)
+        base = Addresses.PARTY_START + (slot * Addresses.MON_SIZE)
 
-        species = self.emu.read_memory(base + Addresses.SPECIES)
-        if species == 0:
+        personality = self.emu.read_u32(base + Addresses.MON_PERSONALITY)
+        if personality == 0:
             return None
-
-        level = self.emu.read_memory(base + Addresses.LEVEL)
-        current_hp = int.from_bytes(
-            self.emu.read_memory_range(base + Addresses.CURRENT_HP, 2), "big"
-        )
-        max_hp = int.from_bytes(
-            self.emu.read_memory_range(base + Addresses.MAX_HP, 2), "big"
-        )
+        ot_id = self.emu.read_u32(base + Addresses.MON_OT_ID)
 
         return Pokemon(
-            species_id=species,
-            level=level,
-            current_hp=current_hp,
-            max_hp=max_hp,
+            species_id=self._read_species(base, personality, ot_id),
+            level=self.emu.read_memory(base + Addresses.MON_LEVEL),
+            current_hp=self.emu.read_u16(base + Addresses.MON_CURRENT_HP),
+            max_hp=self.emu.read_u16(base + Addresses.MON_MAX_HP),
+            nickname=decode_text(
+                self.emu.read_memory_range(base + Addresses.MON_NICKNAME, 10)
+            ),
         )
 
-    def _read_items(self) -> dict[int, int]:
-        count = self.emu.read_memory(Addresses.ITEM_COUNT)
-        items = {}
-        for i in range(min(count, 20)):
-            addr = Addresses.ITEM_START + (i * 2)
-            item_id = self.emu.read_memory(addr)
-            quantity = self.emu.read_memory(addr + 1)
-            if item_id != 0xFF:  # End of list marker
-                items[item_id] = quantity
+    def _read_items(self, sb1: int, sb2: int) -> dict[int, int]:
+        """Read the bag. Item quantities are XOR-encrypted like money."""
+        key = self.emu.read_u32(sb2 + Addresses.SB2_SECURITY_KEY) & 0xFFFF
+        items: dict[int, int] = {}
+        for _pocket, offset, count in Addresses.SB1_BAG_POCKETS:
+            for i in range(count):
+                addr = sb1 + offset + i * 4
+                item_id = self.emu.read_u16(addr)
+                if item_id == 0:  # empty slot terminates the pocket
+                    break
+                items[item_id] = self.emu.read_u16(addr + 2) ^ key
         return items

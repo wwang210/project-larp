@@ -243,7 +243,9 @@
     {#if gameState}
         <div class="state-bar">
             <span class="state-item">
-                <strong>Map:</strong> {gameState.map_id}
+                <!-- The lab sends a resolved map_name (e.g. "PEWTER CITY");
+                     fall back to the raw id for older/other backends. -->
+                <strong>Map:</strong> {gameState.map_name ?? gameState.map_id}
             </span>
             <span class="state-item">
                 <strong>Pos:</strong> ({gameState.player_x}, {gameState.player_y})

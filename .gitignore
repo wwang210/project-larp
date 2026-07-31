@@ -4,9 +4,14 @@ __pycache__/
 .env
 *.gb
 *.gbc
+*.gba
 *.sav
 *.state
 *.ram
+
+# ROMs (not distributable)
+lab/roms/*
+!lab/roms/README.md
 models/*.gguf
 saves/
 ClaudePlaysPokemonStarter/
@@ -27,3 +32,6 @@ data/walkthrough-raw.json
 data/prima-guide.pdf
 data/prima-pages/
 data/extractions/
+
+# Claude Code machine-local settings
+.claude/settings.local.json

@@ -1,9 +1,10 @@
 <script>
     import { onMount, onDestroy } from 'svelte';
     import { get } from 'svelte/store';
-    import { Play, Pause, RotateCcw, Save, FolderOpen, FastForward, SkipForward, ChevronDown, Download, Upload, Check, Loader } from 'lucide-svelte';
+    import { Play, Pause, RotateCcw, Save, FolderOpen, FastForward, SkipForward, ChevronDown, Download, Upload, Check, Loader, Wifi } from 'lucide-svelte';
     import LabCanvas from './LabCanvas.svelte';
     import ModeToggle from './ModeToggle.svelte';
+    import RemoteLabView from './RemoteLabView.svelte';
     import HyperparamsPopover from './HyperparamsPopover.svelte';
     import MetricsChart from './MetricsChart.svelte';
     import RewardBar from './RewardBar.svelte';
@@ -44,6 +45,12 @@
 
     // Mode: 'play' (LLM) or 'train' (RL)
     $: mode = $labMode === 'purerl' ? 'train' : 'play';
+
+    // Remote mode: watch an experiment running in the Python lab (lab/) instead
+    // of the in-browser emulator. The lab drives a GBA core that binjgb cannot,
+    // so this is the only way to view a FireRed run from the app.
+    let remoteMode = false;
+    let remoteUrl = 'ws://localhost:8765';
 
     // LLM model state for Play mode
     let modelLoading = false;
@@ -368,9 +375,28 @@
     <!-- Header -->
     <header class="lab-header">
         <div class="header-left">
-            <ModeToggle {mode} disabled={isRunning} on:change={handleModeChange} />
+            <ModeToggle {mode} disabled={isRunning || remoteMode} on:change={handleModeChange} />
 
-            {#if mode === 'train'}
+            <button
+                class="header-btn remote-toggle"
+                class:active={remoteMode}
+                on:click={() => (remoteMode = !remoteMode)}
+                title="Remote lab - watch an experiment running in lab/ over WebSocket"
+            >
+                <Wifi size={16} />
+                <span>Remote</span>
+            </button>
+
+            {#if remoteMode}
+                <input
+                    class="remote-url"
+                    bind:value={remoteUrl}
+                    spellcheck="false"
+                    title="WebSocket address of the lab server"
+                />
+            {/if}
+
+            {#if mode === 'train' && !remoteMode}
                 <!-- Algorithm Dropdown -->
                 <div class="algorithm-dropdown">
                     <button
@@ -405,6 +431,9 @@
         </div>
 
         <div class="header-right">
+            <!-- These drive the in-browser lab; in remote mode the Python
+                 harness owns the run, and RemoteLabView sends pause/resume. -->
+            {#if !remoteMode}
             <label class="header-btn autosave-toggle" title="Auto-save every 30s while running">
                 <input type="checkbox" bind:checked={autosaveEnabled} />
                 <span>Auto</span>
@@ -474,9 +503,15 @@
                     <span>Run</span>
                 {/if}
             </button>
+            {/if}
         </div>
     </header>
 
+    {#if remoteMode}
+        <div class="remote-wrapper">
+            <RemoteLabView wsUrl={remoteUrl} />
+        </div>
+    {:else}
     <!-- Main Content -->
     <div class="main-content">
         <!-- Game Column (60%) -->
@@ -690,6 +725,7 @@
                 <span class="progress-label">{$completionPercentage}% complete</span>
             </div>
         </div>
+    {/if}
     {/if}
 </div>
 
@@ -996,6 +1032,29 @@
     }
 
     /* Main Content */
+    .remote-wrapper {
+        flex: 1;
+        min-height: 0;
+        padding: 12px;
+        display: flex;
+    }
+
+    .remote-toggle.active {
+        background: var(--accent-primary);
+        color: white;
+    }
+
+    .remote-url {
+        background: var(--bg-input);
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        color: var(--text-primary);
+        font-family: ui-monospace, monospace;
+        font-size: 11px;
+        padding: 5px 8px;
+        width: 190px;
+    }
+
     .main-content {
         flex: 1;
         display: flex;

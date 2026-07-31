@@ -1,39 +1,102 @@
-"""PyBoy emulator wrapper for Pokemon Red."""
+"""mGBA emulator wrapper for Pokemon FireRed (GBA).
+
+Replaces the previous PyBoy wrapper. The public API is kept identical so
+harness.py and state.py are unaffected, with GBA-specific additions:
+the L/R shoulder buttons and 16/32-bit reads for pointer chasing.
+
+Requires the native mGBA library (libmgba.so.0.10) alongside the `mgba`
+Python bindings - see lab/Dockerfile. The wheel does not bundle it.
+"""
 
 from pathlib import Path
 from typing import Optional
 import numpy as np
 
 try:
-    from pyboy import PyBoy
-except ImportError:
-    raise ImportError("PyBoy not installed. Run: pip install pyboy")
+    import mgba.core
+    import mgba.image
+    import mgba.log
+    from mgba import ffi
+    from mgba.gba import GBA
+except ImportError as e:
+    raise ImportError(
+        "mgba not installed, or libmgba.so.0.10 is missing. "
+        "Run the lab in Docker: docker build -t tesserack-lab:gba lab/"
+    ) from e
+
+# mGBA logs cartridge/BIOS chatter to stderr on every boot.
+mgba.log.silence()
+
+
+# Button name -> GBA key index. add_keys/clear_keys take indices, not masks.
+KEYS = {
+    "a": GBA.KEY_A,
+    "b": GBA.KEY_B,
+    "start": GBA.KEY_START,
+    "select": GBA.KEY_SELECT,
+    "up": GBA.KEY_UP,
+    "down": GBA.KEY_DOWN,
+    "left": GBA.KEY_LEFT,
+    "right": GBA.KEY_RIGHT,
+    "l": GBA.KEY_L,
+    "r": GBA.KEY_R,
+}
 
 
 class Emulator:
-    """Wrapper around PyBoy for Pokemon Red."""
+    """Wrapper around mGBA for Pokemon FireRed."""
 
     def __init__(
         self,
         rom_path: str | Path,
         headless: bool = True,
-        speed: int = 0,  # 0 = uncapped
+        speed: int = 0,
+        load_save: bool = True,
     ):
         self.rom_path = Path(rom_path)
         if not self.rom_path.exists():
             raise FileNotFoundError(f"ROM not found: {self.rom_path}")
 
-        window_type = "null" if headless else "SDL2"
-        self.pyboy = PyBoy(
-            str(self.rom_path),
-            window=window_type,
-        )
-        self.pyboy.set_emulation_speed(speed)
+        # headless/speed are accepted for config compatibility with the old
+        # PyBoy wrapper. The mGBA bindings are always headless and uncapped.
+        self.headless = headless
+        self.speed = speed
+
+        self.core = mgba.core.load_path(str(self.rom_path))
+        if self.core is None:
+            raise RuntimeError(f"mGBA failed to load ROM: {self.rom_path}")
+
+        # Video buffer must be attached before reset or frames render nowhere.
+        # Held on self so it is not garbage collected out from under the core.
+        self._image = mgba.image.Image(*self.core.desired_video_dimensions())
+        self.core.set_video_buffer(self._image)
+
+        # Attach the cartridge battery save sitting next to the ROM, the same
+        # way real hardware or a desktop emulator would. Without this the game
+        # boots to a brand new file and any progress in the .sav is invisible.
+        # Must happen before reset so the save is present when the game reads it.
+        if load_save:
+            self.core.autoload_save()
+
+        self.core.reset()
+
+    # ---------- identity ----------
+
+    @property
+    def game_code(self) -> str:
+        """Cartridge game code, e.g. 'AGB-BPRE' for FireRed (USA)."""
+        return self.core.game_code
+
+    @property
+    def game_title(self) -> str:
+        return self.core.game_title
+
+    # ---------- execution ----------
 
     def step(self, frames: int = 1) -> None:
         """Advance emulator by N frames."""
         for _ in range(frames):
-            self.pyboy.tick()
+            self.core.run_frame()
 
     def press(
         self,
@@ -43,109 +106,234 @@ class Emulator:
         frame_skip: int = 0,
     ) -> None:
         """Press a button and release it."""
-        valid_buttons = {"a", "b", "start", "select", "up", "down", "left", "right"}
         button = button.lower()
-        if button not in valid_buttons:
-            raise ValueError(f"Invalid button: {button}. Valid: {valid_buttons}")
+        if button not in KEYS:
+            raise ValueError(f"Invalid button: {button}. Valid: {sorted(KEYS)}")
 
-        self.pyboy.button(button)
+        key = KEYS[button]
+        self.core.add_keys(key)
         self.step(hold_frames)
-        self.pyboy.button_release(button)
+        self.core.clear_keys(key)
         self.step(release_frames)
         if frame_skip > 0:
             self.step(frame_skip)
 
+    # ---------- memory ----------
+
     def read_memory(self, address: int) -> int:
         """Read a single byte from memory."""
-        return self.pyboy.memory[address]
+        return self.core.memory.u8[address]
 
     def read_memory_range(self, start: int, length: int) -> bytes:
         """Read a range of bytes from memory."""
-        return bytes(self.pyboy.memory[start : start + length])
+        return bytes(self.core.memory.u8[start : start + length])
+
+    def read_u16(self, address: int) -> int:
+        """Read a little-endian 16-bit value. Gen 3 stores most fields this way."""
+        return self.core.memory.u16[address]
+
+    def read_u32(self, address: int) -> int:
+        """Read a little-endian 32-bit value. Needed to dereference SaveBlock pointers."""
+        return self.core.memory.u32[address]
+
+    def read_pointer(self, address: int) -> int:
+        """Dereference a pointer stored at `address`.
+
+        FireRed keeps most save data behind SaveBlock1/SaveBlock2 pointers in
+        IWRAM, which stay zero until the game boots past the intro.
+        """
+        return self.core.memory.u32[address]
+
+    # ---------- save states ----------
+
+    def save_state_bytes(self) -> bytes:
+        """Serialize emulator state to bytes (for in-memory RL checkpoints)."""
+        state = self.core.save_raw_state()
+        if state is None:
+            raise RuntimeError("mGBA failed to serialize state")
+        return bytes(ffi.buffer(state))
+
+    def load_state_bytes(self, data: bytes) -> None:
+        """Restore emulator state from bytes produced by save_state_bytes()."""
+        # load_raw_state calls len() on the buffer and compares it against
+        # stateSize, so it needs a sized array - a cast pointer will not do,
+        # and `struct GBASerializedState` is opaque in this cffi build.
+        buf = ffi.new("unsigned char[%i]" % len(data))
+        ffi.buffer(buf)[:] = data
+        if not self.core.load_raw_state(buf):
+            raise RuntimeError("mGBA rejected the save state (size mismatch?)")
 
     def save_state(self, path: str | Path) -> None:
         """Save emulator state to file."""
-        path = Path(path)
-        with open(path, "wb") as f:
-            self.pyboy.save_state(f)
+        Path(path).write_bytes(self.save_state_bytes())
 
     def load_state(self, path: str | Path) -> None:
         """Load emulator state from file."""
-        path = Path(path)
-        with open(path, "rb") as f:
-            self.pyboy.load_state(f)
+        self.load_state_bytes(Path(path).read_bytes())
+
+    # ---------- video ----------
 
     def screenshot(self) -> np.ndarray:
-        """Get current screen as numpy array."""
-        return np.array(self.pyboy.screen)
+        """Get current screen as numpy array (240x160 RGB)."""
+        return np.array(self._image.to_pil().convert("RGB"))
 
     def get_screen_png(self) -> Optional[bytes]:
         """Get current screen as PNG bytes for transmission."""
         try:
             from io import BytesIO
-            pil_image = self.pyboy.screen.image
             buffer = BytesIO()
-            pil_image.save(buffer, format="PNG")
+            self._image.to_pil().convert("RGB").save(buffer, format="PNG")
             return buffer.getvalue()
         except Exception:
             # Pillow not installed or other error
             return None
 
+    # ---------- boot ----------
+
     def boot_to_game(self, state_reader=None, max_presses: int = 3000) -> bool:
         """
-        Boot past title screen and intro to playable game state.
+        Boot past the title screen and intro to a controllable overworld state.
 
-        Uses similar logic to the browser app's startIntroSkip():
-        - Alternates between A, Start, Down, Right to handle menus and text
-        - Checks for party Pokemon to detect when intro is complete
+        FireRed's intro differs from Pokemon Red's: it has a New Game menu, a
+        long Oak monologue, gender selection, and name entry. Mashing A through
+        name entry yields a default-ish name ("AAAA") rather than stalling.
 
-        Args:
-            state_reader: Optional StateReader to check for party (intro complete)
-            max_presses: Maximum button presses before timeout
+        Completion is detected via the player name in SaveBlock2 becoming set.
+        The SaveBlock pointers are NOT a usable signal - they are already
+        non-zero on the title screen. Party contents are not usable either:
+        obtaining a starter needs real navigation that random input will not
+        reliably achieve, so this lands the player in the overworld, not
+        past the starter.
 
-        Returns True if successfully booted to game, False if timed out.
+        Returns True if the game reached the overworld, else False.
         """
-        print("Booting game (skipping intro)...")
+        SAVEBLOCK1_PTR = 0x03005008
+        # Start is only safe on the title screen; afterwards it opens the menu.
+        TITLE_SCREEN_PRESSES = 60
 
-        # Wait for title screen to appear
+        def coords():
+            sb1 = self.read_pointer(SAVEBLOCK1_PTR)  # re-read: it shifts per frame
+            if not sb1:
+                return None
+            return (self.read_u16(sb1 + 0x00), self.read_u16(sb1 + 0x02))
+
+        OPPOSITE = {"down": "up", "up": "down", "left": "right", "right": "left"}
+
+        def _walk(direction: str) -> None:
+            # First press only turns the character; the second one steps.
+            self.press(direction, hold_frames=20, release_frames=8)
+            self.press(direction, hold_frames=20, release_frames=8)
+
+        def can_move() -> bool:
+            """The only trustworthy 'we have control' signal: a round trip.
+
+            Naive checks all give false positives here:
+              - State reads: continuing a save populates SaveBlock while still
+                on the title screen.
+              - One-way movement: the "Previously on your quest..." recap
+                cutscene walks the player around on its own, so coordinates
+                change while input is still being ignored.
+
+            Moving one tile and then stepping back proves the game is obeying
+            us - a cutscene will not reverse on command.
+            """
+            before = coords()
+            if before is None:
+                return False
+            for d, back in OPPOSITE.items():
+                _walk(d)
+                if coords() == before:
+                    continue  # blocked, or no control - try another direction
+                _walk(back)
+                if coords() == before:
+                    return True
+            return False
+
+        print("Booting FireRed...")
         self.step(60)
 
-        for step in range(max_presses):
-            # Check if intro is complete (player has a Pokemon)
-            if state_reader and step % 20 == 0:
-                try:
-                    state = state_reader.read()
-                    if len(state.party) > 0:
-                        print(f"  Intro complete! Starter Pokemon received after {step} presses.")
-                        self.step(30)  # Let game settle
-                        return True
-                except:
-                    pass  # Ignore read errors during intro
+        presses = 0
+        while presses < max_presses:
+            for _ in range(8):
+                if presses < TITLE_SCREEN_PRESSES and presses % 10 == 0:
+                    self.press("start", hold_frames=5, release_frames=5)
+                else:
+                    self.press("a", hold_frames=5, release_frames=5)
+                presses += 1
 
-            # Button sequence (matching browser app logic)
-            if step % 10 == 0:
-                # Occasionally press Start (for title screen)
-                self.press("start", hold_frames=5, release_frames=5)
-            elif step % 5 == 0:
-                # Navigate down in menus
-                self.press("down", hold_frames=4, release_frames=4)
-            elif step % 7 == 0:
-                # Navigate right in name entry
-                self.press("right", hold_frames=4, release_frames=4)
-            else:
-                # Mostly mash A to advance text
-                self.press("a", hold_frames=4, release_frames=4)
+            if can_move():
+                print(f"  Overworld control after ~{presses} presses.")
+                self.step(30)
+                return True
 
-            # Progress indicator
-            if step % 200 == 0 and step > 0:
-                print(f"  ... {step} presses")
+            if presses % 200 < 8 and presses > 8:
+                print(f"  ... {presses} presses")
 
         print(f"  Boot sequence timed out after {max_presses} presses.")
         return False
 
+    def escape_battle(self, is_in_battle, can_flee=None, max_attempts: int = 8) -> bool:
+        """Flee a wild battle by selecting RUN.
+
+        B does not flee in Pokemon - the battle menu is a 2x2 grid:
+
+            FIGHT     BAG
+            POKEMON   RUN
+
+        so escaping means moving the cursor to RUN and pressing A. Directional
+        input during a battle moves that cursor, not the player, which is why
+        a walker that only presses B and directions stays stuck indefinitely.
+
+        Running can fail on any given attempt (it is a speed check), hence the
+        retries. Trainer battles cannot be fled at all, so this returns False
+        rather than looping forever.
+
+        `is_in_battle` and `can_flee` are passed in as callables to avoid
+        importing StateReader here (state.py already imports this module).
+        `can_flee` should report False for trainer and Safari Zone battles,
+        where RUN is unavailable and retrying only feeds the opponent turns.
+
+        Returns True if the battle ended, False if still in battle (including
+        the case where fleeing was never possible).
+        """
+        for _ in range(max_attempts):
+            if not is_in_battle():
+                return True
+            if can_flee is not None and not can_flee():
+                # Trainer or Safari battle - no amount of retrying will work.
+                return False
+
+            # Get to a known state first. A fixed key sequence fired blindly
+            # lands mid-dialogue ("Wild WEEDLE used STRING SHOT!") and the
+            # presses are eaten advancing text instead of moving the cursor.
+            # B is the safe key for this: it advances text and backs out of
+            # submenus, but never selects anything. After enough of them the
+            # main battle menu is showing with the cursor on FIGHT.
+            for _ in range(10):
+                self.press("b", hold_frames=6, release_frames=5)
+            self.step(20)
+            if not is_in_battle():
+                return True
+
+            # FIGHT -> POKEMON -> RUN, settling between presses.
+            self.press("down", hold_frames=8, release_frames=6)
+            self.step(6)
+            self.press("right", hold_frames=8, release_frames=6)
+            self.step(6)
+            self.press("a", hold_frames=8, release_frames=6)
+            self.step(30)
+
+            # Clear the outcome message ("Got away safely!" or the failure
+            # text plus the opponent's turn) - again with B, not A.
+            for _ in range(8):
+                self.press("b", hold_frames=6, release_frames=5)
+
+        return not is_in_battle()
+
     def close(self) -> None:
         """Clean up emulator."""
-        self.pyboy.stop()
+        self.core = None
+        self._image = None
 
     def __enter__(self):
         return self

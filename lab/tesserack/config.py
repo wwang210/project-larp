@@ -42,6 +42,9 @@ class PolicyConfig:
     batch_size: int = 32
     load_weights: Optional[str] = None  # Path to pre-trained weights
     ignore_task: bool = False  # Pure-RL mode: ignore task conditioning
+    # Mask START/SELECT out of action selection. Both open menus that block
+    # movement until dismissed and serve no purpose in navigation training.
+    exclude_menu_actions: bool = True
 
 
 @dataclass
@@ -82,6 +85,11 @@ class ExperimentConfig:
     # Target checkpoint (0 = as far as possible)
     target_checkpoint: int = 0
     max_steps: int = 100000
+
+    # Auto-flee wild battles. Directional input in a battle drives the menu,
+    # not the player, so an unattended agent otherwise sits in encounters
+    # collecting stuck penalties. Trainer/Safari battles are never auto-fled.
+    auto_escape_battles: bool = True
 
     # Component configs
     emulator: EmulatorConfig = field(default_factory=EmulatorConfig)
@@ -133,20 +141,29 @@ class ExperimentConfig:
             json.dump(self.to_dict(), f, indent=2)
 
 
-# Default checkpoints from strategy guide (through Misty for MVP)
+# Progression checkpoints.
+#
+# Each carries the condition that actually proves it. Previously every
+# checkpoint was matched on badge_required alone, and _check_checkpoint only
+# fired when badge_required > 0 - so the six pre-Brock checkpoints could never
+# trigger no matter what the agent did.
+#
+#   badge_required : badges the player must hold
+#   party_min      : party size the player must have
+#   map_visited    : map name (as StateReader reports it) that must be reached
 CHECKPOINTS = [
-    {"id": 1, "name": "Get starter Pokemon", "badge_required": 0},
-    {"id": 2, "name": "Reach Viridian City", "badge_required": 0},
-    {"id": 3, "name": "Deliver Oak's Parcel", "badge_required": 0},
-    {"id": 4, "name": "Get Pokedex", "badge_required": 0},
-    {"id": 5, "name": "Reach Viridian Forest", "badge_required": 0},
-    {"id": 6, "name": "Reach Pewter City", "badge_required": 0},
+    {"id": 1, "name": "Get starter Pokemon", "badge_required": 0, "party_min": 1},
+    {"id": 2, "name": "Reach Viridian City", "badge_required": 0, "map_visited": "VIRIDIAN CITY"},
+    {"id": 3, "name": "Reach Route 2", "badge_required": 0, "map_visited": "ROUTE 2"},
+    {"id": 4, "name": "Build a party of 2", "badge_required": 0, "party_min": 2},
+    {"id": 5, "name": "Reach Viridian Forest", "badge_required": 0, "map_visited": "VIRIDIAN FOREST"},
+    {"id": 6, "name": "Reach Pewter City", "badge_required": 0, "map_visited": "PEWTER CITY"},
     {"id": 7, "name": "Defeat Brock (Boulder Badge)", "badge_required": 1},
-    {"id": 8, "name": "Reach Mt. Moon", "badge_required": 1},
-    {"id": 9, "name": "Complete Mt. Moon", "badge_required": 1},
-    {"id": 10, "name": "Reach Cerulean City", "badge_required": 1},
-    {"id": 11, "name": "Defeat Rival on Nugget Bridge", "badge_required": 1},
-    {"id": 12, "name": "Get HM01 Cut", "badge_required": 1},
-    {"id": 13, "name": "Defeat Misty (Cascade Badge)", "badge_required": 2},
+    {"id": 8, "name": "Reach Route 3", "badge_required": 1, "map_visited": "ROUTE 3"},
+    {"id": 9, "name": "Reach Mt. Moon", "badge_required": 1, "map_visited": "MT MOON 1F"},
+    {"id": 10, "name": "Reach Cerulean City", "badge_required": 1, "map_visited": "CERULEAN CITY"},
+    {"id": 11, "name": "Defeat Misty (Cascade Badge)", "badge_required": 2},
+    {"id": 12, "name": "Reach Vermilion City", "badge_required": 2, "map_visited": "VERMILION CITY"},
+    {"id": 13, "name": "Defeat Lt. Surge (Thunder Badge)", "badge_required": 3},
     # ... more checkpoints for full game
 ]

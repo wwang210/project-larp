@@ -110,14 +110,22 @@ class PolicyNetwork:
         state: GameState,
         task: Optional[Task],
         epsilon: float = 0.1,
+        exclude: Optional[set[str]] = None,
     ) -> str:
-        """Select action using epsilon-greedy policy."""
+        """Select action using epsilon-greedy policy.
+
+        `exclude` masks actions out of both the exploration and greedy
+        branches without changing the network's output shape, so weights stay
+        compatible. Used to drop START/SELECT, which open menus that block
+        movement until dismissed - measured stuck streaks of 70+ steps.
+        """
+        exclude = exclude or set()
         if random.random() < epsilon:
             # Bias exploration toward movement (70% movement, 30% other)
             if random.random() < 0.7:
                 return random.choice(["up", "down", "left", "right"])
-            else:
-                return random.choice(["a", "b", "start", "select", "none"])
+            other = [a for a in ["a", "b", "start", "select", "none"] if a not in exclude]
+            return random.choice(other) if other else "b"
 
         state_enc = self.encode_state(state)
         task_enc = self.encode_task(task)
@@ -130,6 +138,17 @@ class PolicyNetwork:
         # Softmax
         exp_logits = np.exp(logits - np.max(logits))
         probs = exp_logits / exp_logits.sum()
+
+        # Mask excluded actions and renormalise, rather than resampling.
+        if exclude:
+            for a in exclude:
+                idx = ACTION_TO_IDX.get(a)
+                if idx is not None:
+                    probs[idx] = 0.0
+            total = probs.sum()
+            if total <= 0:
+                return "b"
+            probs = probs / total
 
         # Sample from distribution
         action_idx = np.random.choice(len(ACTIONS), p=probs)

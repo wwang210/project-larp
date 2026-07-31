@@ -135,11 +135,20 @@ export class UnitTestRewards {
             return;
         }
 
-        // Try partial match
-        for (const [key, bundle] of Object.entries(this.bundles)) {
-            if (key === '_default') continue;
-            if (normalized.includes(key) || key.includes(normalized)) {
-                this.currentBundle = bundle;
+        // Word-boundary prefix match, longest key first.
+        //
+        // A plain substring test is wrong here: "ROUTE 22".includes("ROUTE 2")
+        // is true, so Route 22 would silently load Route 2's bundle and reward
+        // the agent for objectives belonging to a different place. Requiring
+        // the key to be followed by a space keeps "MT MOON 1F" -> "MT MOON"
+        // working while rejecting "ROUTE 22" -> "ROUTE 2".
+        const keys = Object.keys(this.bundles)
+            .filter((k) => k !== '_default' && k !== 'default')
+            .sort((a, b) => b.length - a.length);
+
+        for (const key of keys) {
+            if (normalized.startsWith(key + ' ')) {
+                this.currentBundle = this.bundles[key];
                 this.currentLocation = key;
                 return;
             }

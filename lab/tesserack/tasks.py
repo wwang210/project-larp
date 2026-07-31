@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import Enum
 from typing import Optional, Callable
-from .state import GameState
+from .state import GameState, MAP_NAMES
 
 
 class TaskType(Enum):
@@ -13,6 +13,9 @@ class TaskType(Enum):
     BATTLE = "battle"
     BUY = "buy"
     USE_ITEM = "use_item"
+    # Advertised by the planner's system prompt. Without it here, any
+    # "TASK: talk | ..." the model emits fails to parse and burns a replan.
+    TALK = "talk"
 
 
 class TaskStatus(Enum):
@@ -30,6 +33,11 @@ class Task:
     budget: int = 1000  # Max steps before considered stuck
     steps_taken: int = 0
     status: TaskStatus = TaskStatus.PENDING
+    # Inventory/money at the moment this task was first evaluated. buy and
+    # use_item are only meaningful as a change over time, and the checker sees
+    # one state at a time, so the baseline rides along with the task.
+    baseline_items: Optional[dict] = None
+    baseline_money: Optional[int] = None
 
     def to_prompt(self) -> str:
         """Format task for policy network or logging."""
@@ -38,61 +46,70 @@ class Task:
 
 # Map ID reference for Pokemon Red
 # Partial list - add more as needed
-class MapIDs:
-    PALLET_TOWN = 0x00
-    VIRIDIAN_CITY = 0x01
-    PEWTER_CITY = 0x02
-    CERULEAN_CITY = 0x03
-    ROUTE_1 = 0x0C
-    ROUTE_2 = 0x0D
-    ROUTE_22 = 0x21
-    VIRIDIAN_FOREST = 0x33
-    PEWTER_GYM = 0x36
-    CERULEAN_GYM = 0x41
+# Gen 3 species indices match the National Pokedex for #1-251, unlike Gen 1's
+# internal ordering (where Charmander was 0xB0 rather than 4). Listing the
+# Kanto dex in order gives the correct FireRed ids for free.
+KANTO_SPECIES = (
+    "bulbasaur", "ivysaur", "venusaur", "charmander", "charmeleon", "charizard",
+    "squirtle", "wartortle", "blastoise", "caterpie", "metapod", "butterfree",
+    "weedle", "kakuna", "beedrill", "pidgey", "pidgeotto", "pidgeot",
+    "rattata", "raticate", "spearow", "fearow", "ekans", "arbok",
+    "pikachu", "raichu", "sandshrew", "sandslash", "nidoran_f", "nidorina",
+    "nidoqueen", "nidoran_m", "nidorino", "nidoking", "clefairy", "clefable",
+    "vulpix", "ninetales", "jigglypuff", "wigglytuff", "zubat", "golbat",
+    "oddish", "gloom", "vileplume", "paras", "parasect", "venonat",
+    "venomoth", "diglett", "dugtrio", "meowth", "persian", "psyduck",
+    "golduck", "mankey", "primeape", "growlithe", "arcanine", "poliwag",
+    "poliwhirl", "poliwrath", "abra", "kadabra", "alakazam", "machop",
+    "machoke", "machamp", "bellsprout", "weepinbell", "victreebel", "tentacool",
+    "tentacruel", "geodude", "graveler", "golem", "ponyta", "rapidash",
+    "slowpoke", "slowbro", "magnemite", "magneton", "farfetchd", "doduo",
+    "dodrio", "seel", "dewgong", "grimer", "muk", "shellder",
+    "cloyster", "gastly", "haunter", "gengar", "onix", "drowzee",
+    "hypno", "krabby", "kingler", "voltorb", "electrode", "exeggcute",
+    "exeggutor", "cubone", "marowak", "hitmonlee", "hitmonchan", "lickitung",
+    "koffing", "weezing", "rhyhorn", "rhydon", "chansey", "tangela",
+    "kangaskhan", "horsea", "seadra", "goldeen", "seaking", "staryu",
+    "starmie", "mr_mime", "scyther", "jynx", "electabuzz", "magmar",
+    "pinsir", "tauros", "magikarp", "gyarados", "lapras", "ditto",
+    "eevee", "vaporeon", "jolteon", "flareon", "porygon", "omanyte",
+    "omastar", "kabuto", "kabutops", "aerodactyl", "snorlax", "articuno",
+    "zapdos", "moltres", "dratini", "dragonair", "dragonite", "mewtwo", "mew",
+)
+SPECIES_BY_NAME = {name: i + 1 for i, name in enumerate(KANTO_SPECIES)}
+SPECIES_BY_ID = {i + 1: name.upper() for i, name in enumerate(KANTO_SPECIES)}
 
-
-# Pokemon species IDs (partial)
-class SpeciesIDs:
-    BULBASAUR = 0x99
-    CHARMANDER = 0xB0
-    SQUIRTLE = 0xB1
-    PIKACHU = 0x54
-    NIDORAN_M = 0x03
-    NIDORAN_F = 0x0F
-    PIDGEY = 0x24
-    RATTATA = 0xA5
+# Kanto gym leaders in badge-bit order, matching how StateReader assembles
+# the badge bitfield from consecutive event flags.
+GYM_LEADERS = (
+    ("brock", "boulder"),
+    ("misty", "cascade"),
+    ("surge", "thunder"),
+    ("erika", "rainbow"),
+    ("koga", "soul"),
+    ("sabrina", "marsh"),
+    ("blaine", "volcano"),
+    ("giovanni", "earth"),
+)
 
 
 class TaskChecker:
     """Checks if tasks are completed based on game state."""
 
     def __init__(self):
-        # Map location names to map IDs
+        # Location names -> FireRed map_id (bank << 8 | number), derived from
+        # the verified map table rather than a hand-maintained list, so every
+        # one of the 425 maps is addressable by an LLM-issued navigate task.
         self.location_map = {
-            "pallet town": MapIDs.PALLET_TOWN,
-            "viridian city": MapIDs.VIRIDIAN_CITY,
-            "pewter city": MapIDs.PEWTER_CITY,
-            "cerulean city": MapIDs.CERULEAN_CITY,
-            "route 1": MapIDs.ROUTE_1,
-            "route 2": MapIDs.ROUTE_2,
-            "route 22": MapIDs.ROUTE_22,
-            "viridian forest": MapIDs.VIRIDIAN_FOREST,
-            "pewter gym": MapIDs.PEWTER_GYM,
-            "cerulean gym": MapIDs.CERULEAN_GYM,
+            name.lower(): (bank << 8) | num
+            for (bank, num), name in MAP_NAMES.items()
         }
 
-        # Map Pokemon names to species IDs
-        self.species_map = {
-            "bulbasaur": SpeciesIDs.BULBASAUR,
-            "charmander": SpeciesIDs.CHARMANDER,
-            "squirtle": SpeciesIDs.SQUIRTLE,
-            "pikachu": SpeciesIDs.PIKACHU,
-            "nidoran": SpeciesIDs.NIDORAN_M,  # Default to male
-            "nidoran_m": SpeciesIDs.NIDORAN_M,
-            "nidoran_f": SpeciesIDs.NIDORAN_F,
-            "pidgey": SpeciesIDs.PIDGEY,
-            "rattata": SpeciesIDs.RATTATA,
-        }
+        # Pokemon names -> Gen 3 species id (= National Dex for Kanto).
+        self.species_map = dict(SPECIES_BY_NAME)
+        self.species_map["nidoran"] = SPECIES_BY_NAME["nidoran_m"]  # default male
+        self.species_map["mr. mime"] = SPECIES_BY_NAME["mr_mime"]
+        self.species_map["farfetch'd"] = SPECIES_BY_NAME["farfetchd"]
 
     def is_completed(self, task: Task, state: GameState) -> bool:
         """Check if task is completed given current state."""
@@ -103,6 +120,7 @@ class TaskChecker:
             TaskType.BATTLE: self._check_battle,
             TaskType.BUY: self._check_buy,
             TaskType.USE_ITEM: self._check_use_item,
+            TaskType.TALK: self._check_talk,
         }
         checker = checkers.get(task.type)
         if checker:
@@ -139,23 +157,56 @@ class TaskChecker:
             return False
 
     def _check_battle(self, task: Task, state: GameState) -> bool:
-        """Check if specific gym/trainer defeated (badge check)."""
+        """Check if a gym leader was defeated, via their badge bit.
+
+        Previously only Brock and Misty were handled; the other six gyms
+        always reported incomplete, so those tasks could only ever end by
+        exhausting their step budget.
+        """
         target = task.target.lower()
-        if "brock" in target or "boulder" in target:
-            return state.has_boulder_badge
-        if "misty" in target or "cascade" in target:
-            return state.has_cascade_badge
-        # Generic: not in battle anymore after starting one
+        for bit, (leader, badge) in enumerate(GYM_LEADERS):
+            if leader in target or badge in target:
+                return bool(state.badges & (1 << bit))
+        # Non-gym trainers leave no durable flag we can read, so completion
+        # falls back to the task's step budget.
         return False
+
+    def _snapshot(self, task: Task, state: GameState) -> None:
+        if task.baseline_items is None:
+            task.baseline_items = dict(state.items)
+            task.baseline_money = state.money
 
     def _check_buy(self, task: Task, state: GameState) -> bool:
-        """Check if item purchased (simplified: any items increased)."""
-        # Would need to track previous state for proper check
-        # For MVP, just return False and rely on step budget
-        return False
+        """Purchased something: an item count went up and money went down.
+
+        Deliberately item-agnostic. FireRed item ids are not verified here, and
+        matching on a guessed name table would silently mis-fire; a paid-for
+        inventory increase is checkable with what we do trust.
+        """
+        self._snapshot(task, state)
+        base = task.baseline_items or {}
+        gained = any(
+            state.items.get(k, 0) > base.get(k, 0)
+            for k in set(state.items) | set(base)
+        )
+        return gained and state.money < (task.baseline_money or 0)
 
     def _check_use_item(self, task: Task, state: GameState) -> bool:
-        """Check if item was used (simplified)."""
+        """Used something: an item count went down without money changing.
+
+        The money guard distinguishes using an item from selling it.
+        """
+        self._snapshot(task, state)
+        base = task.baseline_items or {}
+        consumed = any(
+            state.items.get(k, 0) < base.get(k, 0)
+            for k in set(state.items) | set(base)
+        )
+        return consumed and state.money <= (task.baseline_money or 0)
+
+    def _check_talk(self, task: Task, state: GameState) -> bool:
+        """Not verifiable from memory - no durable 'talked to X' flag is
+        exposed, so these tasks end on their step budget."""
         return False
 
 

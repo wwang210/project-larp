@@ -1,0 +1,1199 @@
+{
+ "_meta": {
+  "source": "https://www.dragonflycave.com/kanto/frlg-walkthrough",
+  "note": "Structure only (section order and battle names). Objectives are derived; no walkthrough prose is reproduced."
+ },
+ "order": [
+  "PALLET TOWN",
+  "ROUTE 1",
+  "VIRIDIAN CITY",
+  "ROUTE 22",
+  "ROUTE 2",
+  "VIRIDIAN FOREST",
+  "PEWTER CITY",
+  "ROUTE 3",
+  "ROUTE 4",
+  "MT MOON 1F",
+  "CERULEAN CITY",
+  "ROUTE 24",
+  "ROUTE 25",
+  "ROUTE 5",
+  "ROUTE 6",
+  "VERMILION CITY",
+  "ROUTE 11",
+  "SSANNE EXTERIOR",
+  "DIGLETTS CAVE NORTH ENTRANCE",
+  "ROUTE 9",
+  "ROUTE 10",
+  "ROCK TUNNEL 1F",
+  "LAVENDER TOWN",
+  "ROUTE 8",
+  "ROUTE 7",
+  "CELADON CITY",
+  "ROUTE 16",
+  "ROCKET HIDEOUT B 1F",
+  "POKEMON TOWER 1F",
+  "ROUTE 12",
+  "ROUTE 13",
+  "ROUTE 14",
+  "ROUTE 15",
+  "FUCHSIA CITY",
+  "SAFARI ZONE CENTER",
+  "ROUTE 17",
+  "SAFFRON CITY",
+  "SILPH CO 1F",
+  "ROUTE 19",
+  "ROUTE 20",
+  "SEAFOAM ISLANDS 1F",
+  "CINNABAR ISLAND",
+  "POKEMON MANSION 1F",
+  "ONE ISLAND",
+  "TWO ISLAND",
+  "TWO ISLAND CAPE BRINK",
+  "THREE ISLAND",
+  "THREE ISLAND BOND BRIDGE",
+  "THREE ISLAND BERRY FOREST",
+  "ONE ISLAND KINDLE ROAD",
+  "MT EMBER EXTERIOR",
+  "POWER PLANT",
+  "ROUTE 21 NORTH",
+  "INDIGO PLATEAU EXTERIOR",
+  "VICTORY ROAD 1F"
+ ],
+ "locations": {
+  "PALLET TOWN": {
+   "order": 0,
+   "visits": [
+    {
+     "seq": 0,
+     "battles": [
+      "Rival"
+     ]
+    },
+    {
+     "seq": 4,
+     "battles": []
+    },
+    {
+     "seq": 73,
+     "battles": []
+    }
+   ],
+   "battles": [
+    "Rival"
+   ],
+   "next": "ROUTE 1",
+   "known_map": true,
+   "objectives": [
+    "Defeat your rival",
+    "Continue to ROUTE 1"
+   ]
+  },
+  "ROUTE 1": {
+   "order": 1,
+   "visits": [
+    {
+     "seq": 1,
+     "battles": []
+    },
+    {
+     "seq": 3,
+     "battles": []
+    },
+    {
+     "seq": 5,
+     "battles": []
+    },
+    {
+     "seq": 74,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "VIRIDIAN CITY",
+   "known_map": true,
+   "objectives": [
+    "Continue to VIRIDIAN CITY"
+   ]
+  },
+  "VIRIDIAN CITY": {
+   "order": 2,
+   "visits": [
+    {
+     "seq": 2,
+     "battles": []
+    },
+    {
+     "seq": 6,
+     "battles": []
+    },
+    {
+     "seq": 8,
+     "battles": []
+    },
+    {
+     "seq": 75,
+     "battles": [
+      "Tamer Cole",
+      "Black Belt Kiyo",
+      "Cooltrainer Samuel",
+      "Cooltrainer Yuji",
+      "Black Belt Atsushi",
+      "Tamer Jason",
+      "Cooltrainer Warren",
+      "Black Belt Takashi",
+      "Leader Giovanni"
+     ]
+    }
+   ],
+   "battles": [
+    "Tamer Cole",
+    "Black Belt Kiyo",
+    "Cooltrainer Samuel",
+    "Cooltrainer Yuji",
+    "Black Belt Atsushi",
+    "Tamer Jason",
+    "Cooltrainer Warren",
+    "Black Belt Takashi",
+    "Leader Giovanni"
+   ],
+   "next": "ROUTE 22",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 22"
+   ]
+  },
+  "ROUTE 22": {
+   "order": 3,
+   "visits": [
+    {
+     "seq": 7,
+     "battles": [
+      "Rival"
+     ]
+    },
+    {
+     "seq": 76,
+     "battles": [
+      "Rival"
+     ]
+    }
+   ],
+   "battles": [
+    "Rival"
+   ],
+   "next": "ROUTE 2",
+   "known_map": true,
+   "objectives": [
+    "Defeat your rival",
+    "Continue to ROUTE 2"
+   ]
+  },
+  "ROUTE 2": {
+   "order": 4,
+   "visits": [
+    {
+     "seq": 9,
+     "battles": []
+    },
+    {
+     "seq": 11,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "VIRIDIAN FOREST",
+   "known_map": true,
+   "objectives": [
+    "Continue to VIRIDIAN FOREST"
+   ]
+  },
+  "VIRIDIAN FOREST": {
+   "order": 5,
+   "visits": [
+    {
+     "seq": 10,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "PEWTER CITY",
+   "known_map": true,
+   "objectives": [
+    "Continue to PEWTER CITY"
+   ]
+  },
+  "PEWTER CITY": {
+   "order": 6,
+   "visits": [
+    {
+     "seq": 12,
+     "battles": [
+      "Camper Liam",
+      "Leader Brock"
+     ]
+    }
+   ],
+   "battles": [
+    "Camper Liam",
+    "Leader Brock"
+   ],
+   "next": "ROUTE 3",
+   "known_map": true,
+   "objectives": [
+    "Defeat Brock and earn the badge",
+    "Continue to ROUTE 3"
+   ]
+  },
+  "ROUTE 3": {
+   "order": 7,
+   "visits": [
+    {
+     "seq": 13,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROUTE 4",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 4"
+   ]
+  },
+  "ROUTE 4": {
+   "order": 8,
+   "visits": [
+    {
+     "seq": 14,
+     "battles": []
+    },
+    {
+     "seq": 16,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "MT MOON 1F",
+   "known_map": true,
+   "objectives": [
+    "Continue to MT MOON 1F"
+   ]
+  },
+  "MT MOON 1F": {
+   "order": 9,
+   "visits": [
+    {
+     "seq": 15,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "CERULEAN CITY",
+   "known_map": true,
+   "objectives": [
+    "Continue to CERULEAN CITY"
+   ]
+  },
+  "CERULEAN CITY": {
+   "order": 10,
+   "visits": [
+    {
+     "seq": 17,
+     "battles": [
+      "Rival"
+     ]
+    },
+    {
+     "seq": 20,
+     "battles": [
+      "Gym Leader Misty",
+      "Team Rocket Grunt"
+     ]
+    }
+   ],
+   "battles": [
+    "Rival",
+    "Gym Leader Misty",
+    "Team Rocket Grunt"
+   ],
+   "next": "ROUTE 24",
+   "known_map": true,
+   "objectives": [
+    "Defeat your rival",
+    "Continue to ROUTE 24"
+   ]
+  },
+  "ROUTE 24": {
+   "order": 11,
+   "visits": [
+    {
+     "seq": 18,
+     "battles": [
+      "Bug Catcher Cale",
+      "Lass Ali",
+      "Youngster Timmy",
+      "Lass Reli",
+      "Camper Ethan",
+      "Team Rocket Grunt"
+     ]
+    }
+   ],
+   "battles": [
+    "Bug Catcher Cale",
+    "Lass Ali",
+    "Youngster Timmy",
+    "Lass Reli",
+    "Camper Ethan",
+    "Team Rocket Grunt"
+   ],
+   "next": "ROUTE 25",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 25"
+   ]
+  },
+  "ROUTE 25": {
+   "order": 12,
+   "visits": [
+    {
+     "seq": 19,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROUTE 5",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 5"
+   ]
+  },
+  "ROUTE 5": {
+   "order": 13,
+   "visits": [
+    {
+     "seq": 21,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROUTE 6",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 6"
+   ]
+  },
+  "ROUTE 6": {
+   "order": 14,
+   "visits": [
+    {
+     "seq": 22,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "VERMILION CITY",
+   "known_map": true,
+   "objectives": [
+    "Continue to VERMILION CITY"
+   ]
+  },
+  "VERMILION CITY": {
+   "order": 15,
+   "visits": [
+    {
+     "seq": 23,
+     "battles": []
+    },
+    {
+     "seq": 25,
+     "battles": []
+    },
+    {
+     "seq": 27,
+     "battles": [
+      "Leader Lt. Surge"
+     ]
+    },
+    {
+     "seq": 29,
+     "battles": []
+    }
+   ],
+   "battles": [
+    "Leader Lt. Surge"
+   ],
+   "next": "ROUTE 11",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 11"
+   ]
+  },
+  "ROUTE 11": {
+   "order": 16,
+   "visits": [
+    {
+     "seq": 24,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "SSANNE EXTERIOR",
+   "known_map": true,
+   "objectives": [
+    "Continue to SSANNE EXTERIOR"
+   ]
+  },
+  "SSANNE EXTERIOR": {
+   "order": 17,
+   "visits": [
+    {
+     "seq": 26,
+     "battles": [
+      "Rival"
+     ]
+    }
+   ],
+   "battles": [
+    "Rival"
+   ],
+   "next": "DIGLETTS CAVE NORTH ENTRANCE",
+   "known_map": true,
+   "objectives": [
+    "Defeat your rival",
+    "Continue to DIGLETTS CAVE NORTH ENTRANCE"
+   ]
+  },
+  "DIGLETTS CAVE NORTH ENTRANCE": {
+   "order": 18,
+   "visits": [
+    {
+     "seq": 28,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROUTE 9",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 9"
+   ]
+  },
+  "ROUTE 9": {
+   "order": 19,
+   "visits": [
+    {
+     "seq": 30,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROUTE 10",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 10"
+   ]
+  },
+  "ROUTE 10": {
+   "order": 20,
+   "visits": [
+    {
+     "seq": 31,
+     "battles": []
+    },
+    {
+     "seq": 33,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROCK TUNNEL 1F",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROCK TUNNEL 1F"
+   ]
+  },
+  "ROCK TUNNEL 1F": {
+   "order": 21,
+   "visits": [
+    {
+     "seq": 32,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "LAVENDER TOWN",
+   "known_map": true,
+   "objectives": [
+    "Continue to LAVENDER TOWN"
+   ]
+  },
+  "LAVENDER TOWN": {
+   "order": 22,
+   "visits": [
+    {
+     "seq": 34,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROUTE 8",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 8"
+   ]
+  },
+  "ROUTE 8": {
+   "order": 23,
+   "visits": [
+    {
+     "seq": 35,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROUTE 7",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 7"
+   ]
+  },
+  "ROUTE 7": {
+   "order": 24,
+   "visits": [
+    {
+     "seq": 36,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "CELADON CITY",
+   "known_map": true,
+   "objectives": [
+    "Continue to CELADON CITY"
+   ]
+  },
+  "CELADON CITY": {
+   "order": 25,
+   "visits": [
+    {
+     "seq": 37,
+     "battles": []
+    },
+    {
+     "seq": 39,
+     "battles": [
+      "Lass Kay",
+      "Beauty Bridget",
+      "Beauty Tamia",
+      "Picnicker Tina",
+      "Cooltrainer Mary",
+      "Beauty Lori",
+      "Lass Lisa",
+      "Leader Erika",
+      "Team Rocket Grunt"
+     ]
+    }
+   ],
+   "battles": [
+    "Lass Kay",
+    "Beauty Bridget",
+    "Beauty Tamia",
+    "Picnicker Tina",
+    "Cooltrainer Mary",
+    "Beauty Lori",
+    "Lass Lisa",
+    "Leader Erika",
+    "Team Rocket Grunt"
+   ],
+   "next": "ROUTE 16",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 16"
+   ]
+  },
+  "ROUTE 16": {
+   "order": 26,
+   "visits": [
+    {
+     "seq": 38,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROCKET HIDEOUT B 1F",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROCKET HIDEOUT B 1F"
+   ]
+  },
+  "ROCKET HIDEOUT B 1F": {
+   "order": 27,
+   "visits": [
+    {
+     "seq": 40,
+     "battles": [
+      "Boss Giovanni"
+     ]
+    }
+   ],
+   "battles": [
+    "Boss Giovanni"
+   ],
+   "next": "POKEMON TOWER 1F",
+   "known_map": true,
+   "objectives": [
+    "Continue to POKEMON TOWER 1F"
+   ]
+  },
+  "POKEMON TOWER 1F": {
+   "order": 28,
+   "visits": [
+    {
+     "seq": 41,
+     "battles": [
+      "Rival",
+      "Team Rocket Grunt"
+     ]
+    }
+   ],
+   "battles": [
+    "Rival",
+    "Team Rocket Grunt"
+   ],
+   "next": "ROUTE 12",
+   "known_map": true,
+   "objectives": [
+    "Defeat your rival",
+    "Continue to ROUTE 12"
+   ]
+  },
+  "ROUTE 12": {
+   "order": 29,
+   "visits": [
+    {
+     "seq": 42,
+     "battles": [
+      "Wild Snorlax"
+     ]
+    }
+   ],
+   "battles": [
+    "Wild Snorlax"
+   ],
+   "next": "ROUTE 13",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 13"
+   ]
+  },
+  "ROUTE 13": {
+   "order": 30,
+   "visits": [
+    {
+     "seq": 43,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROUTE 14",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 14"
+   ]
+  },
+  "ROUTE 14": {
+   "order": 31,
+   "visits": [
+    {
+     "seq": 44,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROUTE 15",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 15"
+   ]
+  },
+  "ROUTE 15": {
+   "order": 32,
+   "visits": [
+    {
+     "seq": 45,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "FUCHSIA CITY",
+   "known_map": true,
+   "objectives": [
+    "Continue to FUCHSIA CITY"
+   ]
+  },
+  "FUCHSIA CITY": {
+   "order": 33,
+   "visits": [
+    {
+     "seq": 46,
+     "battles": []
+    },
+    {
+     "seq": 48,
+     "battles": []
+    },
+    {
+     "seq": 50,
+     "battles": [
+      "Juggler Nate",
+      "Juggler Kayden",
+      "Juggler Kirk",
+      "Tamer Edgar",
+      "Tamer Phil",
+      "Juggler Shawn",
+      "Leader Koga"
+     ]
+    },
+    {
+     "seq": 54,
+     "battles": []
+    }
+   ],
+   "battles": [
+    "Juggler Nate",
+    "Juggler Kayden",
+    "Juggler Kirk",
+    "Tamer Edgar",
+    "Tamer Phil",
+    "Juggler Shawn",
+    "Leader Koga"
+   ],
+   "next": "SAFARI ZONE CENTER",
+   "known_map": true,
+   "objectives": [
+    "Continue to SAFARI ZONE CENTER"
+   ]
+  },
+  "SAFARI ZONE CENTER": {
+   "order": 34,
+   "visits": [
+    {
+     "seq": 47,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROUTE 17",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 17"
+   ]
+  },
+  "ROUTE 17": {
+   "order": 35,
+   "visits": [
+    {
+     "seq": 49,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "SAFFRON CITY",
+   "known_map": true,
+   "objectives": [
+    "Continue to SAFFRON CITY"
+   ]
+  },
+  "SAFFRON CITY": {
+   "order": 36,
+   "visits": [
+    {
+     "seq": 51,
+     "battles": [
+      "Black Belt Hitoshi",
+      "Black Belt Hideki",
+      "Black Belt Aaron",
+      "Black Belt Mike",
+      "Black Belt Koichi"
+     ]
+    },
+    {
+     "seq": 53,
+     "battles": [
+      "Psychic Cameron",
+      "Channeler Tasha",
+      "Psychic Johan",
+      "Psychic Preston",
+      "Channeler Amanda",
+      "Psychic Tyron",
+      "Channeler Stacy",
+      "Leader Sabrina"
+     ]
+    }
+   ],
+   "battles": [
+    "Black Belt Hitoshi",
+    "Black Belt Hideki",
+    "Black Belt Aaron",
+    "Black Belt Mike",
+    "Black Belt Koichi",
+    "Psychic Cameron",
+    "Channeler Tasha",
+    "Psychic Johan",
+    "Psychic Preston",
+    "Channeler Amanda",
+    "Psychic Tyron",
+    "Channeler Stacy",
+    "Leader Sabrina"
+   ],
+   "next": "SILPH CO 1F",
+   "known_map": true,
+   "objectives": [
+    "Continue to SILPH CO 1F"
+   ]
+  },
+  "SILPH CO 1F": {
+   "order": 37,
+   "visits": [
+    {
+     "seq": 52,
+     "battles": [
+      "Rival",
+      "Boss Giovanni"
+     ]
+    }
+   ],
+   "battles": [
+    "Rival",
+    "Boss Giovanni"
+   ],
+   "next": "ROUTE 19",
+   "known_map": true,
+   "objectives": [
+    "Defeat your rival",
+    "Continue to ROUTE 19"
+   ]
+  },
+  "ROUTE 19": {
+   "order": 38,
+   "visits": [
+    {
+     "seq": 55,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ROUTE 20",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 20"
+   ]
+  },
+  "ROUTE 20": {
+   "order": 39,
+   "visits": [
+    {
+     "seq": 56,
+     "battles": []
+    },
+    {
+     "seq": 58,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "SEAFOAM ISLANDS 1F",
+   "known_map": true,
+   "objectives": [
+    "Continue to SEAFOAM ISLANDS 1F"
+   ]
+  },
+  "SEAFOAM ISLANDS 1F": {
+   "order": 40,
+   "visits": [
+    {
+     "seq": 57,
+     "battles": [
+      "Wild Articuno"
+     ]
+    }
+   ],
+   "battles": [
+    "Wild Articuno"
+   ],
+   "next": "CINNABAR ISLAND",
+   "known_map": true,
+   "objectives": [
+    "Continue to CINNABAR ISLAND"
+   ]
+  },
+  "CINNABAR ISLAND": {
+   "order": 41,
+   "visits": [
+    {
+     "seq": 59,
+     "battles": []
+    },
+    {
+     "seq": 61,
+     "battles": [
+      "Burglar Quinn",
+      "Super Nerd Erik",
+      "Super Nerd Avery",
+      "Burglar Ramon",
+      "Super Nerd Derek",
+      "Burglar Dusty",
+      "Super Nerd Zac",
+      "Leader Blaine"
+     ]
+    }
+   ],
+   "battles": [
+    "Burglar Quinn",
+    "Super Nerd Erik",
+    "Super Nerd Avery",
+    "Burglar Ramon",
+    "Super Nerd Derek",
+    "Burglar Dusty",
+    "Super Nerd Zac",
+    "Leader Blaine"
+   ],
+   "next": "POKEMON MANSION 1F",
+   "known_map": true,
+   "objectives": [
+    "Continue to POKEMON MANSION 1F"
+   ]
+  },
+  "POKEMON MANSION 1F": {
+   "order": 42,
+   "visits": [
+    {
+     "seq": 60,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "ONE ISLAND",
+   "known_map": true,
+   "objectives": [
+    "Continue to ONE ISLAND"
+   ]
+  },
+  "ONE ISLAND": {
+   "order": 43,
+   "visits": [
+    {
+     "seq": 62,
+     "battles": []
+    },
+    {
+     "seq": 70,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "TWO ISLAND",
+   "known_map": true,
+   "objectives": [
+    "Continue to TWO ISLAND"
+   ]
+  },
+  "TWO ISLAND": {
+   "order": 44,
+   "visits": [
+    {
+     "seq": 63,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "TWO ISLAND CAPE BRINK",
+   "known_map": true,
+   "objectives": [
+    "Continue to TWO ISLAND CAPE BRINK"
+   ]
+  },
+  "TWO ISLAND CAPE BRINK": {
+   "order": 45,
+   "visits": [
+    {
+     "seq": 64,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "THREE ISLAND",
+   "known_map": true,
+   "objectives": [
+    "Continue to THREE ISLAND"
+   ]
+  },
+  "THREE ISLAND": {
+   "order": 46,
+   "visits": [
+    {
+     "seq": 65,
+     "battles": [
+      "Biker Goon",
+      "Cue Ball Paxton"
+     ]
+    }
+   ],
+   "battles": [
+    "Biker Goon",
+    "Cue Ball Paxton"
+   ],
+   "next": "THREE ISLAND BOND BRIDGE",
+   "known_map": true,
+   "objectives": [
+    "Continue to THREE ISLAND BOND BRIDGE"
+   ]
+  },
+  "THREE ISLAND BOND BRIDGE": {
+   "order": 47,
+   "visits": [
+    {
+     "seq": 66,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "THREE ISLAND BERRY FOREST",
+   "known_map": true,
+   "objectives": [
+    "Continue to THREE ISLAND BERRY FOREST"
+   ]
+  },
+  "THREE ISLAND BERRY FOREST": {
+   "order": 48,
+   "visits": [
+    {
+     "seq": 67,
+     "battles": [
+      "Wild Hypno"
+     ]
+    }
+   ],
+   "battles": [
+    "Wild Hypno"
+   ],
+   "next": "ONE ISLAND KINDLE ROAD",
+   "known_map": true,
+   "objectives": [
+    "Continue to ONE ISLAND KINDLE ROAD"
+   ]
+  },
+  "ONE ISLAND KINDLE ROAD": {
+   "order": 49,
+   "visits": [
+    {
+     "seq": 68,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "MT EMBER EXTERIOR",
+   "known_map": true,
+   "objectives": [
+    "Continue to MT EMBER EXTERIOR"
+   ]
+  },
+  "MT EMBER EXTERIOR": {
+   "order": 50,
+   "visits": [
+    {
+     "seq": 69,
+     "battles": [
+      "Wild Moltres"
+     ]
+    }
+   ],
+   "battles": [
+    "Wild Moltres"
+   ],
+   "next": "POWER PLANT",
+   "known_map": true,
+   "objectives": [
+    "Continue to POWER PLANT"
+   ]
+  },
+  "POWER PLANT": {
+   "order": 51,
+   "visits": [
+    {
+     "seq": 71,
+     "battles": [
+      "Wild Zapdos"
+     ]
+    }
+   ],
+   "battles": [
+    "Wild Zapdos"
+   ],
+   "next": "ROUTE 21 NORTH",
+   "known_map": true,
+   "objectives": [
+    "Continue to ROUTE 21 NORTH"
+   ]
+  },
+  "ROUTE 21 NORTH": {
+   "order": 52,
+   "visits": [
+    {
+     "seq": 72,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": "INDIGO PLATEAU EXTERIOR",
+   "known_map": true,
+   "objectives": [
+    "Continue to INDIGO PLATEAU EXTERIOR"
+   ]
+  },
+  "INDIGO PLATEAU EXTERIOR": {
+   "order": 53,
+   "visits": [
+    {
+     "seq": 77,
+     "battles": []
+    },
+    {
+     "seq": 79,
+     "battles": [
+      "Elite Four Lorelei",
+      "Elite Four Bruno",
+      "Elite Four Agatha",
+      "Elite Four Lance",
+      "Champion Rival"
+     ]
+    }
+   ],
+   "battles": [
+    "Elite Four Lorelei",
+    "Elite Four Bruno",
+    "Elite Four Agatha",
+    "Elite Four Lance",
+    "Champion Rival"
+   ],
+   "next": "VICTORY ROAD 1F",
+   "known_map": true,
+   "objectives": [
+    "Continue to VICTORY ROAD 1F"
+   ]
+  },
+  "VICTORY ROAD 1F": {
+   "order": 54,
+   "visits": [
+    {
+     "seq": 78,
+     "battles": []
+    }
+   ],
+   "battles": [],
+   "next": null,
+   "known_map": true,
+   "objectives": []
+  }
+ }
+}

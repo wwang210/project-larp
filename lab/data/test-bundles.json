@@ -1,61 +1,6808 @@
 {
-  "default": {
-    "tests": [
-      {
-        "id": "moved",
-        "type": "coords_changed",
-        "reward": 1,
-        "tier": 1
-      },
-      {
-        "id": "moved_down",
-        "type": "coord_delta",
-        "axis": "y",
-        "direction": "positive",
-        "reward": 1,
-        "tier": 1
-      },
-      {
-        "id": "map_changed",
-        "type": "map_changed",
-        "reward": 10,
-        "tier": 2,
-        "once": false
-      },
-      {
-        "id": "caught_pokemon",
-        "type": "party_size_increased",
-        "reward": 50,
-        "tier": 3,
-        "once": true
-      },
-      {
-        "id": "badge_up",
-        "type": "badge_count_increased",
-        "reward": 200,
-        "tier": 3,
-        "once": true
-      },
-      {
-        "id": "battle_started",
-        "type": "battle_started",
-        "reward": 2,
-        "tier": 1
-      },
-      {
-        "id": "battle_ended",
-        "type": "battle_ended",
-        "reward": 5,
-        "tier": 2
-      }
-    ],
-    "penalties": [
-      {
-        "id": "stuck",
-        "type": "coords_same",
-        "reward": -0.5,
-        "once": false
-      }
-    ]
+ "_meta": {
+  "generated_at": "2026-01-27T21:27:02.123Z",
+  "source": "Prima Strategy Guide (1999) via Claude Vision",
+  "total_locations": 41,
+  "total_tests": 675,
+  "geometry_regenerated_from": "pret/pokefirered"
+ },
+ "bundles": {
+  "WALKTHROUGH OVERVIEW": {
+   "objectives": [
+    "Choose starter Pokemon",
+    "Get Parcel",
+    "Deliver Parcel",
+    "Get Town Map",
+    "Defeat Brock",
+    "Defeat Misty",
+    "Get S.S. Ticket",
+    "Get Thunder Badge",
+    "Get Blue Voucher",
+    "Get Bike Voucher"
+   ],
+   "next_locations": [
+    "VIRIDIAN CITY",
+    "PEWTER CITY",
+    "MT MOON",
+    "CERULEAN CITY",
+    "BILLS HOUSE",
+    "VERMILION CITY",
+    "ROCK TUNNEL",
+    "LAVENDER TOWN",
+    "CELADON CITY"
+   ],
+   "has_map_data": false,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "moved_toward_viridian_city",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1
+    },
+    {
+     "id": "moved_toward_pewter_city",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1
+    },
+    {
+     "id": "moved_toward_mt_moon",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1
+    },
+    {
+     "id": "moved_toward_cerulean_city",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1
+    },
+    {
+     "id": "moved_toward_bills_house",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1
+    },
+    {
+     "id": "moved_toward_vermilion_city",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1
+    },
+    {
+     "id": "moved_toward_rock_tunnel",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1
+    },
+    {
+     "id": "moved_toward_lavender_town",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1
+    },
+    {
+     "id": "moved_toward_celadon_city",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1
+    },
+    {
+     "id": "reached_viridian_city",
+     "type": "location_changed_to",
+     "target": "VIRIDIAN CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pewter_city",
+     "type": "location_changed_to",
+     "target": "PEWTER CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_mt_moon",
+     "type": "location_changed_to",
+     "target": "MT MOON",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cerulean_city",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_bills_house",
+     "type": "location_changed_to",
+     "target": "BILLS HOUSE",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_vermilion_city",
+     "type": "location_changed_to",
+     "target": "VERMILION CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_rock_tunnel",
+     "type": "location_changed_to",
+     "target": "ROCK TUNNEL",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_lavender_town",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city",
+     "type": "location_changed_to",
+     "target": "CELADON CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "got_starter_pokemon",
+     "type": "party_size_increased",
+     "reward": 50,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_brock",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_misty",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "got_badge_get_thunder_badge",
+     "type": "badge_count_increased",
+     "reward": 100,
+     "tier": 3,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ]
+  },
+  "MULTIPLE LOCATIONS GAME OVERVIEW": {
+   "objectives": [
+    "Defeat Erika at Celadon City Gym",
+    "Get Rainbow Badge",
+    "Get the Silph Scope from the Game Corner Hideout",
+    "Defeat Koga at Fuchsia City Gym",
+    "Get Soul Badge",
+    "Pick up HM 03 and the Gold Teeth in the Safari Zone",
+    "Exchange the Gold Teeth for HM 04 with the Game Warden",
+    "Rescue Mr. Fuji from the Pokemon Tower",
+    "Get the Poke Flute",
+    "Give the thirsty guard a drink",
+    "Rescue the President of Silph Co. and receive a Master Ball",
+    "Defeat Sabrina at the Saffron City Gym",
+    "Get the Marsh Badge",
+    "Wake the Snorlax",
+    "Get HM 02 from the house behind the bushes",
+    "Find the Secret Key in the Pokemon House",
+    "Defeat Blaine at the Cinnabar Island Gym",
+    "Get the Volcano Badge",
+    "Defeat Giovanni, leader of Team Rocket, at the Viridian City Gym",
+    "Get the Earth Badge",
+    "Defeat the Elite Four, one right after another",
+    "Defeat your rival one last time",
+    "Become the Master Pokemon Trainer"
+   ],
+   "next_locations": [
+    "LAVENDER TOWN",
+    "SAFFRON CITY",
+    "CELADON CITY",
+    "FUCHSIA CITY",
+    "SEAFOAM ISLANDS",
+    "CINNABAR ISLAND",
+    "PALLET TOWN",
+    "VIRIDIAN CITY",
+    "VICTORY ROAD",
+    "INDIGO PLATEAU"
+   ],
+   "has_map_data": false,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "reached_lavender_town",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_saffron_city",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city",
+     "type": "location_changed_to",
+     "target": "CELADON CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_fuchsia_city",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_seafoam_islands",
+     "type": "location_changed_to",
+     "target": "SEAFOAM ISLANDS",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cinnabar_island",
+     "type": "location_changed_to",
+     "target": "CINNABAR ISLAND",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pallet_town",
+     "type": "location_changed_to",
+     "target": "PALLET TOWN",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_viridian_city",
+     "type": "location_changed_to",
+     "target": "VIRIDIAN CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_victory_road",
+     "type": "location_changed_to",
+     "target": "VICTORY ROAD",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_indigo_plateau",
+     "type": "location_changed_to",
+     "target": "INDIGO PLATEAU",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_erika_at_celadon_city_g",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "got_badge_get_rainbow_badge",
+     "type": "badge_count_increased",
+     "reward": 100,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_koga_at_fuchsia_city_gy",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "got_badge_get_soul_badge",
+     "type": "badge_count_increased",
+     "reward": 100,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_sabrina_at_the_saffron_",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "got_badge_get_the_marsh_badge",
+     "type": "badge_count_increased",
+     "reward": 100,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_blaine_at_the_cinnabar_",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "got_badge_get_the_volcano_badge",
+     "type": "badge_count_increased",
+     "reward": 100,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_giovanni_leader_of_team",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "got_badge_get_the_earth_badge",
+     "type": "badge_count_increased",
+     "reward": 100,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_the_elite_four_one_righ",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_your_rival_one_last_tim",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ]
+  },
+  "PALLET TOWN": {
+   "objectives": [
+    "Get Starter Pokemon",
+    "Get Town Map",
+    "Get Free Potion",
+    "Get Healing",
+    "Choose a Pokemon",
+    "Deliver Prof. Oak's Parcel",
+    "Pick up the Town Map"
+   ],
+   "next_locations": [
+    "ROUTE 1",
+    "YOUR HOME",
+    "YOUR RIVALS HOME",
+    "OAKS LAB"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_players_house_interior",
+     "type": "location_changed_to",
+     "target": "PLAYERS HOUSE INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_rivals_house_interior",
+     "type": "location_changed_to",
+     "target": "RIVALS HOUSE INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_oaks_laboratory",
+     "type": "location_changed_to",
+     "target": "OAKS LABORATORY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_1",
+     "type": "location_changed_to",
+     "target": "ROUTE 1",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_your_home",
+     "type": "location_changed_to",
+     "target": "YOUR HOME",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_your_rivals_home",
+     "type": "location_changed_to",
+     "target": "YOUR RIVALS HOME",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_oaks_lab",
+     "type": "location_changed_to",
+     "target": "OAKS LAB",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "got_starter_pokemon",
+     "type": "party_size_increased",
+     "reward": 50,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route1",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "PALLET TOWN"
+    },
+    {
+     "id": "moved_toward_route21_north",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "PALLET TOWN"
+    },
+    {
+     "id": "reached_pallet_town_players_house_1f",
+     "type": "coord_in_region",
+     "minX": 4,
+     "maxX": 8,
+     "minY": 5,
+     "maxY": 9,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "PALLET TOWN"
+    },
+    {
+     "id": "entered_pallet_town_players_house_1f",
+     "type": "location_changed_to",
+     "target": "PALLET TOWN PLAYERS HOUSE 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pallet_town_rivals_house",
+     "type": "coord_in_region",
+     "minX": 13,
+     "maxX": 17,
+     "minY": 5,
+     "maxY": 9,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "PALLET TOWN"
+    },
+    {
+     "id": "entered_pallet_town_rivals_house",
+     "type": "location_changed_to",
+     "target": "PALLET TOWN RIVALS HOUSE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pallet_town_professor_oaks_lab",
+     "type": "coord_in_region",
+     "minX": 14,
+     "maxX": 18,
+     "minY": 11,
+     "maxY": 15,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "PALLET TOWN"
+    },
+    {
+     "id": "entered_pallet_town_professor_oaks_lab",
+     "type": "location_changed_to",
+     "target": "PALLET TOWN PROFESSOR OAKS LAB",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/PalletTown/map.json"
+  },
+  "VIRIDIAN CITY": {
+   "objectives": [
+    "Visit Pokemon Center",
+    "Shop at Poke Mart",
+    "Check Viridian Gym",
+    "Learn catching tutorial",
+    "Delivery for Prof. Oak",
+    "Stock up on supplies",
+    "Train Pokemon on Route 22"
+   ],
+   "next_locations": [
+    "ROUTE 1",
+    "ROUTE 2",
+    "ROUTE 22"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_pokemon_center_interior",
+     "type": "location_changed_to",
+     "target": "POKEMON CENTER INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_poke_mart_interior",
+     "type": "location_changed_to",
+     "target": "POKE MART INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_gym_interior",
+     "type": "location_changed_to",
+     "target": "GYM INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_1",
+     "type": "location_changed_to",
+     "target": "ROUTE 1",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_2",
+     "type": "location_changed_to",
+     "target": "ROUTE 2",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_22",
+     "type": "location_changed_to",
+     "target": "ROUTE 22",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "caught_pokemon_learn_catching_tutorial",
+     "type": "party_size_increased",
+     "reward": 20,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route2",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "VIRIDIAN CITY"
+    },
+    {
+     "id": "moved_toward_route1",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "VIRIDIAN CITY"
+    },
+    {
+     "id": "moved_toward_route22",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "VIRIDIAN CITY"
+    },
+    {
+     "id": "reached_viridian_city_pokemon_center_1f",
+     "type": "coord_in_region",
+     "minX": 24,
+     "maxX": 28,
+     "minY": 24,
+     "maxY": 28,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VIRIDIAN CITY"
+    },
+    {
+     "id": "entered_viridian_city_pokemon_center_1f",
+     "type": "location_changed_to",
+     "target": "VIRIDIAN CITY POKEMON CENTER 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_viridian_city_house",
+     "type": "coord_in_region",
+     "minX": 23,
+     "maxX": 27,
+     "minY": 9,
+     "maxY": 13,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VIRIDIAN CITY"
+    },
+    {
+     "id": "entered_viridian_city_house",
+     "type": "location_changed_to",
+     "target": "VIRIDIAN CITY HOUSE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_viridian_city_gym",
+     "type": "coord_in_region",
+     "minX": 34,
+     "maxX": 38,
+     "minY": 8,
+     "maxY": 12,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VIRIDIAN CITY"
+    },
+    {
+     "id": "entered_viridian_city_gym",
+     "type": "location_changed_to",
+     "target": "VIRIDIAN CITY GYM",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_viridian_city_school",
+     "type": "coord_in_region",
+     "minX": 23,
+     "maxX": 27,
+     "minY": 16,
+     "maxY": 20,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VIRIDIAN CITY"
+    },
+    {
+     "id": "entered_viridian_city_school",
+     "type": "location_changed_to",
+     "target": "VIRIDIAN CITY SCHOOL",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_viridian_city_mart",
+     "type": "coord_in_region",
+     "minX": 34,
+     "maxX": 38,
+     "minY": 17,
+     "maxY": 21,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VIRIDIAN CITY"
+    },
+    {
+     "id": "entered_viridian_city_mart",
+     "type": "location_changed_to",
+     "target": "VIRIDIAN CITY MART",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/ViridianCity/map.json"
+  },
+  "ROUTE 2": {
+   "objectives": [
+    "Traverse to Pewter City",
+    "Learn Cut HM",
+    "Explore Diglett's Cave"
+   ],
+   "next_locations": [
+    "VIRIDIAN CITY",
+    "PEWTER CITY",
+    "VIRIDIAN FOREST",
+    "DIGLETTS CAVE"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_viridian_city",
+     "type": "location_changed_to",
+     "target": "VIRIDIAN CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pewter_city",
+     "type": "location_changed_to",
+     "target": "PEWTER CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_viridian_forest",
+     "type": "location_changed_to",
+     "target": "VIRIDIAN FOREST",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_digletts_cave",
+     "type": "location_changed_to",
+     "target": "DIGLETTS CAVE",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_house_interior",
+     "type": "location_changed_to",
+     "target": "HOUSE INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "moved_toward_pewter_city",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 2"
+    },
+    {
+     "id": "moved_toward_viridian_city",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 2"
+    },
+    {
+     "id": "reached_route2_viridian_forest_north_entrance",
+     "type": "coord_in_region",
+     "minX": 3,
+     "maxX": 7,
+     "minY": 11,
+     "maxY": 15,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 2"
+    },
+    {
+     "id": "entered_route2_viridian_forest_north_entrance",
+     "type": "location_changed_to",
+     "target": "ROUTE2 VIRIDIAN FOREST NORTH ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route2_viridian_forest_south_entrance",
+     "type": "coord_in_region",
+     "minX": 3,
+     "maxX": 7,
+     "minY": 49,
+     "maxY": 53,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 2"
+    },
+    {
+     "id": "entered_route2_viridian_forest_south_entrance",
+     "type": "location_changed_to",
+     "target": "ROUTE2 VIRIDIAN FOREST SOUTH ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_digletts_cave_north_entrance",
+     "type": "coord_in_region",
+     "minX": 15,
+     "maxX": 19,
+     "minY": 9,
+     "maxY": 13,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 2"
+    },
+    {
+     "id": "entered_digletts_cave_north_entrance",
+     "type": "location_changed_to",
+     "target": "DIGLETTS CAVE NORTH ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route2_house",
+     "type": "coord_in_region",
+     "minX": 15,
+     "maxX": 19,
+     "minY": 20,
+     "maxY": 24,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 2"
+    },
+    {
+     "id": "entered_route2_house",
+     "type": "location_changed_to",
+     "target": "ROUTE2 HOUSE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route2_east_building",
+     "type": "coord_in_region",
+     "minX": 16,
+     "maxX": 20,
+     "minY": 44,
+     "maxY": 48,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 2"
+    },
+    {
+     "id": "entered_route2_east_building",
+     "type": "location_changed_to",
+     "target": "ROUTE2 EAST BUILDING",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route2/map.json"
+  },
+  "VIRIDIAN FOREST": {
+   "objectives": [
+    "Navigate to Pewter City",
+    "Battle Trainers",
+    "Catch wild Pok\u00e9mon"
+   ],
+   "next_locations": [
+    "VIRIDIAN CITY",
+    "PEWTER CITY"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_viridian_city",
+     "type": "location_changed_to",
+     "target": "VIRIDIAN CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pewter_city",
+     "type": "location_changed_to",
+     "target": "PEWTER CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "caught_pokemon_catch_wild_pok_mon",
+     "type": "party_size_increased",
+     "reward": 20,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "reached_route2_viridian_forest_south_entrance",
+     "type": "coord_in_region",
+     "minX": 27,
+     "maxX": 31,
+     "minY": 60,
+     "maxY": 64,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VIRIDIAN FOREST"
+    },
+    {
+     "id": "entered_route2_viridian_forest_south_entrance",
+     "type": "location_changed_to",
+     "target": "ROUTE2 VIRIDIAN FOREST SOUTH ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route2_viridian_forest_north_entrance",
+     "type": "coord_in_region",
+     "minX": 3,
+     "maxX": 7,
+     "minY": 7,
+     "maxY": 11,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VIRIDIAN FOREST"
+    },
+    {
+     "id": "entered_route2_viridian_forest_north_entrance",
+     "type": "location_changed_to",
+     "target": "ROUTE2 VIRIDIAN FOREST NORTH ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/ViridianForest/map.json"
+  },
+  "VIRIDIAN FOREST AND PEWTER CITY": {
+   "objectives": [
+    "Navigate Viridian Forest",
+    "Visit the Pok\u00e9 Mart",
+    "Fight at the Gym",
+    "Visit Museum"
+   ],
+   "next_locations": [
+    "ROUTE 3",
+    "VIRIDIAN FOREST"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "moved_toward_route_3",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1
+    },
+    {
+     "id": "moved_toward_viridian_forest",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1
+    },
+    {
+     "id": "reached_pok_mart",
+     "type": "coord_in_region",
+     "minX": 8,
+     "maxX": 10,
+     "minY": 2,
+     "maxY": 4,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pok_mart_interior",
+     "type": "location_changed_to",
+     "target": "POK MART INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pok_mon_gym",
+     "type": "coord_in_region",
+     "minX": 8,
+     "maxX": 12,
+     "minY": 12,
+     "maxY": 16,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pewter_gym",
+     "type": "location_changed_to",
+     "target": "PEWTER GYM",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route_3_exit",
+     "type": "coord_in_region",
+     "minX": 18,
+     "maxX": 20,
+     "minY": 6,
+     "maxY": 8,
+     "reward": 3,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_3",
+     "type": "location_changed_to",
+     "target": "ROUTE 3",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_museum",
+     "type": "coord_in_region",
+     "minX": 2,
+     "maxX": 6,
+     "minY": 8,
+     "maxY": 12,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pewter_museum",
+     "type": "location_changed_to",
+     "target": "PEWTER MUSEUM",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pok_mon_center",
+     "type": "coord_in_region",
+     "minX": 12,
+     "maxX": 16,
+     "minY": 2,
+     "maxY": 4,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokmon_center_interior",
+     "type": "location_changed_to",
+     "target": "POKMON CENTER INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_viridian_forest",
+     "type": "location_changed_to",
+     "target": "VIRIDIAN FOREST",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ]
+  },
+  "PEWTER CITY": {
+   "objectives": [
+    "Defeat Brock at the Gym",
+    "Get the Old Amber from the Museum's research facility"
+   ],
+   "next_locations": [
+    "ROUTE 2",
+    "ROUTE 3"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_pokemon_center_interior",
+     "type": "location_changed_to",
+     "target": "POKEMON CENTER INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_poke_mart_interior",
+     "type": "location_changed_to",
+     "target": "POKE MART INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pewter_gym_interior",
+     "type": "location_changed_to",
+     "target": "PEWTER GYM INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_museum_interior",
+     "type": "location_changed_to",
+     "target": "MUSEUM INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_research_lab",
+     "type": "location_changed_to",
+     "target": "RESEARCH LAB",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_2",
+     "type": "location_changed_to",
+     "target": "ROUTE 2",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_3",
+     "type": "location_changed_to",
+     "target": "ROUTE 3",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_brock_at_the_gym",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route2",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "PEWTER CITY"
+    },
+    {
+     "id": "moved_toward_route3",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "PEWTER CITY"
+    },
+    {
+     "id": "reached_pewter_city_museum_1f",
+     "type": "coord_in_region",
+     "minX": 15,
+     "maxX": 19,
+     "minY": 4,
+     "maxY": 8,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "PEWTER CITY"
+    },
+    {
+     "id": "entered_pewter_city_museum_1f",
+     "type": "location_changed_to",
+     "target": "PEWTER CITY MUSEUM 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pewter_city_gym",
+     "type": "coord_in_region",
+     "minX": 13,
+     "maxX": 17,
+     "minY": 14,
+     "maxY": 18,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "PEWTER CITY"
+    },
+    {
+     "id": "entered_pewter_city_gym",
+     "type": "location_changed_to",
+     "target": "PEWTER CITY GYM",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pewter_city_mart",
+     "type": "coord_in_region",
+     "minX": 26,
+     "maxX": 30,
+     "minY": 16,
+     "maxY": 20,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "PEWTER CITY"
+    },
+    {
+     "id": "entered_pewter_city_mart",
+     "type": "location_changed_to",
+     "target": "PEWTER CITY MART",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pewter_city_house1",
+     "type": "coord_in_region",
+     "minX": 31,
+     "maxX": 35,
+     "minY": 9,
+     "maxY": 13,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "PEWTER CITY"
+    },
+    {
+     "id": "entered_pewter_city_house1",
+     "type": "location_changed_to",
+     "target": "PEWTER CITY HOUSE1",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pewter_city_pokemon_center_1f",
+     "type": "coord_in_region",
+     "minX": 15,
+     "maxX": 19,
+     "minY": 23,
+     "maxY": 27,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "PEWTER CITY"
+    },
+    {
+     "id": "entered_pewter_city_pokemon_center_1f",
+     "type": "location_changed_to",
+     "target": "PEWTER CITY POKEMON CENTER 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pewter_city_house2",
+     "type": "coord_in_region",
+     "minX": 7,
+     "maxX": 11,
+     "minY": 28,
+     "maxY": 32,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "PEWTER CITY"
+    },
+    {
+     "id": "entered_pewter_city_house2",
+     "type": "location_changed_to",
+     "target": "PEWTER CITY HOUSE2",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/PewterCity/map.json"
+  },
+  "ROUTE 3": {
+   "objectives": [
+    "Battle Route Trainers",
+    "Prepare for Mt. Moon",
+    "Catch Wild Pokemon"
+   ],
+   "next_locations": [
+    "PEWTER CITY",
+    "MT MOON"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_pewter_city",
+     "type": "location_changed_to",
+     "target": "PEWTER CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_mt_moon",
+     "type": "location_changed_to",
+     "target": "MT MOON",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokemon_center_interior",
+     "type": "location_changed_to",
+     "target": "POKEMON CENTER INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "caught_pokemon_catch_wild_pokemon",
+     "type": "party_size_increased",
+     "reward": 20,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route4",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 3"
+    },
+    {
+     "id": "moved_toward_pewter_city",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 3"
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route3/map.json"
+  },
+  "MT MOON": {
+   "objectives": [
+    "Investigate Team Rocket",
+    "Choose Fossil",
+    "Battle Team Rocket"
+   ],
+   "next_locations": [
+    "ROUTE 3",
+    "ROUTE 4"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_route_3",
+     "type": "location_changed_to",
+     "target": "ROUTE 3",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_mt_moon_b1",
+     "type": "location_changed_to",
+     "target": "MT MOON B1",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_mt_moon_1f",
+     "type": "location_changed_to",
+     "target": "MT MOON 1F",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_mt_moon_b2",
+     "type": "location_changed_to",
+     "target": "MT MOON B2",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_4",
+     "type": "location_changed_to",
+     "target": "ROUTE 4",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_mt_moon_b1f",
+     "type": "coord_in_region",
+     "minX": 3,
+     "maxX": 7,
+     "minY": 4,
+     "maxY": 8,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "MT MOON 1F"
+    },
+    {
+     "id": "entered_mt_moon_b1f",
+     "type": "location_changed_to",
+     "target": "MT MOON B1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route4",
+     "type": "coord_in_region",
+     "minX": 16,
+     "maxX": 20,
+     "minY": 35,
+     "maxY": 39,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "MT MOON 1F"
+    },
+    {
+     "id": "entered_route4",
+     "type": "location_changed_to",
+     "target": "ROUTE4",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/MtMoon_1F/map.json"
+  },
+  "MT MOON AND ROUTE 4": {
+   "objectives": [
+    "Collect items in Mt. Moon",
+    "Get TM 04 Whirlwind on Route 4",
+    "Catch unique Pokemon"
+   ],
+   "next_locations": [
+    "ROUTE 4",
+    "CERULEAN CITY"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_route_4",
+     "type": "location_changed_to",
+     "target": "ROUTE 4",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_cerulean_city",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "caught_pokemon_catch_unique_pokemon",
+     "type": "party_size_increased",
+     "reward": 20,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route3",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 4"
+    },
+    {
+     "id": "moved_toward_cerulean_city",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 4"
+    },
+    {
+     "id": "reached_mt_moon_1f",
+     "type": "coord_in_region",
+     "minX": 17,
+     "maxX": 21,
+     "minY": 3,
+     "maxY": 7,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 4"
+    },
+    {
+     "id": "entered_mt_moon_1f",
+     "type": "location_changed_to",
+     "target": "MT MOON 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_mt_moon_b1f",
+     "type": "coord_in_region",
+     "minX": 30,
+     "maxX": 34,
+     "minY": 3,
+     "maxY": 7,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 4"
+    },
+    {
+     "id": "entered_mt_moon_b1f",
+     "type": "location_changed_to",
+     "target": "MT MOON B1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route4_pokemon_center_1f",
+     "type": "coord_in_region",
+     "minX": 10,
+     "maxX": 14,
+     "minY": 3,
+     "maxY": 7,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 4"
+    },
+    {
+     "id": "entered_route4_pokemon_center_1f",
+     "type": "location_changed_to",
+     "target": "ROUTE4 POKEMON CENTER 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route4/map.json"
+  },
+  "CERULEAN CITY": {
+   "objectives": [
+    "Defeat Misty",
+    "Help Bill",
+    "Trade for Jynx",
+    "Stop Team Rocket",
+    "Defeat Misty at the Gym",
+    "Visit Bill's house on Route 25",
+    "Defeat Team Rocket Member",
+    "Trade Poliwhirl for Jynx",
+    "Obtain a Bicycle"
+   ],
+   "next_locations": [
+    "ROUTE 4",
+    "ROUTE 5",
+    "ROUTE 9",
+    "ROUTE 24",
+    "ROUTE 25",
+    "CERULEAN CAVE"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_route_24",
+     "type": "location_changed_to",
+     "target": "ROUTE 24",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_25",
+     "type": "location_changed_to",
+     "target": "ROUTE 25",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_9",
+     "type": "location_changed_to",
+     "target": "ROUTE 9",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_4",
+     "type": "location_changed_to",
+     "target": "ROUTE 4",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_5",
+     "type": "location_changed_to",
+     "target": "ROUTE 5",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_cerulean_gym_interior",
+     "type": "location_changed_to",
+     "target": "CERULEAN GYM INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokemon_center_interior",
+     "type": "location_changed_to",
+     "target": "POKEMON CENTER INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_poke_mart_interior",
+     "type": "location_changed_to",
+     "target": "POKE MART INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_house_interior",
+     "type": "location_changed_to",
+     "target": "HOUSE INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_bike_shop_interior",
+     "type": "location_changed_to",
+     "target": "BIKE SHOP INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_cerulean_cave",
+     "type": "location_changed_to",
+     "target": "CERULEAN CAVE",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_misty",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_misty_at_the_gym",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_team_rocket_member",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route24",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "moved_toward_route5",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "moved_toward_route4",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "moved_toward_route9",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "reached_cerulean_city_house1",
+     "type": "coord_in_region",
+     "minX": 8,
+     "maxX": 12,
+     "minY": 9,
+     "maxY": 13,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "entered_cerulean_city_house1",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY HOUSE1",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cerulean_city_house2",
+     "type": "coord_in_region",
+     "minX": 28,
+     "maxX": 32,
+     "minY": 9,
+     "maxY": 13,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "entered_cerulean_city_house2",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY HOUSE2",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cerulean_city_house3",
+     "type": "coord_in_region",
+     "minX": 13,
+     "maxX": 17,
+     "minY": 15,
+     "maxY": 19,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "entered_cerulean_city_house3",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY HOUSE3",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cerulean_city_pokemon_center_1f",
+     "type": "coord_in_region",
+     "minX": 20,
+     "maxX": 24,
+     "minY": 17,
+     "maxY": 21,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "entered_cerulean_city_pokemon_center_1f",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY POKEMON CENTER 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cerulean_city_gym",
+     "type": "coord_in_region",
+     "minX": 29,
+     "maxX": 33,
+     "minY": 19,
+     "maxY": 23,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "entered_cerulean_city_gym",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY GYM",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cerulean_city_bike_shop",
+     "type": "coord_in_region",
+     "minX": 11,
+     "maxX": 15,
+     "minY": 26,
+     "maxY": 30,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "entered_cerulean_city_bike_shop",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY BIKE SHOP",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cerulean_city_mart",
+     "type": "coord_in_region",
+     "minX": 27,
+     "maxX": 31,
+     "minY": 26,
+     "maxY": 30,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "entered_cerulean_city_mart",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY MART",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cerulean_cave_1f",
+     "type": "coord_in_region",
+     "minX": -1,
+     "maxX": 3,
+     "minY": 10,
+     "maxY": 14,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "entered_cerulean_cave_1f",
+     "type": "location_changed_to",
+     "target": "CERULEAN CAVE 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cerulean_city_house4",
+     "type": "coord_in_region",
+     "minX": 21,
+     "maxX": 25,
+     "minY": 26,
+     "maxY": 30,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "entered_cerulean_city_house4",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY HOUSE4",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cerulean_city_house5",
+     "type": "coord_in_region",
+     "minX": 15,
+     "maxX": 19,
+     "minY": 9,
+     "maxY": 13,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CERULEAN CITY"
+    },
+    {
+     "id": "entered_cerulean_city_house5",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY HOUSE5",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/CeruleanCity/map.json"
+  },
+  "ROUTES 24 25": {
+   "objectives": [
+    "Complete Nugget Bridge Challenge",
+    "Visit Bill's House",
+    "Battle Practice Area Trainers"
+   ],
+   "next_locations": [
+    "CERULEAN CITY",
+    "ROUTE 6",
+    "ROUTE 5",
+    "SAFFRON CITY"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_cerulean_city",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_6",
+     "type": "location_changed_to",
+     "target": "ROUTE 6",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_5",
+     "type": "location_changed_to",
+     "target": "ROUTE 5",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_bills_house_interior",
+     "type": "location_changed_to",
+     "target": "BILLS HOUSE INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_saffron_city",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "moved_toward_cerulean_city",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 24"
+    },
+    {
+     "id": "moved_toward_route25",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 24"
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route24/map.json"
+  },
+  "ROUTE 5 AND ROUTE 6": {
+   "objectives": [
+    "Use Daycare Center",
+    "Navigate past thirsty guards",
+    "Check tall grass"
+   ],
+   "next_locations": [
+    "CERULEAN CITY",
+    "VERMILLION CITY",
+    "SAFFRON CITY",
+    "UNDERGROUND PATH"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_daycare_interior",
+     "type": "location_changed_to",
+     "target": "DAYCARE INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_blocked_by_thirsty_guards",
+     "type": "location_changed_to",
+     "target": "BLOCKED BY THIRSTY GUARDS",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_underground_path_to_route_6",
+     "type": "location_changed_to",
+     "target": "UNDERGROUND PATH TO ROUTE 6",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_saffron_city",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_underground_path_to_route_5",
+     "type": "location_changed_to",
+     "target": "UNDERGROUND PATH TO ROUTE 5",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_vermillion_city",
+     "type": "location_changed_to",
+     "target": "VERMILLION CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cerulean_city",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_underground_path",
+     "type": "location_changed_to",
+     "target": "UNDERGROUND PATH",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "moved_toward_cerulean_city",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 5"
+    },
+    {
+     "id": "moved_toward_saffron_city_connection",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 5"
+    },
+    {
+     "id": "reached_underground_path_north_entrance",
+     "type": "coord_in_region",
+     "minX": 29,
+     "maxX": 33,
+     "minY": 29,
+     "maxY": 33,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 5"
+    },
+    {
+     "id": "entered_underground_path_north_entrance",
+     "type": "location_changed_to",
+     "target": "UNDERGROUND PATH NORTH ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route5_pokemon_day_care",
+     "type": "coord_in_region",
+     "minX": 21,
+     "maxX": 25,
+     "minY": 23,
+     "maxY": 27,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 5"
+    },
+    {
+     "id": "entered_route5_pokemon_day_care",
+     "type": "location_changed_to",
+     "target": "ROUTE5 POKEMON DAY CARE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route5_south_entrance",
+     "type": "coord_in_region",
+     "minX": 22,
+     "maxX": 26,
+     "minY": 30,
+     "maxY": 34,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 5"
+    },
+    {
+     "id": "entered_route5_south_entrance",
+     "type": "location_changed_to",
+     "target": "ROUTE5 SOUTH ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route5/map.json"
+  },
+  "VERMILLION CITY": {
+   "objectives": [
+    "Get Bike Voucher",
+    "Board S.S. Anne",
+    "Challenge Lt. Surge",
+    "Get Old Rod",
+    "Trade for Farfetch'd"
+   ],
+   "next_locations": [
+    "ROUTE 6",
+    "ROUTE 11",
+    "DIGLETTS CAVE",
+    "SS ANNE"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_pokmon_center_interior",
+     "type": "location_changed_to",
+     "target": "POKMON CENTER INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pok_mart_interior",
+     "type": "location_changed_to",
+     "target": "POK MART INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_fan_club_interior",
+     "type": "location_changed_to",
+     "target": "FAN CLUB INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_lt_surges_electric_gym",
+     "type": "location_changed_to",
+     "target": "LT SURGES ELECTRIC GYM",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_ss_anne",
+     "type": "location_changed_to",
+     "target": "SS ANNE",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_fishing_guru_interior",
+     "type": "location_changed_to",
+     "target": "FISHING GURU INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_6",
+     "type": "location_changed_to",
+     "target": "ROUTE 6",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_11_digletts_cave",
+     "type": "location_changed_to",
+     "target": "ROUTE 11 DIGLETTS CAVE",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route_11",
+     "type": "location_changed_to",
+     "target": "ROUTE 11",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_digletts_cave",
+     "type": "location_changed_to",
+     "target": "DIGLETTS CAVE",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route6",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "VERMILION CITY"
+    },
+    {
+     "id": "moved_toward_route11",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "VERMILION CITY"
+    },
+    {
+     "id": "reached_ssanne_exterior",
+     "type": "coord_in_region",
+     "minX": 20,
+     "maxX": 24,
+     "minY": 32,
+     "maxY": 36,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VERMILION CITY"
+    },
+    {
+     "id": "entered_ssanne_exterior",
+     "type": "location_changed_to",
+     "target": "SSANNE EXTERIOR",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_vermilion_city_house1",
+     "type": "coord_in_region",
+     "minX": 7,
+     "maxX": 11,
+     "minY": 4,
+     "maxY": 8,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VERMILION CITY"
+    },
+    {
+     "id": "entered_vermilion_city_house1",
+     "type": "location_changed_to",
+     "target": "VERMILION CITY HOUSE1",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_vermilion_city_pokemon_center_1f",
+     "type": "coord_in_region",
+     "minX": 13,
+     "maxX": 17,
+     "minY": 4,
+     "maxY": 8,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VERMILION CITY"
+    },
+    {
+     "id": "entered_vermilion_city_pokemon_center_1f",
+     "type": "location_changed_to",
+     "target": "VERMILION CITY POKEMON CENTER 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_vermilion_city_pokemon_fan_club",
+     "type": "coord_in_region",
+     "minX": 10,
+     "maxX": 14,
+     "minY": 15,
+     "maxY": 19,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VERMILION CITY"
+    },
+    {
+     "id": "entered_vermilion_city_pokemon_fan_club",
+     "type": "location_changed_to",
+     "target": "VERMILION CITY POKEMON FAN CLUB",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_vermilion_city_house2",
+     "type": "coord_in_region",
+     "minX": 17,
+     "maxX": 21,
+     "minY": 15,
+     "maxY": 19,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VERMILION CITY"
+    },
+    {
+     "id": "entered_vermilion_city_house2",
+     "type": "location_changed_to",
+     "target": "VERMILION CITY HOUSE2",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_vermilion_city_mart",
+     "type": "coord_in_region",
+     "minX": 27,
+     "maxX": 31,
+     "minY": 15,
+     "maxY": 19,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VERMILION CITY"
+    },
+    {
+     "id": "entered_vermilion_city_mart",
+     "type": "location_changed_to",
+     "target": "VERMILION CITY MART",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_vermilion_city_house3",
+     "type": "coord_in_region",
+     "minX": 26,
+     "maxX": 30,
+     "minY": 22,
+     "maxY": 26,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VERMILION CITY"
+    },
+    {
+     "id": "entered_vermilion_city_house3",
+     "type": "location_changed_to",
+     "target": "VERMILION CITY HOUSE3",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_vermilion_city_gym",
+     "type": "coord_in_region",
+     "minX": 12,
+     "maxX": 16,
+     "minY": 23,
+     "maxY": 27,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VERMILION CITY"
+    },
+    {
+     "id": "entered_vermilion_city_gym",
+     "type": "location_changed_to",
+     "target": "VERMILION CITY GYM",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/VermilionCity/map.json"
+  },
+  "VERMILION CITY SS ANNE": {
+   "objectives": [
+    "Defeat Lt. Surge",
+    "Get HM 01 (Cut)",
+    "Talk to Pokemon Fan Club President",
+    "Trade Spearow for Farfetch'd",
+    "Get Old Rod"
+   ],
+   "next_locations": [
+    "POKEMON CENTER",
+    "POKE MART",
+    "TRADERS HOUSE"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "reached_main_deck_mess_hall",
+     "type": "coord_in_region",
+     "minX": 0,
+     "maxX": 19,
+     "minY": 8,
+     "maxY": 15,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_lower_deck_cabins",
+     "type": "coord_in_region",
+     "minX": 0,
+     "maxX": 19,
+     "minY": 0,
+     "maxY": 7,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_stairs_to_lower_deck",
+     "type": "coord_in_region",
+     "minX": 18,
+     "maxX": 19,
+     "minY": 14,
+     "maxY": 15,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_lower_deck",
+     "type": "location_changed_to",
+     "target": "LOWER DECK",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pokemon_center",
+     "type": "location_changed_to",
+     "target": "POKEMON CENTER",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_poke_mart",
+     "type": "location_changed_to",
+     "target": "POKE MART",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_traders_house",
+     "type": "location_changed_to",
+     "target": "TRADERS HOUSE",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_lt_surge",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ]
+  },
+  "SS ANNE": {
+   "objectives": [
+    "Battle all trainers",
+    "Get HM01 Cut",
+    "Save Pokemon Center trips"
+   ],
+   "next_locations": [
+    "VERMILION CITY",
+    "ROUTE 11"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_captains_quarters",
+     "type": "location_changed_to",
+     "target": "CAPTAINS QUARTERS",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_dining_area",
+     "type": "location_changed_to",
+     "target": "DINING AREA",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_individual_cabin_rooms",
+     "type": "location_changed_to",
+     "target": "INDIVIDUAL CABIN ROOMS",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_lower_deck",
+     "type": "location_changed_to",
+     "target": "LOWER DECK",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_vermilion_city",
+     "type": "location_changed_to",
+     "target": "VERMILION CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route_11",
+     "type": "location_changed_to",
+     "target": "ROUTE 11",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_ssanne_3f_corridor",
+     "type": "coord_in_region",
+     "minX": 14,
+     "maxX": 18,
+     "minY": 6,
+     "maxY": 10,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SSANNE DECK"
+    },
+    {
+     "id": "entered_ssanne_3f_corridor",
+     "type": "location_changed_to",
+     "target": "SSANNE 3F CORRIDOR",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/SSAnne_Deck/map.json"
+  },
+  "ROUTE 9": {
+   "objectives": [
+    "Battle all trainers",
+    "Reach Rock Tunnel"
+   ],
+   "next_locations": [
+    "CERULEAN CITY",
+    "ROCK TUNNEL"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_cerulean_city",
+     "type": "location_changed_to",
+     "target": "CERULEAN CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_rock_tunnel",
+     "type": "location_changed_to",
+     "target": "ROCK TUNNEL",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "moved_toward_cerulean_city",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 9"
+    },
+    {
+     "id": "moved_toward_route10",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 9"
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route9/map.json"
+  },
+  "ROCK TUNNEL": {
+   "objectives": [
+    "Navigate Rock Tunnel",
+    "Battle Rock Pokemon Trainers",
+    "Use Flash HM"
+   ],
+   "next_locations": [
+    "ROUTE 10",
+    "ROUTE 10 SOUTH",
+    "LAVENDER TOWN AREA"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_rock_tunnel_1f",
+     "type": "location_changed_to",
+     "target": "ROCK TUNNEL 1F",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_10",
+     "type": "location_changed_to",
+     "target": "ROUTE 10",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_lavender_town_area",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN AREA",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_10_south",
+     "type": "location_changed_to",
+     "target": "ROUTE 10 SOUTH",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route10",
+     "type": "coord_in_region",
+     "minX": 15,
+     "maxX": 19,
+     "minY": 0,
+     "maxY": 4,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROCK TUNNEL 1F"
+    },
+    {
+     "id": "entered_route10",
+     "type": "location_changed_to",
+     "target": "ROUTE10",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_rock_tunnel_b1f",
+     "type": "coord_in_region",
+     "minX": 43,
+     "maxX": 47,
+     "minY": 0,
+     "maxY": 4,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROCK TUNNEL 1F"
+    },
+    {
+     "id": "entered_rock_tunnel_b1f",
+     "type": "location_changed_to",
+     "target": "ROCK TUNNEL B1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/RockTunnel_1F/map.json"
+  },
+  "ROUTE 10 AND LAVENDER TOWN": {
+   "objectives": [
+    "Battle Route 10 Trainers",
+    "Heal Pokemon",
+    "Investigate Pokemon Tower",
+    "Stock Up on Items"
+   ],
+   "next_locations": [
+    "ROCK TUNNEL",
+    "LAVENDER TOWN",
+    "ROUTE 8",
+    "ROUTE 12"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_rock_tunnel",
+     "type": "location_changed_to",
+     "target": "ROCK TUNNEL",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_lavender_town",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokemon_tower",
+     "type": "location_changed_to",
+     "target": "POKEMON TOWER",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_lavender_town_poke_mart",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN POKE MART",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_8",
+     "type": "location_changed_to",
+     "target": "ROUTE 8",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_12",
+     "type": "location_changed_to",
+     "target": "ROUTE 12",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "moved_toward_lavender_town",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 10"
+    },
+    {
+     "id": "moved_toward_route9",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 10"
+    },
+    {
+     "id": "reached_rock_tunnel_1f",
+     "type": "coord_in_region",
+     "minX": 6,
+     "maxX": 10,
+     "minY": 17,
+     "maxY": 21,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 10"
+    },
+    {
+     "id": "entered_rock_tunnel_1f",
+     "type": "location_changed_to",
+     "target": "ROCK TUNNEL 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_power_plant",
+     "type": "coord_in_region",
+     "minX": 5,
+     "maxX": 9,
+     "minY": 38,
+     "maxY": 42,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 10"
+    },
+    {
+     "id": "entered_power_plant",
+     "type": "location_changed_to",
+     "target": "POWER PLANT",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route10_pokemon_center_1f",
+     "type": "coord_in_region",
+     "minX": 11,
+     "maxX": 15,
+     "minY": 18,
+     "maxY": 22,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 10"
+    },
+    {
+     "id": "entered_route10_pokemon_center_1f",
+     "type": "location_changed_to",
+     "target": "ROUTE10 POKEMON CENTER 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route10/map.json"
+  },
+  "LAVENDER TOWN": {
+   "objectives": [
+    "Free the restless ghost",
+    "Rescue Mr. Fuji",
+    "Community Service"
+   ],
+   "next_locations": [
+    "ROUTE 8",
+    "ROUTE 7",
+    "SAFFRON CITY",
+    "CELADON CITY"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_pokemon_center_interior",
+     "type": "location_changed_to",
+     "target": "POKEMON CENTER INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_poke_mart_interior",
+     "type": "location_changed_to",
+     "target": "POKE MART INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_name_rater_interior",
+     "type": "location_changed_to",
+     "target": "NAME RATER INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokemon_tower_interior",
+     "type": "location_changed_to",
+     "target": "POKEMON TOWER INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_abandoned_house_interior",
+     "type": "location_changed_to",
+     "target": "ABANDONED HOUSE INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_8",
+     "type": "location_changed_to",
+     "target": "ROUTE 8",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_underground_passage_to_route_7",
+     "type": "location_changed_to",
+     "target": "UNDERGROUND PASSAGE TO ROUTE 7",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route_7",
+     "type": "location_changed_to",
+     "target": "ROUTE 7",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_saffron_city",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city",
+     "type": "location_changed_to",
+     "target": "CELADON CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route10",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "LAVENDER TOWN"
+    },
+    {
+     "id": "moved_toward_route12",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "LAVENDER TOWN"
+    },
+    {
+     "id": "moved_toward_route8",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "LAVENDER TOWN"
+    },
+    {
+     "id": "reached_pokemon_tower_1f",
+     "type": "coord_in_region",
+     "minX": 16,
+     "maxX": 20,
+     "minY": 4,
+     "maxY": 8,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "LAVENDER TOWN"
+    },
+    {
+     "id": "entered_pokemon_tower_1f",
+     "type": "location_changed_to",
+     "target": "POKEMON TOWER 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_lavender_town_pokemon_center_1f",
+     "type": "coord_in_region",
+     "minX": 4,
+     "maxX": 8,
+     "minY": 3,
+     "maxY": 7,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "LAVENDER TOWN"
+    },
+    {
+     "id": "entered_lavender_town_pokemon_center_1f",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN POKEMON CENTER 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_lavender_town_volunteer_pokemon_house",
+     "type": "coord_in_region",
+     "minX": 8,
+     "maxX": 12,
+     "minY": 9,
+     "maxY": 13,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "LAVENDER TOWN"
+    },
+    {
+     "id": "entered_lavender_town_volunteer_pokemon_house",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN VOLUNTEER POKEMON HOUSE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_lavender_town_house1",
+     "type": "coord_in_region",
+     "minX": 3,
+     "maxX": 7,
+     "minY": 14,
+     "maxY": 18,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "LAVENDER TOWN"
+    },
+    {
+     "id": "entered_lavender_town_house1",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN HOUSE1",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_lavender_town_house2",
+     "type": "coord_in_region",
+     "minX": 8,
+     "maxX": 12,
+     "minY": 14,
+     "maxY": 18,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "LAVENDER TOWN"
+    },
+    {
+     "id": "entered_lavender_town_house2",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN HOUSE2",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_lavender_town_mart",
+     "type": "coord_in_region",
+     "minX": 18,
+     "maxX": 22,
+     "minY": 13,
+     "maxY": 17,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "LAVENDER TOWN"
+    },
+    {
+     "id": "entered_lavender_town_mart",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN MART",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/LavenderTown/map.json"
+  },
+  "ROUTE 7 AND ROUTE 8": {
+   "objectives": [
+    "Battle nine trainers",
+    "Catch rare Pokemon",
+    "Access Underground Passage"
+   ],
+   "next_locations": [
+    "CELADON CITY",
+    "SAFFRON CITY",
+    "UNDERGROUND PATH EW"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_celadon_city",
+     "type": "location_changed_to",
+     "target": "CELADON CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_saffron_city",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_underground_path_ew",
+     "type": "location_changed_to",
+     "target": "UNDERGROUND PATH EW",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "caught_pokemon_catch_rare_pokemon",
+     "type": "party_size_increased",
+     "reward": 20,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_celadon_city",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 7"
+    },
+    {
+     "id": "moved_toward_saffron_city_connection",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 7"
+    },
+    {
+     "id": "reached_underground_path_west_entrance",
+     "type": "coord_in_region",
+     "minX": 5,
+     "maxX": 9,
+     "minY": 12,
+     "maxY": 16,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 7"
+    },
+    {
+     "id": "entered_underground_path_west_entrance",
+     "type": "location_changed_to",
+     "target": "UNDERGROUND PATH WEST ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route7_east_entrance",
+     "type": "coord_in_region",
+     "minX": 13,
+     "maxX": 17,
+     "minY": 8,
+     "maxY": 12,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 7"
+    },
+    {
+     "id": "entered_route7_east_entrance",
+     "type": "location_changed_to",
+     "target": "ROUTE7 EAST ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route7/map.json"
+  },
+  "CELADON CITY": {
+   "objectives": [
+    "Shop at Department Store",
+    "Get Eevee",
+    "Challenge Gym",
+    "Visit Game Corner",
+    "Purchase drink for thirsty guards",
+    "Challenge Gym Leader Erika",
+    "Talk to everyone in Department Store",
+    "Play slots at Game Corner",
+    "Exchange coins for prizes",
+    "Defeat Erika at the Gym",
+    "Get the Eevee from Celadon Mansion",
+    "Get the Coin Purse from the Bar",
+    "Visit the Game Corner",
+    "Shop at the Celadon Department Store",
+    "Get the Silph Scope from Team Rocket's Hideout"
+   ],
+   "next_locations": [
+    "ROUTE 7",
+    "ROUTE 16",
+    "SAFFRON CITY",
+    "GAME CORNER B1"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_route_7",
+     "type": "location_changed_to",
+     "target": "ROUTE 7",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_16",
+     "type": "location_changed_to",
+     "target": "ROUTE 16",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_celadon_department_store",
+     "type": "location_changed_to",
+     "target": "CELADON DEPARTMENT STORE",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_celadon_game_corner",
+     "type": "location_changed_to",
+     "target": "CELADON GAME CORNER",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokemon_center",
+     "type": "location_changed_to",
+     "target": "POKEMON CENTER",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_celadon_gym",
+     "type": "location_changed_to",
+     "target": "CELADON GYM",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_celadon_mansion",
+     "type": "location_changed_to",
+     "target": "CELADON MANSION",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_saffron_city",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_game_corner_b1",
+     "type": "location_changed_to",
+     "target": "GAME CORNER B1",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_erika_at_the_gym",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route16",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "CELADON CITY"
+    },
+    {
+     "id": "moved_toward_route7",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "CELADON CITY"
+    },
+    {
+     "id": "reached_celadon_city_game_corner",
+     "type": "coord_in_region",
+     "minX": 32,
+     "maxX": 36,
+     "minY": 19,
+     "maxY": 23,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CELADON CITY"
+    },
+    {
+     "id": "entered_celadon_city_game_corner",
+     "type": "location_changed_to",
+     "target": "CELADON CITY GAME CORNER",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city_department_store_1f",
+     "type": "coord_in_region",
+     "minX": 9,
+     "maxX": 13,
+     "minY": 12,
+     "maxY": 16,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CELADON CITY"
+    },
+    {
+     "id": "entered_celadon_city_department_store_1f",
+     "type": "location_changed_to",
+     "target": "CELADON CITY DEPARTMENT STORE 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city_condominiums_1f",
+     "type": "coord_in_region",
+     "minX": 28,
+     "maxX": 32,
+     "minY": 9,
+     "maxY": 13,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CELADON CITY"
+    },
+    {
+     "id": "entered_celadon_city_condominiums_1f",
+     "type": "location_changed_to",
+     "target": "CELADON CITY CONDOMINIUMS 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city_pokemon_center_1f",
+     "type": "coord_in_region",
+     "minX": 46,
+     "maxX": 50,
+     "minY": 9,
+     "maxY": 13,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CELADON CITY"
+    },
+    {
+     "id": "entered_celadon_city_pokemon_center_1f",
+     "type": "location_changed_to",
+     "target": "CELADON CITY POKEMON CENTER 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city_game_corner_prize_room",
+     "type": "coord_in_region",
+     "minX": 37,
+     "maxX": 41,
+     "minY": 18,
+     "maxY": 22,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CELADON CITY"
+    },
+    {
+     "id": "entered_celadon_city_game_corner_prize_room",
+     "type": "location_changed_to",
+     "target": "CELADON CITY GAME CORNER PRIZE ROOM",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city_gym",
+     "type": "coord_in_region",
+     "minX": 9,
+     "maxX": 13,
+     "minY": 28,
+     "maxY": 32,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CELADON CITY"
+    },
+    {
+     "id": "entered_celadon_city_gym",
+     "type": "location_changed_to",
+     "target": "CELADON CITY GYM",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city_restaurant",
+     "type": "coord_in_region",
+     "minX": 35,
+     "maxX": 39,
+     "minY": 27,
+     "maxY": 31,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CELADON CITY"
+    },
+    {
+     "id": "entered_celadon_city_restaurant",
+     "type": "location_changed_to",
+     "target": "CELADON CITY RESTAURANT",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city_house1",
+     "type": "coord_in_region",
+     "minX": 39,
+     "maxX": 43,
+     "minY": 27,
+     "maxY": 31,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CELADON CITY"
+    },
+    {
+     "id": "entered_celadon_city_house1",
+     "type": "location_changed_to",
+     "target": "CELADON CITY HOUSE1",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city_hotel",
+     "type": "coord_in_region",
+     "minX": 47,
+     "maxX": 51,
+     "minY": 27,
+     "maxY": 31,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CELADON CITY"
+    },
+    {
+     "id": "entered_celadon_city_hotel",
+     "type": "location_changed_to",
+     "target": "CELADON CITY HOTEL",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/CeladonCity/map.json"
+  },
+  "TEAM ROCKETS HIDEOUT POKEMON TOWER": {
+   "objectives": [
+    "Navigate Rocket Hideout",
+    "Defeat Giovanni",
+    "Challenge Pokemon Tower"
+   ],
+   "next_locations": [
+    "CELADON CITY GAME CORNER",
+    "LAVENDER TOWN",
+    "FUCHSIA CITY"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_lavender_town",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokemon_tower_2f",
+     "type": "location_changed_to",
+     "target": "POKEMON TOWER 2F",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokemon_tower_3f",
+     "type": "location_changed_to",
+     "target": "POKEMON TOWER 3F",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokemon_tower_1f",
+     "type": "location_changed_to",
+     "target": "POKEMON TOWER 1F",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokemon_tower_4f",
+     "type": "location_changed_to",
+     "target": "POKEMON TOWER 4F",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_celadon_city_game_corner",
+     "type": "location_changed_to",
+     "target": "CELADON CITY GAME CORNER",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_fuchsia_city",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_giovanni",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city_game_corner",
+     "type": "coord_in_region",
+     "minX": 10,
+     "maxX": 14,
+     "minY": 0,
+     "maxY": 4,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROCKET HIDEOUT B 1F"
+    },
+    {
+     "id": "entered_celadon_city_game_corner",
+     "type": "location_changed_to",
+     "target": "CELADON CITY GAME CORNER",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_rocket_hideout_b2f",
+     "type": "coord_in_region",
+     "minX": 15,
+     "maxX": 19,
+     "minY": 0,
+     "maxY": 4,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROCKET HIDEOUT B 1F"
+    },
+    {
+     "id": "entered_rocket_hideout_b2f",
+     "type": "location_changed_to",
+     "target": "ROCKET HIDEOUT B2F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_rocket_hideout_elevator",
+     "type": "coord_in_region",
+     "minX": 21,
+     "maxX": 25,
+     "minY": 23,
+     "maxY": 27,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROCKET HIDEOUT B 1F"
+    },
+    {
+     "id": "entered_rocket_hideout_elevator",
+     "type": "location_changed_to",
+     "target": "ROCKET HIDEOUT ELEVATOR",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/RocketHideout_B1F/map.json"
+  },
+  "POKMON TOWER": {
+   "objectives": [
+    "Battle Channelers",
+    "Use Healing Square",
+    "Confront Marowak's Spirit"
+   ],
+   "next_locations": [
+    "POKMON TOWER 3F",
+    "POKMON TOWER 5F"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_pokmon_tower_3f",
+     "type": "location_changed_to",
+     "target": "POKMON TOWER 3F",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokmon_tower_5f",
+     "type": "location_changed_to",
+     "target": "POKMON TOWER 5F",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_lavender_town",
+     "type": "coord_in_region",
+     "minX": 8,
+     "maxX": 12,
+     "minY": 17,
+     "maxY": 21,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "POKEMON TOWER 1F"
+    },
+    {
+     "id": "entered_lavender_town",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pokemon_tower_2f",
+     "type": "coord_in_region",
+     "minX": 16,
+     "maxX": 20,
+     "minY": 7,
+     "maxY": 11,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "POKEMON TOWER 1F"
+    },
+    {
+     "id": "entered_pokemon_tower_2f",
+     "type": "location_changed_to",
+     "target": "POKEMON TOWER 2F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/PokemonTower_1F/map.json"
+  },
+  "SAFFRON CITY": {
+   "objectives": [
+    "Clear Team Rocket from Silph Co",
+    "Challenge Fighting Dojo",
+    "Get TM29 Psychic",
+    "Trade for TM31 Mimic",
+    "Challenge Saffron Gym",
+    "Defeat Sabrina",
+    "Rescue Silph Co. President",
+    "Defeat Fighting Dojo"
+   ],
+   "next_locations": [
+    "ROUTE 5",
+    "ROUTE 6",
+    "ROUTE 7",
+    "ROUTE 8"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_route_5",
+     "type": "location_changed_to",
+     "target": "ROUTE 5",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_6",
+     "type": "location_changed_to",
+     "target": "ROUTE 6",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_7",
+     "type": "location_changed_to",
+     "target": "ROUTE 7",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_8",
+     "type": "location_changed_to",
+     "target": "ROUTE 8",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_fighting_dojo_interior",
+     "type": "location_changed_to",
+     "target": "FIGHTING DOJO INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_saffron_gym_interior",
+     "type": "location_changed_to",
+     "target": "SAFFRON GYM INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_house_interior",
+     "type": "location_changed_to",
+     "target": "HOUSE INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_silph_co_interior",
+     "type": "location_changed_to",
+     "target": "SILPH CO INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_sabrina",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_fighting_dojo",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route5",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "moved_toward_route6",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "moved_toward_route7",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "moved_toward_route8",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "reached_silph_co_1f",
+     "type": "coord_in_region",
+     "minX": 31,
+     "maxX": 35,
+     "minY": 28,
+     "maxY": 32,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_silph_co_1f",
+     "type": "location_changed_to",
+     "target": "SILPH CO 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_saffron_city_copycats_house_1f",
+     "type": "coord_in_region",
+     "minX": 20,
+     "maxX": 24,
+     "minY": 12,
+     "maxY": 16,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_saffron_city_copycats_house_1f",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY COPYCATS HOUSE 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_saffron_city_dojo",
+     "type": "coord_in_region",
+     "minX": 38,
+     "maxX": 42,
+     "minY": 10,
+     "maxY": 14,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_saffron_city_dojo",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY DOJO",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_saffron_city_gym",
+     "type": "coord_in_region",
+     "minX": 44,
+     "maxX": 48,
+     "minY": 10,
+     "maxY": 14,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_saffron_city_gym",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY GYM",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_saffron_city_house",
+     "type": "coord_in_region",
+     "minX": 25,
+     "maxX": 29,
+     "minY": 19,
+     "maxY": 23,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_saffron_city_house",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY HOUSE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_saffron_city_mart",
+     "type": "coord_in_region",
+     "minX": 38,
+     "maxX": 42,
+     "minY": 19,
+     "maxY": 23,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_saffron_city_mart",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY MART",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_saffron_city_pokemon_center_1f",
+     "type": "coord_in_region",
+     "minX": 22,
+     "maxX": 26,
+     "minY": 36,
+     "maxY": 40,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_saffron_city_pokemon_center_1f",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY POKEMON CENTER 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_saffron_city_mr_psychics_house",
+     "type": "coord_in_region",
+     "minX": 41,
+     "maxX": 45,
+     "minY": 36,
+     "maxY": 40,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_saffron_city_mr_psychics_house",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY MR PSYCHICS HOUSE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route7_east_entrance",
+     "type": "coord_in_region",
+     "minX": 6,
+     "maxX": 10,
+     "minY": 25,
+     "maxY": 29,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_route7_east_entrance",
+     "type": "location_changed_to",
+     "target": "ROUTE7 EAST ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route5_south_entrance",
+     "type": "coord_in_region",
+     "minX": 32,
+     "maxX": 36,
+     "minY": 3,
+     "maxY": 7,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_route5_south_entrance",
+     "type": "location_changed_to",
+     "target": "ROUTE5 SOUTH ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route8_west_entrance",
+     "type": "coord_in_region",
+     "minX": 56,
+     "maxX": 60,
+     "minY": 25,
+     "maxY": 29,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_route8_west_entrance",
+     "type": "location_changed_to",
+     "target": "ROUTE8 WEST ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route6_north_entrance",
+     "type": "coord_in_region",
+     "minX": 32,
+     "maxX": 36,
+     "minY": 44,
+     "maxY": 48,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_route6_north_entrance",
+     "type": "location_changed_to",
+     "target": "ROUTE6 NORTH ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_saffron_city_pokemon_trainer_fan_club",
+     "type": "coord_in_region",
+     "minX": 45,
+     "maxX": 49,
+     "minY": 19,
+     "maxY": 23,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFFRON CITY"
+    },
+    {
+     "id": "entered_saffron_city_pokemon_trainer_fan_club",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY POKEMON TRAINER FAN CLUB",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/SaffronCity/map.json"
+  },
+  "SILPH CO": {
+   "objectives": [
+    "Battle through Silph Co.",
+    "Talk to employees",
+    "Reach President's office",
+    "Get Key Card",
+    "Find Rest Ward",
+    "Battle Giovanni",
+    "Optional Rival Battle"
+   ],
+   "next_locations": [
+    "SAFFRON CITY",
+    "VARIOUS SILPH CO FLOORS"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "reached_saffron_city",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_various_silph_co_floors",
+     "type": "location_changed_to",
+     "target": "VARIOUS SILPH CO FLOORS",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_saffron_city",
+     "type": "coord_in_region",
+     "minX": 5,
+     "maxX": 9,
+     "minY": 19,
+     "maxY": 23,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SILPH CO 1F"
+    },
+    {
+     "id": "entered_saffron_city",
+     "type": "location_changed_to",
+     "target": "SAFFRON CITY",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_silph_co_2f",
+     "type": "coord_in_region",
+     "minX": 29,
+     "maxX": 33,
+     "minY": 0,
+     "maxY": 4,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SILPH CO 1F"
+    },
+    {
+     "id": "entered_silph_co_2f",
+     "type": "location_changed_to",
+     "target": "SILPH CO 2F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_silph_co_elevator",
+     "type": "coord_in_region",
+     "minX": 20,
+     "maxX": 24,
+     "minY": 1,
+     "maxY": 5,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SILPH CO 1F"
+    },
+    {
+     "id": "entered_silph_co_elevator",
+     "type": "location_changed_to",
+     "target": "SILPH CO ELEVATOR",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/SilphCo_1F/map.json"
+  },
+  "ROUTE 12": {
+   "objectives": [
+    "Wake the Snorlax",
+    "Get Super Rod",
+    "Collect TM 16"
+   ],
+   "next_locations": [
+    "LAVENDER TOWN",
+    "ROUTE 13",
+    "WATER AREAS"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_lavender_town",
+     "type": "location_changed_to",
+     "target": "LAVENDER TOWN",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_13",
+     "type": "location_changed_to",
+     "target": "ROUTE 13",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_water_areas",
+     "type": "location_changed_to",
+     "target": "WATER AREAS",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "moved_toward_lavender_town",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 12"
+    },
+    {
+     "id": "moved_toward_route13",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 12"
+    },
+    {
+     "id": "moved_toward_route11",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 12"
+    },
+    {
+     "id": "reached_route12_fishing_house",
+     "type": "coord_in_region",
+     "minX": 10,
+     "maxX": 14,
+     "minY": 84,
+     "maxY": 88,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 12"
+    },
+    {
+     "id": "entered_route12_fishing_house",
+     "type": "location_changed_to",
+     "target": "ROUTE12 FISHING HOUSE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route12_north_entrance_1f",
+     "type": "coord_in_region",
+     "minX": 12,
+     "maxX": 16,
+     "minY": 13,
+     "maxY": 17,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 12"
+    },
+    {
+     "id": "entered_route12_north_entrance_1f",
+     "type": "location_changed_to",
+     "target": "ROUTE12 NORTH ENTRANCE 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route12/map.json"
+  },
+  "ROUTE 13 ROUTE 14 ROUTE 15": {
+   "objectives": [
+    "Catch evolved Pok\u00e9mon"
+   ],
+   "next_locations": [
+    "ROUTE 14",
+    "ROUTE 15",
+    "FUCHSIA CITY"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_route_14",
+     "type": "location_changed_to",
+     "target": "ROUTE 14",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_15",
+     "type": "location_changed_to",
+     "target": "ROUTE 15",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_fuchsia_city",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "caught_pokemon_catch_evolved_pok_mon",
+     "type": "party_size_increased",
+     "reward": 20,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route12",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 13"
+    },
+    {
+     "id": "moved_toward_route14",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 13"
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route13/map.json"
+  },
+  "ROUTE 16": {
+   "objectives": [
+    "Wake up Snorlax",
+    "Get Bicycle",
+    "Wake the Snorlax",
+    "Get HM02 Fly",
+    "Clear bush path"
+   ],
+   "next_locations": [
+    "CELADON CITY",
+    "ROUTES 1718",
+    "ROUTE 17",
+    "CELADON CITY AREA"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_celadon_city_connection",
+     "type": "location_changed_to",
+     "target": "CELADON CITY CONNECTION",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_cycling_road_proper",
+     "type": "location_changed_to",
+     "target": "CYCLING ROAD PROPER",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_celadon_city",
+     "type": "location_changed_to",
+     "target": "CELADON CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_routes_1718",
+     "type": "location_changed_to",
+     "target": "ROUTES 1718",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route_17",
+     "type": "location_changed_to",
+     "target": "ROUTE 17",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_celadon_city_area",
+     "type": "location_changed_to",
+     "target": "CELADON CITY AREA",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route17",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 16"
+    },
+    {
+     "id": "moved_toward_celadon_city",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 16"
+    },
+    {
+     "id": "reached_route16_house",
+     "type": "coord_in_region",
+     "minX": 8,
+     "maxX": 12,
+     "minY": 3,
+     "maxY": 7,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 16"
+    },
+    {
+     "id": "entered_route16_house",
+     "type": "location_changed_to",
+     "target": "ROUTE16 HOUSE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route16_north_entrance_1f",
+     "type": "coord_in_region",
+     "minX": 18,
+     "maxX": 22,
+     "minY": 4,
+     "maxY": 8,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 16"
+    },
+    {
+     "id": "entered_route16_north_entrance_1f",
+     "type": "location_changed_to",
+     "target": "ROUTE16 NORTH ENTRANCE 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route16/map.json"
+  },
+  "ROUTE 17 ROUTE 18": {
+   "objectives": [
+    "Trade for Lickitung",
+    "Get Fishing Pole ready"
+   ],
+   "next_locations": [
+    "ROUTE 17",
+    "FUCHSIA CITY"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_route_17",
+     "type": "location_changed_to",
+     "target": "ROUTE 17",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_fuchsia_city",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route16",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 17"
+    },
+    {
+     "id": "moved_toward_route18",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 17"
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route17/map.json"
+  },
+  "FUCHSIA CITY": {
+   "objectives": [
+    "Defeat Gym Leader Koga",
+    "Help the Game Warden",
+    "Get Good Rod",
+    "Explore Safari Zone"
+   ],
+   "next_locations": [
+    "ROUTE 15",
+    "ROUTE 18",
+    "ROUTE 19",
+    "SAFARI ZONE"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_fuchsia_gym_interior",
+     "type": "location_changed_to",
+     "target": "FUCHSIA GYM INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokemon_center",
+     "type": "location_changed_to",
+     "target": "POKEMON CENTER",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_poke_mart",
+     "type": "location_changed_to",
+     "target": "POKE MART",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_safari_zone",
+     "type": "location_changed_to",
+     "target": "SAFARI ZONE",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_wardens_house_interior",
+     "type": "location_changed_to",
+     "target": "WARDENS HOUSE INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_fishing_gurus_house",
+     "type": "location_changed_to",
+     "target": "FISHING GURUS HOUSE",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_18",
+     "type": "location_changed_to",
+     "target": "ROUTE 18",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_15",
+     "type": "location_changed_to",
+     "target": "ROUTE 15",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_19",
+     "type": "location_changed_to",
+     "target": "ROUTE 19",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_gym_leader_koga",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route19",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "FUCHSIA CITY"
+    },
+    {
+     "id": "moved_toward_route18",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "FUCHSIA CITY"
+    },
+    {
+     "id": "moved_toward_route15",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "FUCHSIA CITY"
+    },
+    {
+     "id": "reached_fuchsia_city_safari_zone_entrance",
+     "type": "coord_in_region",
+     "minX": 22,
+     "maxX": 26,
+     "minY": 3,
+     "maxY": 7,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "FUCHSIA CITY"
+    },
+    {
+     "id": "entered_fuchsia_city_safari_zone_entrance",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY SAFARI ZONE ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_fuchsia_city_wardens_house",
+     "type": "coord_in_region",
+     "minX": 31,
+     "maxX": 35,
+     "minY": 29,
+     "maxY": 33,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "FUCHSIA CITY"
+    },
+    {
+     "id": "entered_fuchsia_city_wardens_house",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY WARDENS HOUSE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_fuchsia_city_mart",
+     "type": "coord_in_region",
+     "minX": 9,
+     "maxX": 13,
+     "minY": 13,
+     "maxY": 17,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "FUCHSIA CITY"
+    },
+    {
+     "id": "entered_fuchsia_city_mart",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY MART",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_fuchsia_city_safari_zone_office",
+     "type": "coord_in_region",
+     "minX": 26,
+     "maxX": 30,
+     "minY": 14,
+     "maxY": 18,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "FUCHSIA CITY"
+    },
+    {
+     "id": "entered_fuchsia_city_safari_zone_office",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY SAFARI ZONE OFFICE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_fuchsia_city_gym",
+     "type": "coord_in_region",
+     "minX": 7,
+     "maxX": 11,
+     "minY": 30,
+     "maxY": 34,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "FUCHSIA CITY"
+    },
+    {
+     "id": "entered_fuchsia_city_gym",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY GYM",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_fuchsia_city_house1",
+     "type": "coord_in_region",
+     "minX": 12,
+     "maxX": 16,
+     "minY": 29,
+     "maxY": 33,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "FUCHSIA CITY"
+    },
+    {
+     "id": "entered_fuchsia_city_house1",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY HOUSE1",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_fuchsia_city_pokemon_center_1f",
+     "type": "coord_in_region",
+     "minX": 23,
+     "maxX": 27,
+     "minY": 29,
+     "maxY": 33,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "FUCHSIA CITY"
+    },
+    {
+     "id": "entered_fuchsia_city_pokemon_center_1f",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY POKEMON CENTER 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_fuchsia_city_house2",
+     "type": "coord_in_region",
+     "minX": 36,
+     "maxX": 40,
+     "minY": 29,
+     "maxY": 33,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "FUCHSIA CITY"
+    },
+    {
+     "id": "entered_fuchsia_city_house2",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY HOUSE2",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_fuchsia_city_house3",
+     "type": "coord_in_region",
+     "minX": 17,
+     "maxX": 21,
+     "minY": 29,
+     "maxY": 33,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "FUCHSIA CITY"
+    },
+    {
+     "id": "entered_fuchsia_city_house3",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY HOUSE3",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/FuchsiaCity/map.json"
+  },
+  "SAFARI ZONE": {
+   "objectives": [
+    "Defeat Koga at the Fuchsia City Gym",
+    "Get the Good Rod",
+    "Get HM 04 from the Game Warden",
+    "Visit the Safari Zone",
+    "Pay admission",
+    "Catch Pok\u00e9mon",
+    "Get HM 03 (Surf)",
+    "Find Gold Teeth"
+   ],
+   "next_locations": [
+    "FUCHSIA CITY"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_fuchsia_city",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_area_two",
+     "type": "location_changed_to",
+     "target": "AREA TWO",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_area_three",
+     "type": "location_changed_to",
+     "target": "AREA THREE",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_area_two_upper",
+     "type": "location_changed_to",
+     "target": "AREA TWO UPPER",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_secret_house",
+     "type": "location_changed_to",
+     "target": "SECRET HOUSE",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_koga_at_the_fuchsia_cit",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "caught_pokemon_catch_pok_mon",
+     "type": "party_size_increased",
+     "reward": 20,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "reached_safari_zone_north",
+     "type": "coord_in_region",
+     "minX": 6,
+     "maxX": 10,
+     "minY": 7,
+     "maxY": 11,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFARI ZONE EAST"
+    },
+    {
+     "id": "entered_safari_zone_north",
+     "type": "location_changed_to",
+     "target": "SAFARI ZONE NORTH",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_safari_zone_center",
+     "type": "coord_in_region",
+     "minX": 6,
+     "maxX": 10,
+     "minY": 24,
+     "maxY": 28,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFARI ZONE EAST"
+    },
+    {
+     "id": "entered_safari_zone_center",
+     "type": "location_changed_to",
+     "target": "SAFARI ZONE CENTER",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_safari_zone_east_rest_house",
+     "type": "coord_in_region",
+     "minX": 38,
+     "maxX": 42,
+     "minY": 12,
+     "maxY": 16,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SAFARI ZONE EAST"
+    },
+    {
+     "id": "entered_safari_zone_east_rest_house",
+     "type": "location_changed_to",
+     "target": "SAFARI ZONE EAST REST HOUSE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/SafariZone_East/map.json"
+  },
+  "ROUTE 19 AND ROUTE 20": {
+   "objectives": [
+    "Navigate water routes",
+    "Optional trainer battles",
+    "Visit Seafoam Islands"
+   ],
+   "next_locations": [
+    "FUCHSIA CITY",
+    "SEAFOAM ISLANDS",
+    "CINNABAR ISLAND"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_fuchsia_city",
+     "type": "location_changed_to",
+     "target": "FUCHSIA CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_seafoam_islands",
+     "type": "location_changed_to",
+     "target": "SEAFOAM ISLANDS",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_cinnabar_island",
+     "type": "location_changed_to",
+     "target": "CINNABAR ISLAND",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "moved_toward_fuchsia_city",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 19"
+    },
+    {
+     "id": "moved_toward_route20",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 19"
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route19/map.json"
+  },
+  "SEAFOAM ISLANDS": {
+   "objectives": [
+    "Solve boulder puzzle",
+    "Catch Articuno"
+   ],
+   "next_locations": [
+    "ROUTE 20"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "reached_route_20",
+     "type": "location_changed_to",
+     "target": "ROUTE 20",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "caught_pokemon_catch_articuno",
+     "type": "party_size_increased",
+     "reward": 20,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "reached_seafoam_islands_b1f",
+     "type": "coord_in_region",
+     "minX": 8,
+     "maxX": 12,
+     "minY": 4,
+     "maxY": 8,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SEAFOAM ISLANDS 1F"
+    },
+    {
+     "id": "entered_seafoam_islands_b1f",
+     "type": "location_changed_to",
+     "target": "SEAFOAM ISLANDS B1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route20",
+     "type": "coord_in_region",
+     "minX": 4,
+     "maxX": 8,
+     "minY": 19,
+     "maxY": 23,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "SEAFOAM ISLANDS 1F"
+    },
+    {
+     "id": "entered_route20",
+     "type": "location_changed_to",
+     "target": "ROUTE20",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/SeafoamIslands_1F/map.json"
+  },
+  "CINNABAR ISLAND": {
+   "objectives": [
+    "Visit Pok\u00e9mon Lab",
+    "Challenge Cinnabar Gym",
+    "Check Pok\u00e9mon House",
+    "Shop at Pok\u00e9 Mart",
+    "Resurrect Fossils",
+    "Get Secret Key",
+    "Defeat Blaine"
+   ],
+   "next_locations": [
+    "ROUTE 20",
+    "ROUTE 21",
+    "POKEMON CENTER",
+    "POKE MART",
+    "CINNABAR ISLAND GYM",
+    "POKEMON LAB"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_pokmon_lab_interior",
+     "type": "location_changed_to",
+     "target": "POKMON LAB INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_cinnabar_gym",
+     "type": "location_changed_to",
+     "target": "CINNABAR GYM",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pok_mart",
+     "type": "location_changed_to",
+     "target": "POK MART",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokmon_house_interior",
+     "type": "location_changed_to",
+     "target": "POKMON HOUSE INTERIOR",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_20",
+     "type": "location_changed_to",
+     "target": "ROUTE 20",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_21",
+     "type": "location_changed_to",
+     "target": "ROUTE 21",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pokemon_center",
+     "type": "location_changed_to",
+     "target": "POKEMON CENTER",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_poke_mart",
+     "type": "location_changed_to",
+     "target": "POKE MART",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cinnabar_island_gym",
+     "type": "location_changed_to",
+     "target": "CINNABAR ISLAND GYM",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_pokemon_lab",
+     "type": "location_changed_to",
+     "target": "POKEMON LAB",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_blaine",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route21_south",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "CINNABAR ISLAND"
+    },
+    {
+     "id": "moved_toward_route20",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "CINNABAR ISLAND"
+    },
+    {
+     "id": "reached_pokemon_mansion_1f",
+     "type": "coord_in_region",
+     "minX": 6,
+     "maxX": 10,
+     "minY": 1,
+     "maxY": 5,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CINNABAR ISLAND"
+    },
+    {
+     "id": "entered_pokemon_mansion_1f",
+     "type": "location_changed_to",
+     "target": "POKEMON MANSION 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cinnabar_island_gym",
+     "type": "coord_in_region",
+     "minX": 18,
+     "maxX": 22,
+     "minY": 2,
+     "maxY": 6,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CINNABAR ISLAND"
+    },
+    {
+     "id": "entered_cinnabar_island_gym",
+     "type": "location_changed_to",
+     "target": "CINNABAR ISLAND GYM",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cinnabar_island_pokemon_lab_entrance",
+     "type": "coord_in_region",
+     "minX": 6,
+     "maxX": 10,
+     "minY": 7,
+     "maxY": 11,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CINNABAR ISLAND"
+    },
+    {
+     "id": "entered_cinnabar_island_pokemon_lab_entrance",
+     "type": "location_changed_to",
+     "target": "CINNABAR ISLAND POKEMON LAB ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cinnabar_island_pokemon_center_1f",
+     "type": "coord_in_region",
+     "minX": 12,
+     "maxX": 16,
+     "minY": 9,
+     "maxY": 13,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CINNABAR ISLAND"
+    },
+    {
+     "id": "entered_cinnabar_island_pokemon_center_1f",
+     "type": "location_changed_to",
+     "target": "CINNABAR ISLAND POKEMON CENTER 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cinnabar_island_mart",
+     "type": "coord_in_region",
+     "minX": 17,
+     "maxX": 21,
+     "minY": 9,
+     "maxY": 13,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "CINNABAR ISLAND"
+    },
+    {
+     "id": "entered_cinnabar_island_mart",
+     "type": "location_changed_to",
+     "target": "CINNABAR ISLAND MART",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/CinnabarIsland/map.json"
+  },
+  "POKEMON HOUSE": {
+   "objectives": [
+    "Defeat Scientists and Burglars",
+    "Manipulate statue switches",
+    "Obtain Secret Key"
+   ],
+   "next_locations": [
+    "CINNABAR ISLAND"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "reached_b1_main_hall",
+     "type": "coord_in_region",
+     "minX": 8,
+     "maxX": 18,
+     "minY": 8,
+     "maxY": 18,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_b1_left_rooms",
+     "type": "coord_in_region",
+     "minX": 1,
+     "maxX": 7,
+     "minY": 10,
+     "maxY": 18,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_b1_top_rooms",
+     "type": "coord_in_region",
+     "minX": 12,
+     "maxX": 18,
+     "minY": 1,
+     "maxY": 7,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_2f_main_corridor",
+     "type": "coord_in_region",
+     "minX": 3,
+     "maxX": 15,
+     "minY": 8,
+     "maxY": 12,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_2f_left_wing",
+     "type": "coord_in_region",
+     "minX": 1,
+     "maxX": 8,
+     "minY": 1,
+     "maxY": 7,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_2f_right_wing",
+     "type": "coord_in_region",
+     "minX": 10,
+     "maxX": 18,
+     "minY": 1,
+     "maxY": 7,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_stairs_to_upper_floor",
+     "type": "coord_in_region",
+     "minX": 8,
+     "maxX": 10,
+     "minY": 15,
+     "maxY": 17,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokemon_house_2f",
+     "type": "location_changed_to",
+     "target": "POKEMON HOUSE 2F",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_stairs_to_basement",
+     "type": "coord_in_region",
+     "minX": 8,
+     "maxX": 10,
+     "minY": 15,
+     "maxY": 17,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_pokemon_house_b1",
+     "type": "location_changed_to",
+     "target": "POKEMON HOUSE B1",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_hidden_switch_statues",
+     "type": "coord_in_region",
+     "minX": 5,
+     "maxX": 15,
+     "minY": 5,
+     "maxY": 15,
+     "reward": 2,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_cinnabar_island",
+     "type": "location_changed_to",
+     "target": "CINNABAR ISLAND",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "battle_defeat_scientists_and_burglars",
+     "type": "battle_won",
+     "reward": 15,
+     "tier": 3,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ]
+  },
+  "ROUTE 21": {
+   "objectives": [
+    "Travel to Cinnabar Island",
+    "Train Pokemon (optional)"
+   ],
+   "next_locations": [
+    "PALLET TOWN",
+    "CINNABAR ISLAND"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_pallet_town",
+     "type": "location_changed_to",
+     "target": "PALLET TOWN",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_cinnabar_island",
+     "type": "location_changed_to",
+     "target": "CINNABAR ISLAND",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "moved_toward_pallet_town",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 21 NORTH"
+    },
+    {
+     "id": "moved_toward_route21_south",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 21 NORTH"
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route21_North/map.json"
+  },
+  "ROUTE 22": {
+   "objectives": [
+    "Battle rival",
+    "Catch Tangela",
+    "Access Victory Road"
+   ],
+   "next_locations": [
+    "VIRIDIAN CITY",
+    "VICTORY ROAD"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_viridian_city",
+     "type": "location_changed_to",
+     "target": "VIRIDIAN CITY",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_victory_road",
+     "type": "location_changed_to",
+     "target": "VICTORY ROAD",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "caught_pokemon_catch_tangela",
+     "type": "party_size_increased",
+     "reward": 20,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_route23",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 22"
+    },
+    {
+     "id": "moved_toward_viridian_city",
+     "type": "coord_delta",
+     "axis": "x",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 22"
+    },
+    {
+     "id": "reached_route22_north_entrance",
+     "type": "coord_in_region",
+     "minX": 6,
+     "maxX": 10,
+     "minY": 3,
+     "maxY": 7,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 22"
+    },
+    {
+     "id": "entered_route22_north_entrance",
+     "type": "location_changed_to",
+     "target": "ROUTE22 NORTH ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route22/map.json"
+  },
+  "ROUTE 23": {
+   "objectives": [
+    "Catch uncommon Pokemon"
+   ],
+   "next_locations": [
+    "VICTORY ROAD",
+    "ROUTE 22"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_victory_road",
+     "type": "location_changed_to",
+     "target": "VICTORY ROAD",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_route_22",
+     "type": "location_changed_to",
+     "target": "ROUTE 22",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "caught_pokemon_catch_uncommon_pokemon",
+     "type": "party_size_increased",
+     "reward": 20,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "moved_toward_indigo_plateau_exterior",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "negative",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 23"
+    },
+    {
+     "id": "moved_toward_route22",
+     "type": "coord_delta",
+     "axis": "y",
+     "direction": "positive",
+     "reward": 0.2,
+     "tier": 1,
+     "map_name": "ROUTE 23"
+    },
+    {
+     "id": "reached_victory_road_1f",
+     "type": "coord_in_region",
+     "minX": 3,
+     "maxX": 7,
+     "minY": 26,
+     "maxY": 30,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 23"
+    },
+    {
+     "id": "entered_victory_road_1f",
+     "type": "location_changed_to",
+     "target": "VICTORY ROAD 1F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_victory_road_2f",
+     "type": "coord_in_region",
+     "minX": 16,
+     "maxX": 20,
+     "minY": 26,
+     "maxY": 30,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 23"
+    },
+    {
+     "id": "entered_victory_road_2f",
+     "type": "location_changed_to",
+     "target": "VICTORY ROAD 2F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route22_north_entrance",
+     "type": "coord_in_region",
+     "minX": 6,
+     "maxX": 10,
+     "minY": 151,
+     "maxY": 155,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "ROUTE 23"
+    },
+    {
+     "id": "entered_route22_north_entrance",
+     "type": "location_changed_to",
+     "target": "ROUTE22 NORTH ENTRANCE",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/Route23/map.json"
+  },
+  "VICTORY ROAD": {
+   "objectives": [
+    "Navigate Victory Road",
+    "Catch Moltres",
+    "Battle Trainers"
+   ],
+   "next_locations": [
+    "ROUTE 23",
+    "INDIGO PLATEAU"
+   ],
+   "has_map_data": true,
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "exited_to_route_23",
+     "type": "location_changed_to",
+     "target": "ROUTE 23",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_victory_road_2f",
+     "type": "location_changed_to",
+     "target": "VICTORY ROAD 2F",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_victory_road_3f",
+     "type": "location_changed_to",
+     "target": "VICTORY ROAD 3F",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "exited_to_indigo_plateau",
+     "type": "location_changed_to",
+     "target": "INDIGO PLATEAU",
+     "reward": 5,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "caught_pokemon_catch_moltres",
+     "type": "party_size_increased",
+     "reward": 20,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "reached_victory_road_2f",
+     "type": "coord_in_region",
+     "minX": 1,
+     "maxX": 5,
+     "minY": 0,
+     "maxY": 4,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VICTORY ROAD 1F"
+    },
+    {
+     "id": "entered_victory_road_2f",
+     "type": "location_changed_to",
+     "target": "VICTORY ROAD 2F",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    },
+    {
+     "id": "reached_route23",
+     "type": "coord_in_region",
+     "minX": 9,
+     "maxX": 13,
+     "minY": 18,
+     "maxY": 22,
+     "reward": 2.0,
+     "tier": 2,
+     "once": true,
+     "map_name": "VICTORY ROAD 1F"
+    },
+    {
+     "id": "entered_route23",
+     "type": "location_changed_to",
+     "target": "ROUTE23",
+     "reward": 5.0,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ],
+   "geometry_source": "pret/pokefirered data/maps/VictoryRoad_1F/map.json"
+  },
+  "_default": {
+   "tests": [
+    {
+     "id": "moved",
+     "type": "coords_changed",
+     "reward": 0.1,
+     "tier": 1
+    },
+    {
+     "id": "dialog_advanced",
+     "type": "dialog_changed",
+     "reward": 0.05,
+     "tier": 1
+    },
+    {
+     "id": "won_battle",
+     "type": "battle_won",
+     "reward": 10,
+     "tier": 2
+    },
+    {
+     "id": "pokemon_caught",
+     "type": "party_size_increased",
+     "reward": 30,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "pokemon_evolved",
+     "type": "pokemon_evolved",
+     "reward": 20,
+     "tier": 3
+    },
+    {
+     "id": "level_up",
+     "type": "level_increased",
+     "reward": 5,
+     "tier": 2
+    },
+    {
+     "id": "badge_earned",
+     "type": "badge_count_increased",
+     "reward": 100,
+     "tier": 3,
+     "once": true
+    },
+    {
+     "id": "new_map",
+     "type": "new_location",
+     "reward": 10,
+     "tier": 2,
+     "once": true
+    }
+   ],
+   "penalties": [
+    {
+     "id": "stuck",
+     "type": "coords_same",
+     "threshold": 30,
+     "reward": -0.5
+    },
+    {
+     "id": "whiteout",
+     "type": "all_fainted",
+     "reward": -50
+    },
+    {
+     "id": "step_cost",
+     "type": "always",
+     "reward": -0.01
+    }
+   ]
   }
+ }
 }

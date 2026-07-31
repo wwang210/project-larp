@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>FireRed - manual play</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; min-height: 100vh; background: #14161a; color: #e6e6e6;
+    font: 14px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+    display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 20px;
+  }
+  h1 { font-size: 16px; font-weight: 600; margin: 0; color: #9aa4b2; letter-spacing: .04em; }
+  canvas {
+    width: 720px; max-width: 100%; aspect-ratio: 240 / 160;
+    image-rendering: pixelated; background: #000; border-radius: 6px;
+    border: 1px solid #2a2f38;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  button, label.file {
+    background: #232a34; color: #e6e6e6; border: 1px solid #333c48;
+    padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px;
+  }
+  button:hover, label.file:hover { background: #2c3542; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: #2f6f4f; border-color: #3d8a63; }
+  input[type=file] { display: none; }
+  #status {
+    font-size: 12px; color: #8b95a3; min-height: 18px; font-family: ui-monospace, monospace;
+  }
+  .keys { font-size: 12px; color: #7d8794; text-align: center; }
+  .keys b { color: #a9b4c2; font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>POKEMON FIRERED - MANUAL PLAY</h1>
+  <canvas id="screen" width="240" height="160"></canvas>
+
+  <div class="row">
+    <label class="file">Load ROM<input type="file" id="rom" accept=".gba" /></label>
+    <label class="file">Load .sav<input type="file" id="sav" accept=".sav,.ss0,.ss1" /></label>
+    <button id="download" class="primary" disabled>Download .sav</button>
+    <button id="pause" disabled>Pause</button>
+  </div>
+
+  <div id="status">Load your ROM to begin.</div>
+
+  <div class="keys">
+    <b>Arrows</b> move &nbsp;·&nbsp; <b>X</b> = A &nbsp;·&nbsp; <b>Z</b> = B &nbsp;·&nbsp;
+    <b>Enter</b> = Start &nbsp;·&nbsp; <b>Backspace</b> = Select &nbsp;·&nbsp; <b>A / S</b> = L / R
+  </div>
+  <div class="keys">
+    Save in-game (Start &rarr; SAVE) before downloading, or the .sav will be empty.
+  </div>
+
+<script type="module">
+// mgba.js is an ES module (export default), not a classic script - it cannot
+// be loaded via <script src> and read off the global scope.
+import mGBA from './mgba.js';
+
+const statusEl = document.getElementById('status');
+const say = (m) => { statusEl.textContent = m; console.log('[play]', m); };
+
+let Module = null;
+let paused = false;
+
+async function boot() {
+  Module = await mGBA({ canvas: document.getElementById('screen') });
+  await Module.FSInit();
+  // Keyboard bindings (SDL key names -> GBA buttons).
+  const binds = {
+    ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
+    X: 'A', Z: 'B', Return: 'Start', Backspace: 'Select', A: 'L', S: 'R',
+  };
+  for (const [k, v] of Object.entries(binds)) {
+    try { Module.bindKey(k, v); } catch (e) { /* default binding kept */ }
+  }
+  say('Emulator ready (mGBA ' + (Module.version?.projectVersion || '?') + '). Load your ROM.');
+}
+
+document.getElementById('rom').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file || !Module) return;
+  say('Uploading ' + file.name + ' ...');
+  Module.uploadRom(file, () => {
+    const path = Module.filePaths().gamePath + '/' + file.name;
+    const ok = Module.loadGame(path);
+    say(ok ? 'Running: ' + file.name : 'Failed to load ROM');
+    if (ok) {
+      document.getElementById('download').disabled = false;
+      document.getElementById('pause').disabled = false;
+      document.getElementById('screen').focus();
+    }
+  });
+});
+
+document.getElementById('sav').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file || !Module) return;
+  Module.uploadSaveOrSaveState(file, () => {
+    say('Loaded save: ' + file.name + ' - reloading game');
+    Module.quickReload();
+  });
+});
+
+document.getElementById('download').addEventListener('click', async () => {
+  if (!Module) return;
+  await Module.FSSync();
+  const data = Module.getSave();
+  if (!data || !data.length) {
+    say('No save data yet - use Start > SAVE inside the game first.');
+    return;
+  }
+  const blob = new Blob([data], { type: 'application/octet-stream' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Pokemon - FireRed.sav';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  say('Downloaded ' + data.length + ' bytes.');
+});
+
+document.getElementById('pause').addEventListener('click', () => {
+  if (!Module) return;
+  paused = !paused;
+  paused ? Module.pauseGame() : Module.resumeGame();
+  document.getElementById('pause').textContent = paused ? 'Resume' : 'Pause';
+});
+
+boot().catch((e) => say('Init failed: ' + e.message));
+</script>
+</body>
+</html>

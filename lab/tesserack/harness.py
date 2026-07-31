@@ -49,6 +49,8 @@ class Harness:
 
         # Task management
         self.task_checker = TaskChecker()
+        # Maps seen this run, for checkpoints whose condition is "reach X".
+        self._visited_maps: set[str] = set()
         self.current_task: Optional[Task] = None
         self.replan_count = 0
 
@@ -56,6 +58,19 @@ class Harness:
         """Initialize random seeds for reproducibility."""
         random.seed(self.config.seed)
         np.random.seed(self.config.seed)
+
+    @property
+    def _excluded_actions(self) -> set:
+        """Actions masked out of policy selection.
+
+        START opens the pause menu and SELECT the registered-item slot; both
+        block movement until dismissed, and neither advances any objective in
+        the pure-RL navigation task. Leaving them in produced stuck streaks of
+        70+ steps in measurement.
+        """
+        if getattr(self.config.policy, "exclude_menu_actions", True):
+            return {"start", "select"}
+        return set()
 
     def _init_rewarder(self):
         """Initialize unit test rewarder."""
@@ -172,6 +187,12 @@ class Harness:
                 if self._check_death(state):
                     self.metrics.log_death()
                     print("  [DEATH] Whited out!")
+
+                # Checkpoint progress is a property of the game state, not of
+                # the agent architecture. This used to live only inside
+                # _execute_task, so pure_rl runs never evaluated checkpoints
+                # at all and always reported zero.
+                self._check_checkpoint(state)
 
                 # Execute based on mode
                 if self.config.agent_mode == "pure_rl":
@@ -371,8 +392,21 @@ class Harness:
         task = self._dummy_task()
         prev_state = state
 
+        # Wild encounters otherwise pin the agent in place: directional input
+        # moves the battle cursor rather than the player, so every step scores
+        # the "stuck" penalty while nothing progresses. Trainer and Safari
+        # battles cannot be fled and are left for the policy to play out.
+        if self.config.auto_escape_battles and prev_state.can_flee:
+            self.emulator.escape_battle(
+                is_in_battle=lambda: self.state_reader.read().in_battle,
+                can_flee=lambda: self.state_reader.read().can_flee,
+            )
+            prev_state = self.state_reader.read()
+
         # Select action from policy
-        action = self.policy.select_action(prev_state, task, self.epsilon)
+        action = self.policy.select_action(
+            prev_state, task, self.epsilon, exclude=self._excluded_actions
+        )
 
         # Encode state/task
         state_enc = self.policy.encode_state(prev_state)
@@ -491,34 +525,50 @@ class Harness:
 
         return reward
 
+    def _checkpoint_satisfied(self, cp: dict, state: GameState) -> bool:
+        """Whether a checkpoint's conditions all hold.
+
+        Every declared condition must pass. The old version tested only
+        badge_required and additionally required it to be > 0, which made the
+        six pre-Brock checkpoints unreachable.
+        """
+        if state.badge_count < cp.get("badge_required", 0):
+            return False
+        if len(state.party) < cp.get("party_min", 0):
+            return False
+        wanted = cp.get("map_visited")
+        if wanted and wanted not in self._visited_maps:
+            return False
+        return True
+
     def _check_checkpoint(self, state: GameState):
         """Check if we've reached a new checkpoint."""
+        self._visited_maps.add(state.map_name)
         for cp in CHECKPOINTS:
-            if cp["id"] > self.current_checkpoint:
-                if state.badge_count >= cp["badge_required"]:
-                    # Simplified check - real implementation would check more conditions
-                    if cp["badge_required"] > 0 and state.badge_count >= cp["badge_required"]:
-                        self.current_checkpoint = cp["id"]
-                        print(f"\n[CHECKPOINT] Reached: {cp['name']}")
+            if cp["id"] <= self.current_checkpoint:
+                continue
+            if not self._checkpoint_satisfied(cp, state):
+                continue
 
-                        self.metrics.log_checkpoint(
-                            checkpoint_id=cp["id"],
-                            name=cp["name"],
-                            tasks_attempted=len(self.metrics.task_log),
-                            tasks_succeeded=sum(1 for t in self.metrics.task_log if t.success),
-                            total_steps=self.total_steps,
-                            total_llm_calls=self.metrics.run_metrics.total_llm_calls,
-                            deaths=self.metrics.run_metrics.total_deaths,
-                        )
+            self.current_checkpoint = cp["id"]
+            print(f"\n[CHECKPOINT] Reached: {cp['name']}")
 
-                        # Notify clients
-                        if self.server:
-                            self.server.send_checkpoint(cp["id"], cp["name"])
+            self.metrics.log_checkpoint(
+                checkpoint_id=cp["id"],
+                name=cp["name"],
+                tasks_attempted=len(self.metrics.task_log),
+                tasks_succeeded=sum(1 for t in self.metrics.task_log if t.success),
+                total_steps=self.total_steps,
+                total_llm_calls=self.metrics.run_metrics.total_llm_calls,
+                deaths=self.metrics.run_metrics.total_deaths,
+            )
 
-                        # Save checkpoint state
-                        if self.config.save_checkpoints:
-                            self._save_checkpoint_state(cp["id"])
-                        break
+            if self.server:
+                self.server.send_checkpoint(cp["id"], cp["name"])
+
+            if self.config.save_checkpoints:
+                self._save_checkpoint_state(cp["id"])
+            break
 
     def _check_target_reached(self) -> bool:
         """Check if target checkpoint reached."""
