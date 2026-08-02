@@ -13,6 +13,33 @@ export const completedObjectives = writable(new Set());
 // Selected node for detail view
 export const selectedNode = writable(null);
 
+// Remote lab (watching an experiment in lab/ over WebSocket).
+//
+// These live in a store rather than in LabView because switching the top-level
+// view unmounts LabView entirely - component-local state would reset, silently
+// dropping the user back to the in-browser Game Boy emulator after a trip to
+// another tab. Persisted for the same reason viewMode is.
+const REMOTE_MODE_KEY = 'tesserack_remoteMode';
+const REMOTE_URL_KEY = 'tesserack_remoteUrl';
+
+function persisted(key, fallback, parse = (v) => v) {
+    let initial = fallback;
+    if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem(key);
+        if (saved !== null) initial = parse(saved);
+    }
+    const store = writable(initial);
+    store.subscribe((value) => {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(key, String(value));
+        }
+    });
+    return store;
+}
+
+export const remoteMode = persisted(REMOTE_MODE_KEY, false, (v) => v === 'true');
+export const remoteUrl = persisted(REMOTE_URL_KEY, 'ws://localhost:8765');
+
 // Lab mode configuration
 export const labConfig = writable({
     // LLM settings

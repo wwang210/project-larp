@@ -1,0 +1,63 @@
+{
+  "name": "firered_llm",
+  "description": "Pokemon FireRed (GBA) with an LLM planner issuing tasks and the policy network executing them.",
+  "agent_mode": "hierarchical_llm",
+  "reward_mode": "unit_tests",
+  "seed": 42,
+  "max_steps": 20000,
+  "target_checkpoint": 0,
+  "auto_escape_battles": true,
+  "emulator": {
+    "rom_path": "roms/Pokemon - FireRed.gba",
+    "headless": true,
+    "speed": 0,
+    "save_state_path": "data/firered_start.state",
+    "frame_skip": 4,
+    "action_hold_frames": 24,
+    "action_release_frames": 6
+  },
+  "llm": {
+    "enabled": true,
+    "backend": "ollama",
+    "model": "hf.co/empero-ai/Qwythos-9B-v2-GGUF:Q4_K_M",
+    "__model_note": "Measured 3/3 well-formed TASK lines against a real FireRed prompt, ~2.5s warm, and it fits entirely in 12GB VRAM. Do NOT swap in a reasoning model without raising max_tokens: qwen3.6:27b scored 0/3 here because it spent the whole 128-token budget inside <think> and never emitted the answer.",
+    "base_url": "http://host.docker.internal:11434",
+    "__base_url_note": "The lab runs in Docker while Ollama runs on Windows, so localhost would point at the container.",
+    "temperature": 0.3,
+    "max_tokens": 128,
+    "timeout": 300.0
+  },
+  "task": {
+    "enabled": true,
+    "default_budget": 600,
+    "replan_on_failure": true,
+    "max_replans": 3
+  },
+  "policy": {
+    "state_dim": 64,
+    "task_dim": 32,
+    "hidden_dim": 128,
+    "learning_rate": 0.001,
+    "epsilon_start": 0.3,
+    "epsilon_end": 0.05,
+    "epsilon_decay": 0.995,
+    "train_every": 100,
+    "batch_size": 32,
+    "ignore_task": false,
+    "exclude_menu_actions": true
+  },
+  "unit_tests": {
+    "enabled": true,
+    "bundles_path": "data/test-bundles.json",
+    "enable_tier1": true,
+    "enable_tier2": true,
+    "enable_tier3": true,
+    "enable_penalties": true,
+    "tier1_weight": 1.0,
+    "tier2_weight": 1.0,
+    "tier3_weight": 1.0,
+    "penalty_weight": 1.0,
+    "use_once_constraints": true,
+    "reward_decay": 0.0
+  }
+}

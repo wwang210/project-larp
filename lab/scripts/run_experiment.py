@@ -89,9 +89,24 @@ def main():
 
     # Run experiment
     harness = Harness(config, enable_server=args.server)
-    success = harness.run()
+    try:
+        reached_target = harness.run()
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        sys.exit(2)
 
-    sys.exit(0 if success else 1)
+    # Exit status distinguishes "did not finish" from "finished without
+    # hitting a goal". Previously any completed run exited 1, because run()
+    # returns False on reaching max_steps and target_checkpoint defaults to 0
+    # (no target) - so a perfectly good 100k-step run looked like a failure to
+    # anything checking the exit code.
+    #   0 = ran to completion (and reached the target, if one was set)
+    #   1 = completed but did not reach an explicitly requested target
+    #   2 = crashed
+    if config.target_checkpoint and not reached_target:
+        sys.exit(1)
+    sys.exit(0)
 
 
 if __name__ == "__main__":

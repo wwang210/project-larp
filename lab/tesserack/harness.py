@@ -1,6 +1,7 @@
 """Main harness orchestrating the LLM + Policy Network loop."""
 
 from pathlib import Path
+import os
 from typing import Optional
 import time
 import random
@@ -51,6 +52,9 @@ class Harness:
         self.task_checker = TaskChecker()
         # Maps seen this run, for checkpoints whose condition is "reach X".
         self._visited_maps: set[str] = set()
+        # Most recent training loss, attached to the reward window so the
+        # learning curve and the loss curve line up on the same axis.
+        self._last_loss: float | None = None
         self.current_task: Optional[Task] = None
         self.replan_count = 0
 
@@ -108,6 +112,7 @@ class Harness:
             temperature=self.config.llm.temperature,
             max_tokens=self.config.llm.max_tokens,
             base_url=self.config.llm.base_url,
+            timeout=getattr(self.config.llm, "timeout", 300.0),
         )
 
         if self.config.llm.backend == "ollama":
@@ -145,13 +150,20 @@ class Harness:
 
     def _init_server(self):
         """Initialize WebSocket server for browser UI."""
-        self.server = LabServerSync()
+        # Bind on all interfaces by default. The lab normally runs inside a
+        # container, where the previous "localhost" default bound to the
+        # container's loopback - Docker's published port then had nothing to
+        # forward to, so the browser saw a TCP accept from the proxy followed
+        # by a failed WebSocket handshake. Override with TESSERACK_WS_HOST.
+        host = os.environ.get("TESSERACK_WS_HOST", "0.0.0.0")
+        port = int(os.environ.get("TESSERACK_WS_PORT", "8765"))
+        self.server = LabServerSync(host=host, port=port)
         self.server.start()
         self.server.update_status(
             experiment_name=self.config.name,
             is_running=True,
         )
-        print(f"WebSocket server started on ws://localhost:8765")
+        print(f"WebSocket server listening on {host}:{port} (connect via ws://localhost:{port})")
 
     def run(self) -> bool:
         """Run the main loop until target or max steps reached."""
@@ -159,6 +171,13 @@ class Harness:
         print(f"Mode: {self.config.agent_mode}, Reward: {self.config.reward_mode}")
         print(f"Target: Checkpoint {self.config.target_checkpoint or 'max'}")
         print(f"Max steps: {self.config.max_steps}")
+        # Surface reward coverage before the run, not after. A 100k-step run
+        # once scored Tier 3 = 0.00 because only 1 of 44 Tier 3 tests was ever
+        # in scope; that is a two-second check.
+        try:
+            print(self.unit_rewarder.audit(self.state_reader.read().map_name))
+        except Exception:
+            pass
         print()
 
         try:
@@ -209,6 +228,7 @@ class Harness:
                 # Periodic training
                 if self.total_steps % self.config.policy.train_every == 0:
                     loss = self.policy.train_step(self.config.policy.batch_size)
+                    self._last_loss = loss if loss > 0 else self._last_loss
                     if loss > 0:
                         print(f"  [TRAIN] Loss: {loss:.4f}")
 
@@ -345,22 +365,50 @@ class Harness:
                 )
             return
 
+        # Wild encounters freeze the player in place here exactly as they do
+        # in the pure-RL loop, and a task budget drains while nothing moves.
+        if self.config.auto_escape_battles and state.can_flee:
+            self.emulator.escape_battle(
+                is_in_battle=lambda: self.state_reader.read().in_battle,
+                can_flee=lambda: self.state_reader.read().can_flee,
+                party_hp=lambda: [p.current_hp for p in self.state_reader.read().party],
+            )
+            state = self.state_reader.read()
+
         # Get action from policy network
-        action = self.policy.select_action(state, task, self.epsilon)
+        action = self.policy.select_action(
+            state, task, self.epsilon, exclude=self._excluded_actions
+        )
 
         # Store experience (before action)
         state_enc = self.policy.encode_state(state)
         task_enc = self.policy.encode_task(task)
 
-        # Execute action
+        # Execute action. This used to call press() bare, ignoring the
+        # configured frame counts - at the 8-frame default a direction change
+        # only turns the character, so LLM navigate tasks burned their whole
+        # budget without the player moving.
         if action != "none":
-            self.emulator.press(action)
+            self.emulator.press(
+                action,
+                hold_frames=self.config.emulator.action_hold_frames,
+                release_frames=self.config.emulator.action_release_frames,
+                frame_skip=self.config.emulator.frame_skip,
+            )
         else:
-            self.emulator.step(12)  # Just advance frames
+            self.emulator.step(self.config.emulator.frame_skip or 4)
 
         # Get new state and compute reward
         new_state = self.state_reader.read()
-        reward = self._compute_reward(state, new_state, task)
+        breakdown, fired = None, []
+        reward = 0.0
+        # Honour reward_mode here too; previously this path only ever applied
+        # shaping, so a "unit_tests" run scored nothing and logged nothing.
+        if self.config.reward_mode in ("unit_tests", "mixed"):
+            r_ut, breakdown, fired = self.unit_rewarder.reward(state, new_state)
+            reward += r_ut
+        if self.config.reward_mode in ("shaping", "mixed"):
+            reward += self._compute_reward(state, new_state, task)
 
         # Store experience
         new_state_enc = self.policy.encode_state(new_state)
@@ -376,6 +424,21 @@ class Harness:
 
         task.steps_taken += 1
         self.total_steps += 1
+
+        # Same learning curve as the pure-RL path. Logging lived only in that
+        # branch, so hierarchical runs reported a flat 0.00 total reward and
+        # zero maps visited no matter what the agent did.
+        self.metrics.log_step_reward(
+            step=self.total_steps,
+            reward=reward,
+            breakdown=breakdown,
+            fired=fired,
+            moved=(state.player_x, state.player_y)
+                  != (new_state.player_x, new_state.player_y),
+            map_name=new_state.map_name,
+            loss=self._last_loss,
+            epsilon=self.epsilon,
+        )
 
         # Progress indicator
         if self.total_steps % 100 == 0:
@@ -400,6 +463,7 @@ class Harness:
             self.emulator.escape_battle(
                 is_in_battle=lambda: self.state_reader.read().in_battle,
                 can_flee=lambda: self.state_reader.read().can_flee,
+                party_hp=lambda: [p.current_hp for p in self.state_reader.read().party],
             )
             prev_state = self.state_reader.read()
 
@@ -453,6 +517,20 @@ class Harness:
         self.policy.store_experience(exp)
 
         self.total_steps += 1
+
+        # Learning curve. Windowed rather than per-step: a real run is tens of
+        # thousands of steps and the per-step series is mostly noise.
+        self.metrics.log_step_reward(
+            step=self.total_steps,
+            reward=reward,
+            breakdown=breakdown,
+            fired=fired,
+            moved=(prev_state.player_x, prev_state.player_y)
+                  != (new_state.player_x, new_state.player_y),
+            map_name=new_state.map_name,
+            loss=self._last_loss,
+            epsilon=self.epsilon,
+        )
 
         # Broadcast to WebSocket clients (throttled to reduce overhead)
         if self.server and self.total_steps % 5 == 0:
@@ -614,6 +692,11 @@ class Harness:
         if self.server:
             self.server.update_status(is_running=False)
             self.server.stop()
+
+        try:
+            print(self.unit_rewarder.report())
+        except Exception:
+            pass
 
         # Save final policy weights
         weights_path = Path(self.config.runs_dir) / f"{self.metrics.run_id}_policy.npz"

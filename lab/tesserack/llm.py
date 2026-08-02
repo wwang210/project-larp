@@ -16,6 +16,7 @@ class LLMConfig:
     model: str = "llama3.2:3b"
     temperature: float = 0.7
     max_tokens: int = 256
+    timeout: float = 300.0
     base_url: str = "http://localhost:11434"  # Ollama default
 
 
@@ -43,7 +44,7 @@ class OllamaBackend(LLMBackend):
         self.config = config
         try:
             import httpx
-            self.client = httpx.Client(timeout=60.0)
+            self.client = httpx.Client(timeout=getattr(config, 'timeout', 300.0))
         except ImportError:
             raise ImportError("httpx not installed. Run: pip install httpx")
 
@@ -72,7 +73,7 @@ class OpenAIBackend(LLMBackend):
         self.api_key = api_key
         try:
             import httpx
-            self.client = httpx.Client(timeout=60.0)
+            self.client = httpx.Client(timeout=getattr(config, 'timeout', 300.0))
         except ImportError:
             raise ImportError("httpx not installed. Run: pip install httpx")
 

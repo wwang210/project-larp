@@ -46,6 +46,68 @@ class UnitTestRewarder:
         self._seen_locations: set[str] = set()
         # consecutive steps without the player's coordinates changing
         self._stuck_counter: int = 0
+        # stall penalties already charged for the current stall; cleared
+        # the moment the player moves, so each stall is charged once
+        self._stall_fired: set[str] = set()
+        # resolved-bundle-merged-with-default, cached per location key
+        self._merged: dict[str, dict] = {}
+        # Progress milestones are measured against the run's starting
+        # state, not just the previous step. With a mid-game save the
+        # agent begins with badges and a full party, so strict curr > prev
+        # deltas can only fire on a NEW badge - everything the save had
+        # already achieved is permanently unrewardable.
+        self._start_badges: int | None = None
+        self._max_party: int = 0
+        self._max_badges: int = 0
+
+    def audit(self, start_map: str | None = None) -> str:
+        """Summarise what is actually scoreable, for printing at startup.
+
+        A 100k-step run once scored Tier 3 = 0.00 because only 1 of 44 Tier 3
+        tests was ever in scope. That is cheap to detect before the run rather
+        than after, so surface it up front.
+        """
+        if self._index is None:
+            self._index = build_index(self.bundles.keys())
+
+        lines = []
+        by_tier = {1: 0, 2: 0, 3: 0}
+        for name, bundle in self.bundles.items():
+            if name.startswith("_") or not isinstance(bundle, dict):
+                continue
+            for t in bundle.get("tests", []):
+                by_tier[int(t.get("tier", 1))] = by_tier.get(int(t.get("tier", 1)), 0) + 1
+        lines.append(
+            f"  bundles={len(self.bundles)}  tests: "
+            f"tier1={by_tier.get(1, 0)} tier2={by_tier.get(2, 0)} tier3={by_tier.get(3, 0)}"
+        )
+
+        if start_map:
+            key = resolve(start_map, self._index)
+            if not key:
+                lines.append(f"  start map {start_map!r} resolves to: (default only)")
+            else:
+                local = self.bundles.get(key, {})
+                fallback = self.bundles.get("_default", self.bundles.get("default", {}))
+                counts = {1: 0, 2: 0, 3: 0}
+                for t in list(local.get("tests", [])) + list(fallback.get("tests", [])):
+                    tier = int(t.get("tier", 1))
+                    counts[tier] = counts.get(tier, 0) + 1
+                lines.append(
+                    f"  start map {start_map!r} -> bundle {key!r}: "
+                    f"tier1={counts.get(1, 0)} tier2={counts.get(2, 0)} tier3={counts.get(3, 0)}"
+                )
+                if counts.get(3, 0) == 0:
+                    lines.append("  WARNING: no Tier 3 tests in scope at the start map")
+        return "\n".join(lines)
+
+    def report(self) -> str:
+        """End-of-run summary of what fired and what could not be scored."""
+        lines = []
+        if self.unsupported_types:
+            lines.append(f"  unsupported test types seen: {sorted(self.unsupported_types)}")
+        lines.append(f"  distinct tests fired: {len(self.last_fired_step)}")
+        return "\n".join(lines)
 
     def reset_episode(self):
         """Reset episode-level state (once constraints, decay tracking)."""
@@ -54,6 +116,7 @@ class UnitTestRewarder:
         self.step_idx = 0
         self._seen_locations.clear()
         self._stuck_counter = 0
+        self._stall_fired.clear()
 
     def _load_bundles(self, path: str) -> dict:
         """Load test bundles from JSON file."""
@@ -83,13 +146,35 @@ class UnitTestRewarder:
         if self._index is None:
             self._index = build_index(self.bundles.keys())
 
-        key = resolve(curr.map_name, self._index)
-        if key and key in self.bundles:
-            return self.bundles[key]
         # The generated file names its fallback "_default"; older/hand-written
         # ones use "default". Accept either.
         empty = {"tests": [], "penalties": []}
-        return self.bundles.get("_default", self.bundles.get("default", empty))
+        fallback = self.bundles.get("_default", self.bundles.get("default", empty))
+
+        key = resolve(curr.map_name, self._index)
+        if not (key and key in self.bundles):
+            return fallback
+
+        # Merge the location's bundle WITH the default, rather than replacing
+        # it. The universal milestones - caught a Pokemon, earned a badge,
+        # evolved - live only in _default, so returning the resolved bundle
+        # alone meant they were never evaluated anywhere. Measured effect: of
+        # 44 Tier 3 tests, exactly one was ever in scope across a 100k-step
+        # run, and Tier 3 scored 0.00 throughout.
+        cached = self._merged.get(key)
+        if cached is None:
+            local = self.bundles[key]
+            local_ids = {t.get("id") for t in local.get("tests", [])}
+            local_pen = {t.get("id") for t in local.get("penalties", [])}
+            cached = dict(local)
+            cached["tests"] = list(local.get("tests", [])) + [
+                t for t in fallback.get("tests", []) if t.get("id") not in local_ids
+            ]
+            cached["penalties"] = list(local.get("penalties", [])) + [
+                t for t in fallback.get("penalties", []) if t.get("id") not in local_pen
+            ]
+            self._merged[key] = cached
+        return cached
 
     def reward(
         self, prev: GameState, curr: GameState
@@ -112,6 +197,7 @@ class UnitTestRewarder:
             self._stuck_counter += 1
         else:
             self._stuck_counter = 0
+            self._stall_fired.clear()
 
         breakdown = RewardBreakdown()
         fired: List[str] = []
@@ -142,6 +228,15 @@ class UnitTestRewarder:
                     breakdown.penalties += r
                     fired.append(t.get("id", "unknown"))
                     self._mark_fired(t)
+
+        # Update high-water marks AFTER evaluation, so the tests above compare
+        # against the state before this step's progress.
+        if self._start_badges is None:
+            self._start_badges = prev.badge_count
+            self._max_badges = prev.badge_count
+            self._max_party = len(prev.party)
+        self._max_badges = max(self._max_badges, curr.badge_count)
+        self._max_party = max(self._max_party, len(curr.party))
 
         # Record after evaluation so new_location sees the pre-arrival set.
         self._seen_locations.add(prev.map_name)
@@ -226,13 +321,27 @@ class UnitTestRewarder:
             return (prev.player_x != curr.player_x) or (prev.player_y != curr.player_y)
 
         if ttype == "coords_same":
-            # Sustained immobility, not a single stationary step. The bundles
-            # specify {"type": "coords_same", "threshold": 30} and the browser
-            # evaluator honours it with a counter; this side ignored the field
-            # and fired every stationary step. Since a normal agent is
-            # stationary most of the time - turning, walking into walls, in
-            # menus - that made the -0.5 penalty dominate the entire signal.
-            return self._stuck_counter >= int(t.get("threshold", 30))
+            # Fires ONCE per stall, when immobility first crosses the
+            # threshold - not on every step thereafter.
+            #
+            # Firing continuously makes a dead-end cost -0.5 per step for as
+            # long as the agent is in it, which is unbounded. Measured over
+            # 100k steps: penalties totalled -27,590 against +802 of positive
+            # reward, movement collapsed from 81 to 0.9 per window, and 30% of
+            # windows had zero movement. The policy correctly learned that
+            # standing still in a cheap spot beats exploring.
+            #
+            # As a discrete "you are stuck, do something else" signal it stays
+            # informative, while step_cost keeps a small continuous pressure
+            # against idling.
+            threshold = int(t.get("threshold", 30))
+            if self._stuck_counter < threshold:
+                return False
+            tid = str(t.get("id", "stuck"))
+            if tid in self._stall_fired:
+                return False
+            self._stall_fired.add(tid)
+            return True
 
         if ttype == "coord_delta":
             axis = t.get("axis")
@@ -258,11 +367,16 @@ class UnitTestRewarder:
         if ttype == "map_is":
             return curr.map_id == int(t.get("target", -1))
 
+        # Progress milestones compare against the best seen so far this run,
+        # not just the previous step. A strict curr > prev delta fires only on
+        # the exact transition step; if the agent loses a party member and
+        # re-catches one, or the reader blips, the milestone is gone forever.
+        # High-water marks make these robust and idempotent.
         if ttype == "badge_count_increased":
-            return curr.badge_count > prev.badge_count
+            return curr.badge_count > max(prev.badge_count, self._max_badges)
 
         if ttype == "party_size_increased":
-            return len(curr.party) > len(prev.party)
+            return len(curr.party) > max(len(prev.party), self._max_party)
 
         if ttype == "battle_started":
             return (not prev.in_battle) and curr.in_battle
@@ -306,9 +420,15 @@ class UnitTestRewarder:
             return any(a != b for a, b in zip(prev_species, curr_species))
 
         if ttype == "battle_won":
-            # Approximated as "a battle ended without a whiteout" - the game
-            # exposes no explicit outcome flag we have located.
-            if not (prev.in_battle and not curr.in_battle):
+            # A trainer battle that ended without a whiteout. The game exposes
+            # no explicit win flag we have located, so this is an
+            # approximation - but restricting it to TRAINER battles matters:
+            # wild battles are auto-fled, and "fled" is not "won". Without the
+            # restriction, running away from any wild encounter in greater
+            # Pewter City would have paid out the 15-point "defeat Brock" test.
+            if not (prev.in_battle and prev.is_trainer_battle):
+                return False
+            if curr.in_battle:
                 return False
             return not self._all_fainted(curr)
 

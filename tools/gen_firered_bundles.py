@@ -21,6 +21,7 @@ Run inside the lab container (needs tesserack + network):
 
 import argparse
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -64,8 +65,18 @@ def fetch_json(url: str, retries: int = 3):
 
 
 def map_const_to_name(const: str) -> str:
-    """MAP_PEWTER_CITY_GYM -> 'PEWTER CITY GYM' (matching our map table)."""
-    return const.removeprefix("MAP_").replace("_", " ").strip()
+    """MAP_PEWTER_CITY_GYM -> 'PEWTER CITY GYM' (matching our map table).
+
+    The digit split matters. Map constants write MAP_ROUTE2_..., while the map
+    table is generated from directory names ("Route2_...") whose CamelCase
+    humaniser inserts a space before digits. Without matching that here the
+    targets read "ROUTE2 VIRIDIAN FOREST NORTH ENTRANCE" against a game that
+    reports "ROUTE 2 VIRIDIAN FOREST NORTH ENTRANCE" - a mismatch no amount of
+    whitespace normalisation can bridge, so those tests can never fire.
+    """
+    name = const.removeprefix("MAP_").replace("_", " ").strip()
+    name = re.sub(r"(?<=[A-Za-z])(?=\d)", " ", name)
+    return re.sub(r"\s+", " ", name).strip()
 
 
 # GBA screen space: +y is south, +x is east.

@@ -27,6 +27,11 @@ class LLMConfig:
     temperature: float = 0.7
     max_tokens: int = 256
     enabled: bool = True  # Ignored in pure_rl mode
+    # Seconds to wait for a completion. The planner is called roughly once per
+    # task (up to 1000 steps), so a slow model costs little - but a large one
+    # partially offloaded to system RAM can take minutes on its first call,
+    # well past the 60s the client used to hard-code.
+    timeout: float = 300.0
 
 
 @dataclass
@@ -109,7 +114,17 @@ class ExperimentConfig:
 
     @classmethod
     def from_dict(cls, data: dict) -> "ExperimentConfig":
-        """Create from dictionary."""
+        """Create from dictionary.
+
+        Keys beginning with "__" are treated as comments and dropped. JSON has
+        no comment syntax, and these configs carry decisions worth recording
+        next to the value they explain. Unknown keys without the prefix still
+        raise, so genuine typos are not silently swallowed.
+        """
+        def strip_notes(d: dict) -> dict:
+            return {k: v for k, v in (d or {}).items() if not k.startswith("__")}
+
+        data = strip_notes(data)
         return cls(
             name=data.get("name", "default"),
             description=data.get("description", ""),
@@ -118,11 +133,11 @@ class ExperimentConfig:
             seed=data.get("seed", 42),
             target_checkpoint=data.get("target_checkpoint", 0),
             max_steps=data.get("max_steps", 100000),
-            emulator=EmulatorConfig(**data.get("emulator", {})),
-            llm=LLMConfig(**data.get("llm", {})),
-            policy=PolicyConfig(**data.get("policy", {})),
-            task=TaskConfig(**data.get("task", {})),
-            unit_tests=UnitTestRewardsConfig(**data.get("unit_tests", {})),
+            emulator=EmulatorConfig(**strip_notes(data.get("emulator", {}))),
+            llm=LLMConfig(**strip_notes(data.get("llm", {}))),
+            policy=PolicyConfig(**strip_notes(data.get("policy", {}))),
+            task=TaskConfig(**strip_notes(data.get("task", {}))),
+            unit_tests=UnitTestRewardsConfig(**strip_notes(data.get("unit_tests", {}))),
             runs_dir=data.get("runs_dir", "runs"),
             save_checkpoints=data.get("save_checkpoints", True),
             checkpoint_interval=data.get("checkpoint_interval", 1),

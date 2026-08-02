@@ -4,7 +4,7 @@
   "agent_mode": "pure_rl",
   "reward_mode": "unit_tests",
   "seed": 42,
-  "max_steps": 50000,
+  "max_steps": 30000,
   "target_checkpoint": 0,
   "auto_escape_battles": true,
   "emulator": {

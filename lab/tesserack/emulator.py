@@ -272,7 +272,36 @@ class Emulator:
         print(f"  Boot sequence timed out after {max_presses} presses.")
         return False
 
-    def escape_battle(self, is_in_battle, can_flee=None, max_attempts: int = 8) -> bool:
+    def send_out_healthy(self, party_hp) -> bool:
+        """Answer the forced "Choose a POKEMON" prompt after a faint.
+
+        When the active Pokemon faints the game demands a replacement. That
+        screen has no RUN option and B does not cancel it, so the normal escape
+        sequence mashes against it forever - measured as a permanent freeze,
+        0 moves for thousands of steps.
+
+        `party_hp` returns current HP per party slot, which is enough to pick a
+        healthy replacement without reading the menu.
+        """
+        hps = list(party_hp() or ())
+        target = next((i for i, hp in enumerate(hps) if hp > 0), None)
+        if target is None:
+            return False  # whiteout - nothing to send out
+
+        # Drive the cursor to a known position, then down to the target.
+        for _ in range(6):
+            self.press("up", hold_frames=6, release_frames=5)
+        for _ in range(target):
+            self.press("down", hold_frames=6, release_frames=5)
+        # A opens the slot's menu, whose first entry is SEND OUT / SHIFT.
+        self.press("a", hold_frames=8, release_frames=6)
+        self.step(10)
+        self.press("a", hold_frames=8, release_frames=6)
+        self.step(30)
+        return True
+
+    def escape_battle(self, is_in_battle, can_flee=None, party_hp=None,
+                      max_attempts: int = 8) -> bool:
         """Flee a wild battle by selecting RUN.
 
         B does not flee in Pokemon - the battle menu is a 2x2 grid:
@@ -327,6 +356,14 @@ class Emulator:
             # text plus the opponent's turn) - again with B, not A.
             for _ in range(8):
                 self.press("b", hold_frames=6, release_frames=5)
+
+            # Still stuck with a fainted party member? The game is probably
+            # holding us on the forced replacement prompt, which the sequence
+            # above cannot dismiss. Send something out, then retry fleeing.
+            if party_hp is not None and is_in_battle():
+                hps = list(party_hp() or ())
+                if any(hp == 0 for hp in hps) and any(hp > 0 for hp in hps):
+                    self.send_out_healthy(party_hp)
 
         return not is_in_battle()
 

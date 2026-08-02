@@ -262,10 +262,41 @@ class LabServerSync:
         import time
         time.sleep(0.5)
 
-    def stop(self):
-        """Stop the server."""
-        if self._loop:
-            self._loop.call_soon_threadsafe(self._loop.stop)
+    def stop(self, timeout: float = 5.0):
+        """Stop the server, closing connections first.
+
+        Halting the loop outright orphans the per-connection tasks, which then
+        emit "Task was destroyed but it is pending" and a RuntimeError from the
+        transport during interpreter shutdown - noise that buries the run
+        summary. Closing the server and cancelling outstanding tasks first
+        makes shutdown quiet.
+        """
+        if not self._loop:
+            return
+
+        async def _shutdown():
+            try:
+                await self.server.stop()
+            except Exception:
+                pass
+            pending = [
+                t for t in asyncio.all_tasks(self._loop)
+                if t is not asyncio.current_task()
+            ]
+            for t in pending:
+                t.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
+
+        try:
+            fut = asyncio.run_coroutine_threadsafe(_shutdown(), self._loop)
+            fut.result(timeout=timeout)
+        except Exception:
+            pass  # best effort - we are shutting down regardless
+
+        self._loop.call_soon_threadsafe(self._loop.stop)
+        if self._thread is not None:
+            self._thread.join(timeout=timeout)
 
     def _run_async(self, coro):
         """Run async coroutine from sync context."""

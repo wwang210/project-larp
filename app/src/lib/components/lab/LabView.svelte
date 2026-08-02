@@ -19,7 +19,9 @@
         completionPercentage,
         loadWalkthroughGraph,
         resetMetrics,
-        rlConfig
+        rlConfig,
+        remoteMode,
+        remoteUrl
     } from '$lib/stores/lab';
     import {
         startLabAgent,
@@ -49,8 +51,10 @@
     // Remote mode: watch an experiment running in the Python lab (lab/) instead
     // of the in-browser emulator. The lab drives a GBA core that binjgb cannot,
     // so this is the only way to view a FireRed run from the app.
-    let remoteMode = false;
-    let remoteUrl = 'ws://localhost:8765';
+    //
+    // Held in a store, not local state: switching the top-level view unmounts
+    // this component, so a local `let` reset to false and dumped the user back
+    // on the Game Boy emulator every time they came back from another tab.
 
     // LLM model state for Play mode
     let modelLoading = false;
@@ -375,28 +379,28 @@
     <!-- Header -->
     <header class="lab-header">
         <div class="header-left">
-            <ModeToggle {mode} disabled={isRunning || remoteMode} on:change={handleModeChange} />
+            <ModeToggle {mode} disabled={isRunning || $remoteMode} on:change={handleModeChange} />
 
             <button
                 class="header-btn remote-toggle"
-                class:active={remoteMode}
-                on:click={() => (remoteMode = !remoteMode)}
+                class:active={$remoteMode}
+                on:click={() => remoteMode.set(!$remoteMode)}
                 title="Remote lab - watch an experiment running in lab/ over WebSocket"
             >
                 <Wifi size={16} />
                 <span>Remote</span>
             </button>
 
-            {#if remoteMode}
+            {#if $remoteMode}
                 <input
                     class="remote-url"
-                    bind:value={remoteUrl}
+                    bind:value={$remoteUrl}
                     spellcheck="false"
                     title="WebSocket address of the lab server"
                 />
             {/if}
 
-            {#if mode === 'train' && !remoteMode}
+            {#if mode === 'train' && !$remoteMode}
                 <!-- Algorithm Dropdown -->
                 <div class="algorithm-dropdown">
                     <button
@@ -433,7 +437,7 @@
         <div class="header-right">
             <!-- These drive the in-browser lab; in remote mode the Python
                  harness owns the run, and RemoteLabView sends pause/resume. -->
-            {#if !remoteMode}
+            {#if !$remoteMode}
             <label class="header-btn autosave-toggle" title="Auto-save every 30s while running">
                 <input type="checkbox" bind:checked={autosaveEnabled} />
                 <span>Auto</span>
@@ -507,9 +511,9 @@
         </div>
     </header>
 
-    {#if remoteMode}
+    {#if $remoteMode}
         <div class="remote-wrapper">
-            <RemoteLabView wsUrl={remoteUrl} />
+            <RemoteLabView wsUrl={$remoteUrl} />
         </div>
     {:else}
     <!-- Main Content -->
