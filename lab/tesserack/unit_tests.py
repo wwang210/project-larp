@@ -49,6 +49,9 @@ class UnitTestRewarder:
         # stall penalties already charged for the current stall; cleared
         # the moment the player moves, so each stall is charged once
         self._stall_fired: set[str] = set()
+        # whether the current all-fainted episode has already been charged;
+        # cleared as soon as any party member has HP again
+        self._whiteout_charged: bool = False
         # resolved-bundle-merged-with-default, cached per location key
         self._merged: dict[str, dict] = {}
         # Progress milestones are measured against the run's starting
@@ -117,6 +120,7 @@ class UnitTestRewarder:
         self._seen_locations.clear()
         self._stuck_counter = 0
         self._stall_fired.clear()
+        self._whiteout_charged = False
 
     def _load_bundles(self, path: str) -> dict:
         """Load test bundles from JSON file."""
@@ -452,7 +456,24 @@ class UnitTestRewarder:
             return not self._all_fainted(curr)
 
         if ttype == "all_fainted":
-            return self._all_fainted(curr)
+            # Edge-triggered, latched until the party recovers.
+            #
+            # A whiteout is an EVENT worth -50 once; being fainted is a STATE
+            # that persists for many steps. The test is once=False (a run can
+            # legitimately white out more than once), so returning the raw
+            # condition charged -50 on EVERY step until the party healed - and
+            # the player cannot move during the whiteout sequence, so nothing
+            # cleared it quickly. Measured: 2 of 15 seeds lost a single
+            # 250-step window to this, at -3452 and -2702, which was enough to
+            # drag the mean of the whole experiment negative.
+            fainted = self._all_fainted(curr)
+            if not fainted:
+                self._whiteout_charged = False
+                return False
+            if self._whiteout_charged:
+                return False
+            self._whiteout_charged = True
+            return True
 
         if ttype == "dialog_changed":
             # FireRed dialog text has not been located in memory; scoring this
