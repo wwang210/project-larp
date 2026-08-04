@@ -40,11 +40,16 @@ def clear_battle(emu, reader):
 
 
 def walk(emu, direction, times=1, reader=None):
+    # hold_frames=16 is the only value that reliably moves exactly one tile.
+    # Measured over 24 trials per setting in an open room: 16 moves one tile
+    # 100% of the time, while 24 - the value this used to pass - moves zero
+    # tiles 50% of the time and TWO tiles the other 50%, never one. A press
+    # spanning the 16-frame walk cycle queues a second step.
     for _ in range(times):
         if reader is not None:
             clear_battle(emu, reader)
         emu.press("b", hold_frames=5, release_frames=4)   # clear any dialog
-        emu.press(direction, hold_frames=24, release_frames=6)
+        emu.press(direction, hold_frames=16, release_frames=6)
 
 
 def goto(emu, reader, tx, ty, limit=120):
@@ -132,6 +137,49 @@ def main():
         sys.exit("no player control at destination - not saving")
     if reader.read().map_name != "ROUTE 2":
         sys.exit("left ROUTE 2 during the control check - not saving")
+
+    # Do not save inside a battle. The control check above walks through tall
+    # grass, so an encounter can trigger between the last clear_battle and
+    # here - and that is exactly what the previously shipped start state
+    # captured: in_battle=True, battle_type=4, lead Pokemon on 9 HP. Every run
+    # from it opened by fleeing, and any direct movement test read as frozen,
+    # because directional input drives the battle menu rather than the player.
+    for attempt in range(10):
+        s = reader.read()
+        if not s.in_battle:
+            break
+        print(f"  in battle at save time (attempt {attempt + 1}) - escaping")
+        emu.escape_battle(
+            is_in_battle=lambda: reader.read().in_battle,
+            can_flee=lambda: reader.read().can_flee,
+        )
+        emu.step(60)
+    else:
+        sys.exit("could not leave battle before saving - not saving")
+
+    # The battle probes have a grace window, so give them time to settle and
+    # then confirm on a fresh read rather than trusting the loop's last one.
+    emu.step(90)
+    s = reader.read()
+    if s.in_battle:
+        sys.exit("still in battle after escaping - not saving")
+
+    # Prove the player can actually move from the tile being saved, in at
+    # least one direction. A state that reads fine but cannot move is the
+    # failure mode this whole tool exists to avoid.
+    before = (s.player_x, s.player_y)
+    can_move = False
+    for d, back in (("up", "down"), ("down", "up"), ("left", "right"), ("right", "left")):
+        walk(emu, d, reader=reader)
+        after = reader.read()
+        if (after.player_x, after.player_y) != before:
+            walk(emu, back, reader=reader)
+            can_move = True
+            break
+    if not can_move:
+        sys.exit("player cannot move from the save tile - not saving")
+    if reader.read().in_battle:
+        sys.exit("battle started during the final move check - not saving")
 
     out = Path(__file__).resolve().parent.parent / args.out
     out.parent.mkdir(parents=True, exist_ok=True)

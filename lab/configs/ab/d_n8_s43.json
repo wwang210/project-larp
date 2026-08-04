@@ -13,7 +13,7 @@
     "speed": 0,
     "save_state_path": "data/firered_start.state",
     "frame_skip": 4,
-    "action_hold_frames": 24,
+    "action_hold_frames": 16,
     "action_release_frames": 6
   },
   "llm": {
