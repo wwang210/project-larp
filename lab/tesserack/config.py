@@ -45,6 +45,10 @@ class PolicyConfig:
     epsilon_decay: float = 0.995
     train_every: int = 100  # Train every N steps
     batch_size: int = 32
+    # Centre and rescale the advantage by the sampled batch's mean/std.
+    # Unit-test rewards span roughly -1 to +15, and the update is linear in
+    # the advantage, so one milestone otherwise outweighs hundreds of steps.
+    normalize_advantage: bool = False
     load_weights: Optional[str] = None  # Path to pre-trained weights
     ignore_task: bool = False  # Pure-RL mode: ignore task conditioning
     # Mask START/SELECT out of action selection. Both open menus that block

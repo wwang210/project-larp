@@ -311,9 +311,18 @@ class StateReader:
     # grace lets a stale battle leak into a much later overworld read.
     BATTLE_GRACE_FRAMES = 30
 
+    # Highest valid Gen 3 internal species index (411 = Deoxys, 412 = egg).
+    # Anything above this out of the encrypted Growth substructure is a torn
+    # read, not a Pokemon. See _read_species.
+    MAX_SPECIES_ID = 412
+
     def __init__(self, emulator: Emulator):
         self.emu = emulator
         self._last_battle_frame: Optional[int] = None
+        # party slot base address -> (personality, last valid species id).
+        # Keyed on personality so a genuine change of occupant is not masked
+        # by the previous tenant's cached species.
+        self._last_species: dict[int, tuple[int, int]] = {}
 
     def read(self) -> GameState:
         """Read full game state from memory.
@@ -405,6 +414,17 @@ class StateReader:
         XOR-encrypted with (personality ^ otId). Which substructure sits in
         which slot is a permutation chosen by personality % 24. Species is the
         first u16 of the Growth substructure.
+
+        Reads taken on the frame a battle starts can catch the substructures
+        mid-rewrite and decrypt to nonsense - Charmander (4) was observed
+        decoding as 26309 on exactly the step in_battle flipped False->True.
+        Level and HP are plaintext and stayed correct through the same reads,
+        so only the encrypted block is affected. An out-of-range value is
+        therefore treated as a torn read and the slot's last good species is
+        reused. This matters beyond the obvious: encode_state feeds
+        species_id / 255.0 to the policy, so one bad read injects ~103 into a
+        vector whose other entries are <= 1.6, and it made pokemon_evolved
+        (the only repeatable Tier 3 test) fire on phantom evolutions.
         """
         key = personality ^ ot_id
         order = _SUBSTRUCT_ORDERS[personality % 24]
@@ -412,7 +432,17 @@ class StateReader:
 
         addr = base + Addresses.MON_SUBSTRUCTS + growth_index * 12
         word = self.emu.read_u32(addr) ^ key
-        return word & 0xFFFF
+        species = word & 0xFFFF
+
+        # Gen 3 internal indices run 1..411, plus 412 for an egg.
+        if 1 <= species <= self.MAX_SPECIES_ID:
+            self._last_species[base] = (personality, species)
+            return species
+
+        cached = self._last_species.get(base)
+        if cached and cached[0] == personality:
+            return cached[1]
+        return 0
 
     def _read_pokemon(self, slot: int) -> Optional[Pokemon]:
         """Read Pokemon data from party slot (0-5)."""

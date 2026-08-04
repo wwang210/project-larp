@@ -413,11 +413,30 @@ class UnitTestRewarder:
             return self._total_level(curr) > self._total_level(prev)
 
         if ttype == "pokemon_evolved":
-            prev_species = [p.species_id for p in prev.party]
-            curr_species = [p.species_id for p in curr.party]
-            if len(prev_species) != len(curr_species):
+            # Compare species as a MULTISET, not slot-by-slot, so a party
+            # reorder is not an evolution. Sending a Pokemon out can move it
+            # between slots, which escape_battle/send_out_healthy cause
+            # constantly.
+            #
+            # This is the only Tier 3 test with once=False - the single
+            # repeatable reward in the game - and the agent learned to farm
+            # it: Tier 3 income per quarter rose 40 -> 100 -> 220 -> 480 while
+            # movement fell, and at hidden_dim=256 it reached 1980 in Q3 with
+            # movement collapsed to 46 per window.
+            #
+            # Tracing the firings showed the dominant cause was NOT reordering
+            # but torn species reads on battle-start frames (see
+            # StateReader._read_species); this check alone left ~40 per quarter
+            # still firing. Both fixes are needed, and only together do the
+            # phantom evolutions reach zero.
+            #
+            # Residual known gap: swapping a Pokemon at a PC also changes the
+            # multiset and still scores. Distinguishing that needs an evolution
+            # table, which is not worth carrying yet.
+            if len(prev.party) != len(curr.party):
                 return False
-            return any(a != b for a, b in zip(prev_species, curr_species))
+            return (sorted(p.species_id for p in prev.party)
+                    != sorted(p.species_id for p in curr.party))
 
         if ttype == "battle_won":
             # A trainer battle that ended without a whiteout. The game exposes

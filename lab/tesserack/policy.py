@@ -39,11 +39,13 @@ class PolicyNetwork:
         task_dim: int = 32,
         hidden_dim: int = 128,
         learning_rate: float = 1e-3,
+        normalize_advantage: bool = False,
     ):
         self.state_dim = state_dim
         self.task_dim = task_dim
         self.hidden_dim = hidden_dim
         self.learning_rate = learning_rate
+        self.normalize_advantage = normalize_advantage
         self.num_actions = len(ACTIONS)
 
         # Experience buffer
@@ -180,6 +182,20 @@ class PolicyNetwork:
         # Sample batch
         batch = random.sample(self.experiences, batch_size)
 
+        # Optional advantage normalisation. Unit-test rewards are wildly
+        # unequal in magnitude (a milestone pays +15, a step penalty -1), and
+        # the update step scales linearly with the advantage, so a single
+        # milestone can move the logits further than hundreds of ordinary
+        # steps. Centring on the batch mean also gives the "did better than
+        # usual" signal that raw reward lacks.
+        baseline = scale = None
+        if self.normalize_advantage:
+            rewards = np.array([e.reward for e in batch], dtype=float)
+            baseline = float(rewards.mean())
+            scale = float(rewards.std())
+            if scale < 1e-6:
+                scale = None  # degenerate batch; centre only
+
         total_loss = 0.0
         for exp in batch:
             x = np.concatenate([exp.state_encoding, exp.task_encoding])
@@ -190,11 +206,29 @@ class PolicyNetwork:
             exp_logits = np.exp(logits - np.max(logits))
             probs = exp_logits / exp_logits.sum()
 
-            # Simple policy gradient update
+            # REINFORCE gradient.
+            #
+            # d(log pi(a))/d(logits) = onehot(a) - probs, so for the loss
+            # L = -advantage * log pi(a) the descent gradient is
+            #     dL/d(logits) = advantage * (probs - onehot(a))
+            # and the weight update below is `w -= lr * grad`.
+            #
+            # This previously multiplied by -advantage, yielding the negation
+            # of dL/d(logits), which the subtractive update then turned into
+            # gradient ASCENT on the loss - the network was trained to
+            # MINIMISE reward. Measured on a fixed state/action pair: 20 train
+            # steps at reward +1.0 drove P(action) 0.107 -> 0.000, and at
+            # reward -1.0 drove it 0.107 -> 0.848. This is why every run's
+            # reward declined with epsilon pinned at its floor, and why
+            # movement (the main source of Tier 1 reward) collapsed.
             advantage = exp.reward
+            if baseline is not None:
+                advantage -= baseline
+            if scale is not None:
+                advantage /= scale
             grad_logits = probs.copy()
             grad_logits[exp.action] -= 1
-            grad_logits *= -advantage
+            grad_logits *= advantage
 
             # Backward (simplified)
             grad_w2 = np.outer(h, grad_logits)
