@@ -137,6 +137,8 @@ class Harness:
             hidden_dim=self.config.policy.hidden_dim,
             learning_rate=self.config.policy.learning_rate,
             normalize_advantage=self.config.policy.normalize_advantage,
+            gamma=self.config.policy.gamma,
+            n_step=self.config.policy.n_step,
         )
 
         if self.config.policy.load_weights:

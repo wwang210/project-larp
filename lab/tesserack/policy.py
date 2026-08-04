@@ -40,12 +40,16 @@ class PolicyNetwork:
         hidden_dim: int = 128,
         learning_rate: float = 1e-3,
         normalize_advantage: bool = False,
+        gamma: float = 0.99,
+        n_step: int = 1,
     ):
         self.state_dim = state_dim
         self.task_dim = task_dim
         self.hidden_dim = hidden_dim
         self.learning_rate = learning_rate
         self.normalize_advantage = normalize_advantage
+        self.gamma = gamma
+        self.n_step = max(1, int(n_step))
         self.num_actions = len(ACTIONS)
 
         # Experience buffer
@@ -174,30 +178,56 @@ class PolicyNetwork:
         if len(self.experiences) > self.max_buffer_size:
             self.experiences = self.experiences[-self.max_buffer_size:]
 
+    def _n_step_return(self, i: int) -> float:
+        """Discounted return over the n_step window starting at buffer index i.
+
+        The buffer is append-ordered and truncated from the front, so a slice
+        forward from i is the actual trajectory that followed that action.
+        There are no episode boundaries to stop at - `done` is never set and
+        reset_episode() is never called - so the window is simply truncated at
+        the end of the buffer.
+        """
+        g = 0.0
+        discount = 1.0
+        for exp in self.experiences[i:i + self.n_step]:
+            g += discount * exp.reward
+            discount *= self.gamma
+        return g
+
     def train_step(self, batch_size: int = 32) -> float:
         """Perform one training step. Returns loss."""
         if len(self.experiences) < batch_size:
             return 0.0
 
-        # Sample batch
-        batch = random.sample(self.experiences, batch_size)
+        # Sample INDICES, not objects: the credit assigned to an action is the
+        # discounted return of what followed it, which needs the action's
+        # position in the trajectory. With n_step=1 this reduces exactly to
+        # the immediate reward, which is what this used to do - and which
+        # meant an action was never credited for a milestone it caused a few
+        # steps later. Navigation rewards are almost entirely delayed like
+        # that: the turn that enters a doorway pays out on the step after.
+        usable = len(self.experiences)
+        idxs = random.sample(range(usable), batch_size)
+        batch = [(i, self.experiences[i]) for i in idxs]
+        returns = {i: self._n_step_return(i) for i in idxs}
 
         # Optional advantage normalisation. Unit-test rewards are wildly
         # unequal in magnitude (a milestone pays +15, a step penalty -1), and
         # the update step scales linearly with the advantage, so a single
         # milestone can move the logits further than hundreds of ordinary
         # steps. Centring on the batch mean also gives the "did better than
-        # usual" signal that raw reward lacks.
+        # usual" signal that raw reward lacks. This matters more with n_step>1,
+        # since a return sums up to n rewards and is correspondingly larger.
         baseline = scale = None
         if self.normalize_advantage:
-            rewards = np.array([e.reward for e in batch], dtype=float)
+            rewards = np.array(list(returns.values()), dtype=float)
             baseline = float(rewards.mean())
             scale = float(rewards.std())
             if scale < 1e-6:
                 scale = None  # degenerate batch; centre only
 
         total_loss = 0.0
-        for exp in batch:
+        for i, exp in batch:
             x = np.concatenate([exp.state_encoding, exp.task_encoding])
 
             # Forward
@@ -221,7 +251,7 @@ class PolicyNetwork:
             # reward -1.0 drove it 0.107 -> 0.848. This is why every run's
             # reward declined with epsilon pinned at its floor, and why
             # movement (the main source of Tier 1 reward) collapsed.
-            advantage = exp.reward
+            advantage = returns[i]
             if baseline is not None:
                 advantage -= baseline
             if scale is not None:

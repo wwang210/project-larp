@@ -49,6 +49,11 @@ class PolicyConfig:
     # Unit-test rewards span roughly -1 to +15, and the update is linear in
     # the advantage, so one milestone otherwise outweighs hundreds of steps.
     normalize_advantage: bool = False
+    # Credit an action with the discounted return over the next n_step
+    # experiences rather than its immediate reward. n_step=1 reproduces the
+    # original immediate-reward behaviour exactly.
+    gamma: float = 0.99
+    n_step: int = 1
     load_weights: Optional[str] = None  # Path to pre-trained weights
     ignore_task: bool = False  # Pure-RL mode: ignore task conditioning
     # Mask START/SELECT out of action selection. Both open menus that block
