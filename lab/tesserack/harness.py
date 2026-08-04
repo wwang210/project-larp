@@ -52,6 +52,9 @@ class Harness:
         self.task_checker = TaskChecker()
         # Maps seen this run, for checkpoints whose condition is "reach X".
         self._visited_maps: set[str] = set()
+        # Checkpoint ids already credited. See _check_checkpoint for why this
+        # is a set rather than a high-water mark.
+        self._reached_checkpoints: set[int] = set()
         # Most recent training loss, attached to the reward window so the
         # learning curve and the loss curve line up on the same axis.
         self._last_loss: float | None = None
@@ -623,15 +626,27 @@ class Harness:
         return True
 
     def _check_checkpoint(self, state: GameState):
-        """Check if we've reached a new checkpoint."""
+        """Check if we've reached a new checkpoint.
+
+        Membership is tracked as a SET, not as a high-water id. The
+        checkpoints are not ordered by difficulty from an arbitrary save: the
+        shipped mid-game state satisfies 1, 3, 4 and 7 at step 0, and skipping
+        every id below the high-water mark then made 2 (Viridian City), 5
+        (Viridian Forest) and 6 (Pewter City) permanently unreachable. Across
+        27 recorded runs all three of those maps were visited and none of the
+        three checkpoints ever fired.
+        """
         self._visited_maps.add(state.map_name)
         for cp in CHECKPOINTS:
-            if cp["id"] <= self.current_checkpoint:
+            if cp["id"] in self._reached_checkpoints:
                 continue
             if not self._checkpoint_satisfied(cp, state):
                 continue
 
-            self.current_checkpoint = cp["id"]
+            self._reached_checkpoints.add(cp["id"])
+            # Kept as the highest id reached, since target_checkpoint is a
+            # "get at least this far" threshold rather than a set membership.
+            self.current_checkpoint = max(self.current_checkpoint, cp["id"])
             print(f"\n[CHECKPOINT] Reached: {cp['name']}")
 
             self.metrics.log_checkpoint(
@@ -663,9 +678,14 @@ class Harness:
         return False
 
     def _get_current_objective(self) -> str:
-        """Get objective string for current checkpoint."""
+        """Lowest checkpoint not yet credited.
+
+        Keyed off the reached set rather than the highest id, so an out-of-
+        order start save does not make the objective skip past goals the
+        player has genuinely not met.
+        """
         for cp in CHECKPOINTS:
-            if cp["id"] > self.current_checkpoint:
+            if cp["id"] not in self._reached_checkpoints:
                 return cp["name"]
         return "Complete the game"
 

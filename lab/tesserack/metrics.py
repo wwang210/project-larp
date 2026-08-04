@@ -59,7 +59,12 @@ class RunMetrics:
     config_hash: str
     started_at: str
     ended_at: Optional[str] = None
+    # Count of DISTINCT checkpoints credited, not the highest id reached.
+    # These differ whenever the start save satisfies checkpoints out of order,
+    # which the shipped mid-game state does: it grants 1, 3, 4 and 7 at step 0,
+    # so a highest-id reading of 7 overstated progress nearly two-fold.
     checkpoints_reached: int = 0
+    checkpoint_ids: list = field(default_factory=list)
     total_steps: int = 0
     total_llm_calls: int = 0
     total_deaths: int = 0
@@ -170,7 +175,9 @@ class MetricsLogger:
             deaths=deaths,
         )
         self.checkpoint_log.append(metrics)
-        self.run_metrics.checkpoints_reached = checkpoint_id
+        if checkpoint_id not in self.run_metrics.checkpoint_ids:
+            self.run_metrics.checkpoint_ids.append(checkpoint_id)
+        self.run_metrics.checkpoints_reached = len(self.run_metrics.checkpoint_ids)
         self.run_metrics.total_deaths += deaths
 
         self._append_to_log("checkpoints", asdict(metrics))
@@ -274,7 +281,8 @@ class MetricsLogger:
             json.dump(asdict(self.run_metrics), f, indent=2)
 
         print(f"\nRun complete: {self.run_id}")
-        print(f"  Checkpoints: {self.run_metrics.checkpoints_reached}")
+        print(f"  Checkpoints: {self.run_metrics.checkpoints_reached} "
+              f"{sorted(self.run_metrics.checkpoint_ids)}")
         print(f"  Steps: {self.run_metrics.total_steps}")
         print(f"  LLM calls: {self.run_metrics.total_llm_calls}")
         print(f"  Deaths: {self.run_metrics.total_deaths}")
