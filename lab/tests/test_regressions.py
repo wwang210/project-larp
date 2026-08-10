@@ -1,0 +1,279 @@
+"""Regression tests for defects found by measuring against a live FireRed ROM.
+
+Every test here corresponds to a bug that shipped and was scored as a real
+result before being caught. None of them need an emulator or a ROM - they are
+pure logic over GameState - so they run anywhere:
+
+    pip install pytest && pytest lab/tests
+
+Or in the lab image, which has no pytest:
+
+    docker run --rm -v "<LAB>:/app" -w /app tesserack-lab:gba \
+      python tests/test_regressions.py
+
+See docs/FIRERED.md for the context behind each.
+"""
+
+import math
+import random
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from tesserack.config import UnitTestRewardsConfig
+from tesserack.policy import Experience, PolicyNetwork
+from tesserack.state import GameState, Pokemon
+from tesserack.unit_tests import (
+    LOCATION_ALIASES,
+    LOCATION_CLASSES,
+    LOCATION_NOT_A_PLACE,
+    UnitTestRewarder,
+)
+from tesserack.bundles import normalize
+
+BUNDLES = str(Path(__file__).resolve().parent.parent / "data" / "test-bundles.json")
+
+
+def _cfg():
+    return UnitTestRewardsConfig(bundles_path=BUNDLES)
+
+
+def _state(x=10, y=10, party=None, bank=3, num=0, badges=1):
+    return GameState(
+        map_id=(bank << 8) | num, player_x=x, player_y=y,
+        map_bank=bank, map_num=num,
+        party=party if party is not None else [Pokemon(4, 13, 30, 30)],
+        badges=badges,
+    )
+
+
+# --------------------------------------------------------------------------
+# policy.py - the REINFORCE update
+# --------------------------------------------------------------------------
+
+def test_positive_reward_makes_action_more_likely():
+    """The update multiplied by -advantage and then subtracted, which is
+    ascent on the loss: the network was trained to MINIMISE reward."""
+    random.seed(0); np.random.seed(0)
+    net = PolicyNetwork(learning_rate=1e-2)
+    s, t, action = np.random.rand(64) * 0.5, np.zeros(32), 4
+
+    def p():
+        x = np.concatenate([s, t])
+        h = np.maximum(0, x @ net.w1 + net.b1)
+        lg = h @ net.w2 + net.b2
+        e = np.exp(lg - lg.max())
+        return (e / e.sum())[action]
+
+    for _ in range(64):
+        net.store_experience(Experience(s, t, action, +1.0, s, False))
+    before = p()
+    for _ in range(20):
+        net.train_step(32)
+    assert p() > before, "positive reward must increase the action's probability"
+
+
+def test_negative_reward_makes_action_less_likely():
+    random.seed(0); np.random.seed(0)
+    net = PolicyNetwork(learning_rate=1e-2)
+    s, t, action = np.random.rand(64) * 0.5, np.zeros(32), 4
+
+    def p():
+        x = np.concatenate([s, t])
+        h = np.maximum(0, x @ net.w1 + net.b1)
+        lg = h @ net.w2 + net.b2
+        e = np.exp(lg - lg.max())
+        return (e / e.sum())[action]
+
+    for _ in range(64):
+        net.store_experience(Experience(s, t, action, -1.0, s, False))
+    before = p()
+    for _ in range(20):
+        net.train_step(32)
+    assert p() < before, "negative reward must decrease the action's probability"
+
+
+def test_n_step_return_is_discounted_and_truncates():
+    net = PolicyNetwork(n_step=4, gamma=0.5)
+    for r in (1.0, 2.0, 4.0, 8.0, 16.0):
+        net.store_experience(Experience(np.zeros(64), np.zeros(32), 0, r, np.zeros(64), False))
+    assert net._n_step_return(0) == 4.0        # 1 + .5*2 + .25*4 + .125*8
+    assert net._n_step_return(3) == 16.0       # 8 + .5*16, window hits the end
+    assert net._n_step_return(4) == 16.0       # nothing follows
+
+
+def test_n_step_1_is_the_immediate_reward():
+    """n_step=1 must reproduce the original behaviour exactly, so shipped
+    configs are unaffected by the credit-assignment change."""
+    net = PolicyNetwork(n_step=1)
+    for r in (1.0, 2.0, 4.0):
+        net.store_experience(Experience(np.zeros(64), np.zeros(32), 0, r, np.zeros(64), False))
+    assert [net._n_step_return(i) for i in range(3)] == [1.0, 2.0, 4.0]
+
+
+# --------------------------------------------------------------------------
+# policy.py - state encoding
+# --------------------------------------------------------------------------
+
+def test_state_encoding_stays_in_unit_range():
+    """map_id / 255 ranged to ~42 in FireRed (map_id is bank<<8|num), so one
+    input dominated the first layer."""
+    net = PolicyNetwork()
+    cases = [
+        _state(4, 10, party=[], bank=3, num=0, badges=0),        # Pallet Town
+        _state(5, 6, bank=3, num=20),                            # Route 2
+        _state(17, 45, bank=1, num=0),                           # Viridian Forest
+        _state(6, 11, bank=4, num=3, badges=0),                  # Oak's lab
+        _state(1, 1, party=[Pokemon(412, 100, 1, 1)] * 6, bank=42, num=127),
+    ]
+    for s in cases:
+        e = net.encode_state(s)
+        assert e.min() >= 0.0 and e.max() <= 1.0, f"out of range: {e.min()}..{e.max()}"
+
+
+def test_distinct_maps_encode_distinctly():
+    net = PolicyNetwork()
+    a = net.encode_state(_state(5, 6, bank=3, num=20))[:4]
+    b = net.encode_state(_state(5, 6, bank=4, num=3))[:4]
+    assert not np.allclose(a, b), "different maps must not collide"
+
+
+# --------------------------------------------------------------------------
+# unit_tests.py - the persistent-condition defect class
+# --------------------------------------------------------------------------
+
+def test_party_reorder_is_not_an_evolution():
+    """pokemon_evolved compared species BY SLOT. Sending a Pokemon out can
+    move it between slots, so any reorder scored +20 - and it was the only
+    repeatable Tier 3 test, so the agent farmed it."""
+    rw = UnitTestRewarder(_cfg())
+    a = [Pokemon(56, 12, 30, 30), Pokemon(4, 13, 30, 30), Pokemon(25, 10, 20, 20)]
+    reordered = [a[1], a[0], a[2]]
+    t = {"type": "pokemon_evolved", "id": "x", "tier": 3, "reward": 20}
+    assert rw._eval_test(t, _state(party=a), _state(party=reordered)) is False
+
+
+def test_real_evolution_still_scores():
+    rw = UnitTestRewarder(_cfg())
+    before = [Pokemon(4, 16, 30, 30)]     # Charmander
+    after = [Pokemon(5, 16, 30, 30)]      # Charmeleon
+    t = {"type": "pokemon_evolved", "id": "x", "tier": 3, "reward": 20}
+    assert rw._eval_test(t, _state(party=before), _state(party=after)) is True
+
+
+def test_whiteout_charges_once_per_faint():
+    """all_fainted is a STATE that persists for many steps; a whiteout is an
+    EVENT worth -50 once. Charging per step cost two of fifteen seeds -3452
+    and -2702 and flipped a whole experiment's mean negative."""
+    rw = UnitTestRewarder(_cfg())
+    fainted = _state(party=[Pokemon(4, 13, 0, 30)])
+    charges = 0
+    for _ in range(200):
+        _total, b, _f = rw.reward(fainted, fainted)
+        if b.penalties <= -1:
+            charges += 1
+    assert charges == 1, f"expected one -50 charge, got {charges}"
+
+
+def test_whiteout_can_charge_again_after_recovery():
+    rw = UnitTestRewarder(_cfg())
+    down = _state(party=[Pokemon(4, 13, 0, 30)])
+    up = _state(party=[Pokemon(4, 13, 30, 30)])
+    charges = 0
+    prev = up
+    for curr in [down] * 20 + [up] * 20 + [down] * 20:
+        _total, b, _f = rw.reward(prev, curr)
+        if b.penalties <= -1:
+            charges += 1
+        prev = curr
+    assert charges == 2, f"a second genuine whiteout must score, got {charges}"
+
+
+def test_healthy_party_is_never_charged_a_whiteout():
+    rw = UnitTestRewarder(_cfg())
+    s = _state(party=[Pokemon(4, 13, 30, 30)])
+    total_pen = 0.0
+    for _ in range(200):
+        _t, b, _f = rw.reward(s, s)
+        total_pen += b.penalties
+    assert total_pen > -5.0, f"only stall/step cost expected, got {total_pen}"
+
+
+def test_stall_penalty_fires_once_per_stall():
+    rw = UnitTestRewarder(_cfg())
+    s = _state()
+    big = sum(1 for _ in range(300) if (rw.reward(s, s)[1].penalties or 0) <= -0.4)
+    assert big <= 1, f"stall should be charged once, was charged {big} times"
+
+
+# --------------------------------------------------------------------------
+# unit_tests.py - location resolution
+# --------------------------------------------------------------------------
+
+def _real_map_names():
+    import json
+    p = Path(__file__).resolve().parent.parent / "data" / "firered_maps.json"
+    return [normalize(v) for v in json.loads(p.read_text())["maps"].values()]
+
+
+def test_every_location_target_resolves():
+    """334 location_changed_to tests carry guide-side names. All must resolve
+    to a real map, match a map class, or be explicitly excluded."""
+    import json
+    maps = _real_map_names()
+
+    def ok(target):
+        t = normalize(target)
+        if not t or t in LOCATION_NOT_A_PLACE:
+            return True
+        k = LOCATION_CLASSES.get(t)
+        if k:
+            return any(k in m for m in maps)
+        t = LOCATION_ALIASES.get(t, t)
+        return any(m == t or m.startswith(t + " ") for m in maps)
+
+    bundles = json.loads(Path(BUNDLES).read_text()).get("bundles", {})
+    unresolved = [
+        t.get("target") for v in bundles.values() for t in v.get("tests", [])
+        if t.get("type") == "location_changed_to" and not ok(t.get("target", ""))
+    ]
+    assert not unresolved, f"{len(unresolved)} unresolved: {unresolved[:10]}"
+
+
+def test_route_2_does_not_satisfy_route_22():
+    """Prefix matching must be anchored on a word boundary."""
+    rw = UnitTestRewarder(_cfg())
+    t = {"type": "location_changed_to", "target": "ROUTE 2", "id": "x"}
+    prev = _state(bank=3, num=0)                     # PALLET TOWN
+    on_22 = _state(bank=3, num=41)                   # ROUTE 22
+    assert "ROUTE 22" in on_22.map_name
+    assert rw._eval_test(t, prev, on_22) is False
+
+
+def test_map_class_matches_any_member():
+    rw = UnitTestRewarder(_cfg())
+    t = {"type": "location_changed_to", "target": "POKEMON CENTER INTERIOR", "id": "x"}
+    prev = _state(bank=3, num=2)                     # PEWTER CITY
+    pc = _state(bank=6, num=5)                       # PEWTER CITY POKEMON CENTER 1F
+    assert rw._eval_test(t, prev, pc) is True
+
+
+if __name__ == "__main__":
+    fns = [(n, f) for n, f in sorted(globals().items())
+           if n.startswith("test_") and callable(f)]
+    failed = []
+    for name, fn in fns:
+        try:
+            fn()
+            print(f"  PASS  {name}")
+        except AssertionError as e:
+            failed.append(name)
+            print(f"  FAIL  {name}: {e}")
+        except Exception as e:
+            failed.append(name)
+            print(f"  ERROR {name}: {type(e).__name__}: {e}")
+    print(f"\n{len(fns) - len(failed)}/{len(fns)} passed")
+    sys.exit(1 if failed else 0)
