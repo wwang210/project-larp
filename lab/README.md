@@ -33,9 +33,20 @@ cd lab
 pip install -r requirements.txt
 ```
 
-### 2. Get a Pokemon Red ROM
+### 2. Get a ROM
 
 Place `pokemon_red.gb` in the `lab` directory (or specify path with `--rom`).
+
+**Pokémon FireRed (GBA)** is also supported, and needs Docker rather than a
+local install - the `mgba` wheel is Linux/macOS only and does not bundle the
+native library. See **[docs/FIRERED.md](../docs/FIRERED.md)** for the verified
+memory map, the required input timing, and the reward-system gotchas.
+
+```bash
+docker build -t tesserack-lab:gba lab/
+docker run --rm -v "<LAB>:/app" -w /app tesserack-lab:gba \
+  python scripts/run_experiment.py configs/firered_pure_rl.json
+```
 
 ### 3. Run an experiment
 

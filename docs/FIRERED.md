@@ -1,0 +1,251 @@
+# Pokémon FireRed (GBA) Support
+
+Reference for the FireRed target in `lab/`. Written because most of what
+follows was discovered by measurement against a running game and contradicts
+either the published documentation or the obvious reading of the code.
+
+> **Scope.** FireRed runs **only** in the Python lab. The browser app (`app/`)
+> uses binjgb, which is Game Boy / Game Boy Color only, and cannot run a GBA
+> ROM. The app views FireRed solely through "Remote" mode over the WebSocket
+> bridge. Its "Drop a Pokémon Red ROM" prompt is correct for the local Play and
+> Train paths - do not "fix" it.
+
+---
+
+## 1. Running it
+
+`mgba` PyPI wheels are Linux/macOS only, and the wheel is a thin cffi binding
+that does **not** bundle the native library - `libmgba.so.0.10` has to come
+from the distro. Hence Docker, on any host.
+
+```bash
+docker build -t tesserack-lab:gba lab/
+
+docker run --rm -v "<LAB>:/app" -w /app tesserack-lab:gba \
+  python scripts/run_experiment.py configs/firered_pure_rl.json
+```
+
+On Git Bash for Windows, prefix `docker run` with `MSYS_NO_PATHCONV=1` and use
+Windows-style `-v` paths, or the paths get mangled.
+
+Start states are gitignored (`*.state`). Regenerate:
+
+```bash
+# Mid-game: Route 2, party 5, badges 1
+python tools/make_start_state.py "lab/roms/Pokemon - FireRed.gba"
+
+# New game: Pallet Town, party 0, badges 0
+python tools/make_new_game_state.py "lab/roms/Pokemon - FireRed.gba"
+```
+
+| Env var | Default | Purpose |
+|---|---|---|
+| `TESSERACK_WS_HOST` | `0.0.0.0` | Bind host. `localhost` inside a container is its own loopback, so the browser cannot reach it. |
+| `TESSERACK_WS_PORT` | `8765` | WebSocket port |
+
+---
+
+## 2. Memory map
+
+Every address below was verified against a live save. Several published
+addresses are wrong; do not "correct" them back.
+
+```python
+class Addresses:
+    """Pokemon FireRed (USA) v1.0 - AGB-BPRE."""
+    SAVEBLOCK1_PTR = 0x03005008   # RELOCATES EVERY FRAME (Gen 3 DMA
+    SAVEBLOCK2_PTR = 0x0300500C   # anti-tamper). Re-read per access.
+
+    SB1_PLAYER_X   = 0x0000
+    SB1_PLAYER_Y   = 0x0002
+    SB1_MAP_BANK   = 0x0004  # DataCrystal says this is map num. It is not.
+    SB1_MAP_NUM    = 0x0005  # decomp: struct WarpData { s8 mapGroup; s8 mapNum; }
+    SB1_MONEY      = 0x0290  # u32 XOR SB2_SECURITY_KEY. NOT +0x0218.
+    SB1_FLAGS      = 0x0EE0
+
+    SB2_PLAYER_NAME  = 0x0000
+    SB2_SECURITY_KEY = 0x0F20
+
+    PARTY_COUNT = 0x02024029   # static EWRAM, outside the DMA-shifted region
+    PARTY_START = 0x02024284
+    MON_SIZE    = 100
+    MON_LEVEL      = 0x54  # plaintext
+    MON_CURRENT_HP = 0x56  # plaintext
+    MON_MAX_HP     = 0x58  # plaintext
+    MON_SUBSTRUCTS = 0x20  # 4 x 12B encrypted, order = PID % 24
+```
+
+**Traps, in rough order of how much time each costs:**
+
+- **SaveBlock pointers relocate every frame.** Cache one across a frame
+  boundary and every derived read is garbage.
+- **`gBattleTypeFlags` (0x02022B4C) is never cleared.** It reads `0x04` in the
+  overworld, long after the battle ended. It is not an in-battle test. Use
+  `BATTLE_ACTIVE_PROBES` - battle scratch RAM that is genuinely zeroed - with
+  a frame-based grace window. Measured 0 / non-zero / 0 across pre-, in-, and
+  post-battle.
+- **Encrypted substructures tear on battle-start frames.** Charmander (species
+  4) was observed decoding as **26309** on exactly the step `in_battle` flipped
+  false to true. Plaintext fields in the same struct (level, HP) stayed correct
+  through the same reads. `_read_species` therefore range-checks the result and
+  falls back to the slot's last good value. This matters beyond species:
+  `encode_state` feeds species into the policy, and a torn read injected ~103
+  into a vector whose other entries are ≤1.
+- **Map bank and number are the reverse of DataCrystal.** `+0x04` is bank.
+- **Money is at `+0x0290`**, XOR'd with the security key.
+
+Gen 3 text: `0xBB..0xD4 = A-Z`, `0xD5..0xEE = a-z`, `0x00 = space`, `0xFF`
+terminates. Species indices match National Dex for #1-251.
+
+---
+
+## 3. Input timing
+
+**`action_hold_frames` must be 16.** This is not a tuning preference.
+
+A FireRed walk cycle is 16 frames. A press that spans it queues a second step.
+Measured tiles moved per press, 24 trials per setting, in an open room:
+
+| hold | release | 0 tiles | 1 tile | 2 tiles |
+|---|---|---|---|---|
+| 8 | 12 | — | **100%** | — |
+| 12 | 12 | — | **100%** | — |
+| **16** | **6** | — | **100%** | — |
+| 20 | 6 | 46% | 46% | 8% |
+| 24 | 6 | 50% | — | 50% |
+| 32 | 6 | 50% | — | 50% |
+
+At `hold=24` a press **never** moves exactly one tile. Every FireRed experiment
+before this was measured through an action channel where half of all inputs
+did nothing and the rest jumped two tiles - which breaks coordinate tracking
+in tooling and the action→outcome mapping the policy learns from.
+
+Two related mechanics that survive the fix:
+
+- A press of a **new** direction only turns the character. The step comes on
+  the next press. Any code that probes "can I move this way?" must retry.
+- `boot_to_game` proves control with a **round trip** - move one tile, step
+  back, require both. Naive checks give false positives: SaveBlock is
+  populated while still on the title screen, and the "Previously on your
+  quest…" recap walks the player on its own.
+
+---
+
+## 4. Reward system
+
+Bundles are resolved by location name. `map_name` (no coordinates) is for
+resolution and `location_changed_to`; `location` (with coordinates) is display
+only - keying on it makes location tests fire every step.
+
+**`location_changed_to` is the largest group** (334 of 632 tests). Targets come
+from the strategy guide, which names places as a reader would. Three
+resolution layers in `unit_tests.py`:
+
+1. Anchored prefix - `MT MOON` matches `MT MOON 1F`, but `ROUTE 2` must not
+   match `ROUTE 22`.
+2. `LOCATION_ALIASES` - the guide's name for one specific map
+   (`OAKS LABORATORY`, `BILLS HOUSE` → the Sea Cottage, `CELADON MANSION` →
+   Condominiums, `GAME CORNER B1` → the Rocket Hideout).
+3. `LOCATION_CLASSES` - targets naming a *kind* of map. "Enter a Pokémon
+   Center" is a real objective and FireRed has 20+; these match on substring.
+
+`LOCATION_NOT_A_PLACE` excludes extraction artifacts (`WATER AREAS`,
+`ROUTES 1718`, `BLOCKED BY THIRSTY GUARDS`) so they stop counting as gaps.
+Coverage: **331 of 334 reachable, 3 excluded, 0 unreachable.**
+
+Several `POKMON` / `POK` spellings in those tables are not typos - `normalize()`
+strips the accent from "POKéMON" and the extraction lost it inconsistently.
+
+### The recurring defect class
+
+**A persistent condition wired to a `once: False` test.** The score then
+depends on how long the condition happens to last, not on what the agent did.
+This has appeared three times:
+
+| test | symptom | fix |
+|---|---|---|
+| `pokemon_evolved` | compared species **by slot**, so any party reorder scored +20; the agent farmed it (Tier 3 income 40→100→220→480 per quarter while movement fell) | compare multisets |
+| `whiteout` | `all_fainted` is a *state*; charged −50 **per step** while fainted, and the player cannot move during a whiteout. Two of 15 seeds lost a single window at −3452 and −2702, dragging a whole experiment's mean from +0.007 to −0.047 | edge-triggered, latched until the party recovers |
+| `coords_same` | fired every step of a stall | once per stall, re-armed on movement |
+
+`stuck` (−0.5) and `step_cost` (−0.01) are also `once: False` but intentionally
+per-step and small. **Audit any new `once: False` test on this basis.**
+
+### Checkpoints
+
+Credited by **set membership**, not a high-water id. Checkpoints are not
+ordered by difficulty from an arbitrary save: the mid-game state satisfies
+1, 3, 4 and 7 at step 0, and skipping every id below the high-water mark made
+2 (Viridian City), 5 (Viridian Forest) and 6 (Pewter City) permanently
+unreachable. Across 27 runs all three maps were visited and none of the three
+ever fired.
+
+`checkpoints_reached` is a **count**, and `checkpoint_ids` records which.
+Reading the highest id overstated progress nearly two-fold.
+
+---
+
+## 5. Start states
+
+| | `firered_start.state` | `firered_newgame.state` |
+|---|---|---|
+| location | ROUTE 2 (5, 6) | PALLET TOWN (4, 10) |
+| party / badges | 5 / 1 | **0 / 0** |
+| checkpoints free at step 0 | 4 (ids 1, 3, 4, 7) | **none** |
+| Tier 3 in scope | 3, none reachable | **4, incl. `got_starter_pokemon` (+50)** |
+
+The mid-game save undermines the curriculum: four checkpoints are already met
+and Pewter City's only Tier 3 objective ("defeat Brock") is already done. The
+new-game state is the cleaner basis. `got_starter_pokemon` matters because it
+is triggered by a **scripted event**, not by catching, so it sidesteps the
+`auto_escape_battles` conflict below.
+
+**Never save a start state mid-battle.** The originally shipped one was
+captured with `in_battle=True`, `battle_type=4`, lead Pokémon on 9 HP - every
+run opened by fleeing, and any direct movement probe read as frozen because
+directional input drives the battle menu. `make_start_state.py` now escapes
+first and refuses to save unless the player can actually move.
+
+**Starting indoors is not viable.** A random policy does not find doors -
+measured on the Viridian Forest gatehouse: 700 steps, 200 of them moves, all
+inside one room. `make_new_game_state.py` therefore searches its way out of
+the player's house. That search only became reliable once `hold=16` guaranteed
+single-tile movement; the decomp warp coordinates tried first were wrong
+(the 2F staircase is not at (7,1), and (7,1) is not even reachable).
+
+---
+
+## 6. Open questions
+
+**`auto_escape_battles` vs catching — unresolved design trade-off.**
+Directional input in a battle drives the menu, not the player, so an
+unattended agent otherwise sits in encounters collecting stall penalties. But
+auto-fleeing makes *catching* structurally impossible, and catching is what
+most Tier 3 tests reward. Either disable it when catching is a rewarded
+objective, or add a catch-specific action path. This is a decision, not a bug.
+
+**Does the agent learn? Not demonstrated.** Five separate measurement defects
+have been fixed (inverted policy gradient, phantom evolutions, torn species
+reads, the movement primitive, the whiteout penalty), and each time the
+learning question came back "no" or "unclear" for a different reason. The
+recurring finding is that the *instrument* was being measured, not the agent.
+Treat any positive result here with suspicion, and never report a trend from
+fewer than ~10 seeds - a 3-seed result of +0.0143 (3/3 positive) regressed to
++0.0070 (6/9) on more seeds.
+
+**`reset_episode()` is never called.** `fired_once` is therefore permanent for
+a whole run. Whether episodes exist at all in this design is undecided.
+
+**Badges 2-8 unverified.** Only badge 1 (flag `0x820`) has ever been observed;
+the consecutive-flag assumption is untested.
+
+**`dialog_changed` is unsupported.** FireRed's dialog text was never located in
+memory; the test returns False and is recorded in `unsupported_types`.
+
+**`agent/` and `web/` are Red/PyBoy/binjgb legacy** and now inconsistent with
+`lab/`. Either port or delete.
+
+**In-app GBA play would need a custom mGBA WASM build.** The published
+`@thenick775/mgba-wasm` exports 50 functions, none of them memory access or
+frame stepping (verified by parsing its export table). It would also need
+COOP/COEP headers, which risks breaking WebLLM's cross-origin model downloads.

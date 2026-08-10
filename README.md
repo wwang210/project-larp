@@ -131,6 +131,7 @@ See [docs/EXTRACTION.md](docs/EXTRACTION.md) for details.
 - [Live Demo](https://tesserack.ai)
 - [Design Doc](docs/plans/2026-01-27-precompiled-test-bundles-design.md)
 - [Extraction Instructions](docs/EXTRACTION.md)
+- [Pokémon FireRed (GBA) support](docs/FIRERED.md)
 
 ## License
 
