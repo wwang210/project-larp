@@ -70,27 +70,52 @@ class PolicyNetwork:
         self.b2 = np.zeros(self.num_actions)
 
     def encode_state(self, state: GameState) -> np.ndarray:
-        """Encode game state into fixed-size vector."""
+        """Encode game state into a fixed-size vector, all features in [0, 1].
+
+        The divisors are Red-era constants that did not survive the port.
+        map_id in FireRed is (bank << 8 | num), so map_id / 255 ranged up to
+        about 42 - Pallet Town alone encoded as 3.01 - while every other
+        feature sat under 1. With w1 initialised at 0.1 * randn, that one
+        input dominated the first layer and effectively made the policy a
+        function of which map it was on, scaled arbitrarily.
+
+        Bank and number are now separate features, which is also more
+        meaningful than their packed integer: bank groups related maps
+        (bank 3 is the overworld towns and routes, bank 4 the Pallet Town
+        interiors), so nearby values genuinely mean related places, whereas
+        the packed id jumps by 256 between neighbours.
+
+        Coordinates divide by 64 rather than 255: FireRed maps are tens of
+        tiles across, so /255 compressed the agent's whole position range
+        into roughly [0, 0.18] and wasted most of the input's dynamic range.
+        """
         encoding = np.zeros(self.state_dim)
 
-        # Location (normalized)
-        encoding[0] = state.map_id / 255.0
-        encoding[1] = state.player_x / 255.0
-        encoding[2] = state.player_y / 255.0
+        # Location. Bank and number separately, both in [0, 1].
+        encoding[0] = min(state.map_bank / 42.0, 1.0)
+        encoding[1] = min(state.map_num / 128.0, 1.0)
+        encoding[2] = min(state.player_x / 64.0, 1.0)
+        encoding[3] = min(state.player_y / 64.0, 1.0)
 
-        # Party info (up to 6 Pokemon)
+        # Party info (up to 6 Pokemon), 4 features each -> indices 4..27.
         for i, pokemon in enumerate(state.party[:6]):
-            base = 3 + i * 4
-            encoding[base] = pokemon.species_id / 255.0
-            encoding[base + 1] = pokemon.level / 100.0
+            base = 4 + i * 4
+            # Gen 3 species indices run to 412, not 255.
+            encoding[base] = min(pokemon.species_id / 412.0, 1.0)
+            encoding[base + 1] = min(pokemon.level / 100.0, 1.0)
             encoding[base + 2] = pokemon.hp_fraction
-            encoding[base + 3] = 1.0  # Has Pokemon in slot
+            encoding[base + 3] = 1.0  # slot occupied
 
         # Progress
-        encoding[27] = state.badge_count / 8.0
-        encoding[28] = min(state.money / 100000.0, 1.0)
-        encoding[29] = 1.0 if state.in_battle else 0.0
+        encoding[28] = state.badge_count / 8.0
+        encoding[29] = min(state.money / 100000.0, 1.0)
+        encoding[30] = 1.0 if state.in_battle else 0.0
+        encoding[31] = len(state.party) / 6.0
 
+        # Indices 32..63 are unused. They are harmless zeros rather than a
+        # bug - the weights on them simply never receive gradient - but they
+        # are the obvious place to put movement history or a target bearing
+        # if this encoding is extended.
         return encoding
 
     def encode_task(self, task: Optional[Task]) -> np.ndarray:
