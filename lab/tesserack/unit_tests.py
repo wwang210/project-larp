@@ -17,6 +17,128 @@ from .config import UnitTestRewardsConfig
 from .bundles import build_index, normalize, resolve
 
 
+# location_changed_to targets come from the strategy guide, which names places
+# the way a reader would, not the way the ROM does. Anchored prefix matching
+# already bridges most of the gap ("MT MOON" -> "MT MOON 1F"), leaving 95 tests
+# across 78 targets unreachable. They split three ways.
+
+# 1. The guide's name for one specific map.
+LOCATION_ALIASES = {
+    "OAKS LABORATORY": "PALLET TOWN PROFESSOR OAKS LAB",
+    "OAKS LAB": "PALLET TOWN PROFESSOR OAKS LAB",
+    "RESEARCH LAB": "PALLET TOWN PROFESSOR OAKS LAB",
+    "YOUR HOME": "PALLET TOWN PLAYERS HOUSE",
+    "PLAYERS HOUSE INTERIOR": "PALLET TOWN PLAYERS HOUSE",
+    "YOUR RIVALS HOME": "PALLET TOWN RIVALS HOUSE",
+    "RIVALS HOUSE INTERIOR": "PALLET TOWN RIVALS HOUSE",
+    # Bill lives in the Sea Cottage; the guide only ever calls it Bill's house.
+    "BILLS HOUSE": "ROUTE 25 SEA COTTAGE",
+    "BILLS HOUSE INTERIOR": "ROUTE 25 SEA COTTAGE",
+    "PEWTER GYM": "PEWTER CITY GYM",
+    "PEWTER GYM INTERIOR": "PEWTER CITY GYM",
+    "PEWTER MUSEUM": "PEWTER CITY MUSEUM",
+    "CERULEAN GYM INTERIOR": "CERULEAN CITY GYM",
+    "BIKE SHOP INTERIOR": "CERULEAN CITY BIKE SHOP",
+    "DAYCARE INTERIOR": "ROUTE 5 POKEMON DAY CARE",
+    # The ROM spells the basement floors with a space.
+    "MT MOON B1": "MT MOON B 1F",
+    "MT MOON B2": "MT MOON B 2F",
+    "LOWER DECK": "SSANNE B 1F CORRIDOR",
+    "UNDERGROUND PATH TO ROUTE 5": "UNDERGROUND PATH NORTH ENTRANCE",
+    "UNDERGROUND PATH TO ROUTE 6": "UNDERGROUND PATH SOUTH ENTRANCE",
+    "UNDERGROUND PASSAGE TO ROUTE 7": "UNDERGROUND PATH WEST ENTRANCE",
+    "UNDERGROUND PATH EW": "UNDERGROUND PATH EAST WEST TUNNEL",
+    # The guide misspells Vermilion with two Ls throughout; bundles.py carries
+    # the same alias in the opposite direction for bundle keys.
+    "VERMILLION CITY": "VERMILION CITY",
+    "SS ANNE": "SSANNE",
+    "CAPTAINS QUARTERS": "SSANNE CAPTAINS OFFICE",
+    "DINING AREA": "SSANNE KITCHEN",
+    # Gyms and landmarks the guide names by leader or short form.
+    "LT SURGES ELECTRIC GYM": "VERMILION CITY GYM",
+    "CELADON GYM": "CELADON CITY GYM",
+    "CELADON DEPARTMENT STORE": "CELADON CITY DEPARTMENT STORE",
+    "CELADON GAME CORNER": "CELADON CITY GAME CORNER",
+    # Red/Blue called it the Celadon Mansion; FireRed renamed it.
+    "CELADON MANSION": "CELADON CITY CONDOMINIUMS",
+    # The Game Corner basement IS the Rocket Hideout.
+    "GAME CORNER B1": "ROCKET HIDEOUT B 1F",
+    "FAN CLUB INTERIOR": "VERMILION CITY POKEMON FAN CLUB",
+    "FISHING GURU INTERIOR": "ROUTE 12 FISHING HOUSE",
+    "NAME RATER INTERIOR": "LAVENDER TOWN HOUSE",
+    "LAVENDER TOWN POKE MART": "LAVENDER TOWN MART",
+    "ROUTE 11 DIGLETTS CAVE": "DIGLETTS CAVE NORTH ENTRANCE",
+    # Accent stripped by normalize() in the guide extraction, but not here.
+    "POKMON TOWER 3F": "POKEMON TOWER 3F",
+    "POKMON TOWER 5F": "POKEMON TOWER 5F",
+    # Guide qualifiers the ROM does not carry.
+    "LAVENDER TOWN AREA": "LAVENDER TOWN",
+    "ROUTE 10 SOUTH": "ROUTE 10",
+    "CELADON CITY AREA": "CELADON CITY",
+    "CELADON CITY CONNECTION": "CELADON CITY",
+    "FIGHTING DOJO INTERIOR": "SAFFRON CITY DOJO",
+    "SAFFRON GYM INTERIOR": "SAFFRON CITY GYM",
+    "FUCHSIA GYM INTERIOR": "FUCHSIA CITY GYM",
+    "WARDENS HOUSE INTERIOR": "FUCHSIA CITY WARDENS HOUSE",
+    "FISHING GURUS HOUSE": "ROUTE 12 FISHING HOUSE",
+    "SECRET HOUSE": "SAFARI ZONE SECRET HOUSE",
+    "CINNABAR GYM": "CINNABAR ISLAND GYM",
+    "POKEMON LAB": "CINNABAR ISLAND POKEMON LAB",
+    "POKMON LAB INTERIOR": "CINNABAR ISLAND POKEMON LAB",
+    "POKMON HOUSE INTERIOR": "LAVENDER TOWN VOLUNTEER POKEMON HOUSE",
+    # Cycling Road is Route 17.
+    "CYCLING ROAD PROPER": "ROUTE 17",
+    # Approximate. The guide's "Pokemon House" with floors is the Cinnabar
+    # mansion, not Lavender's single-floor Volunteer House - the floor suffix
+    # is the only thing distinguishing them, so this could be wrong.
+    "POKEMON HOUSE 2F": "POKEMON MANSION 2F",
+    "POKEMON HOUSE B1": "POKEMON MANSION B 1F",
+    "ABANDONED HOUSE INTERIOR": "POKEMON MANSION",
+    # Approximate. The in-game trade house is a numbered Cerulean house.
+    "TRADERS HOUSE": "CERULEAN CITY HOUSE",
+}
+
+# 2. A CLASS of map, not one map. "Enter a Pokemon Center" is a real objective
+#    and FireRed has 20+ of them, so no single name can express it. The value
+#    is a substring that must appear in the map name.
+#
+#    The POK/POKMON spellings are not typos: normalize() strips the accent from
+#    "POKeMON", and the guide extraction lost it in different places.
+LOCATION_CLASSES = {
+    "POKEMON CENTER": "POKEMON CENTER",
+    "POKEMON CENTER INTERIOR": "POKEMON CENTER",
+    "POKMON CENTER INTERIOR": "POKEMON CENTER",
+    "POKE MART": "MART",
+    "POKE MART INTERIOR": "MART",
+    "POK MART INTERIOR": "MART",
+    "HOUSE INTERIOR": "HOUSE",
+    "GYM INTERIOR": "GYM",
+    "MUSEUM INTERIOR": "MUSEUM",
+    "POKEMON TOWER INTERIOR": "POKEMON TOWER",
+    "INDIVIDUAL CABIN ROOMS": "SSANNE",
+    "POK MART": "MART",
+    "SILPH CO INTERIOR": "SILPH CO",
+    "VARIOUS SILPH CO FLOORS": "SILPH CO",
+    # The guide numbers the Safari Zone's areas; the ROM names them by
+    # compass direction, and the numbering does not map cleanly onto it. A
+    # class match at least credits reaching the Safari Zone at all.
+    "AREA TWO": "SAFARI ZONE",
+    "AREA THREE": "SAFARI ZONE",
+    "AREA TWO UPPER": "SAFARI ZONE",
+}
+
+# 3. Not places at all - guide narration the extractor mistook for a location.
+#    These can never match and should not be counted as coverage gaps.
+LOCATION_NOT_A_PLACE = {
+    "BLOCKED BY THIRSTY GUARDS",
+    # Terrain descriptions and multi-route spans, not map names. "ROUTES 1718"
+    # is the extractor running "Routes 17/18" together; it names two maps, so
+    # no single target can express it.
+    "WATER AREAS",
+    "ROUTES 1718",
+}
+
+
 @dataclass
 class RewardBreakdown:
     """Breakdown of reward by tier for logging and analysis."""
@@ -400,13 +522,22 @@ class UnitTestRewarder:
 
         if ttype == "location_changed_to":
             target = normalize(str(t.get("target", "")))
-            if not target:
+            if not target or target in LOCATION_NOT_A_PLACE:
                 return False
             curr_name = normalize(curr.map_name)
+            if normalize(prev.map_name) == curr_name:
+                return False
+
+            # A class target ("POKEMON CENTER INTERIOR") is satisfied by any
+            # map of that kind, so it matches on substring rather than prefix.
+            klass = LOCATION_CLASSES.get(target)
+            if klass:
+                return klass in curr_name
+
+            target = LOCATION_ALIASES.get(target, target)
             # Anchored like bundle resolution: "MT MOON 1F" satisfies "MT MOON",
             # but "ROUTE 22" must not satisfy "ROUTE 2".
-            reached = curr_name == target or curr_name.startswith(target + " ")
-            return reached and normalize(prev.map_name) != curr_name
+            return curr_name == target or curr_name.startswith(target + " ")
 
         if ttype == "new_location":
             if prev.map_name == curr.map_name:
