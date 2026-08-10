@@ -46,8 +46,14 @@ class PolicyConfig:
     train_every: int = 100  # Train every N steps
     batch_size: int = 32
     # Centre and rescale the advantage by the sampled batch's mean/std.
-    # Unit-test rewards span roughly -1 to +15, and the update is linear in
-    # the advantage, so one milestone otherwise outweighs hundreds of steps.
+    #
+    # MEASURED HARMFUL - leave off. The reasoning for it is sound (rewards
+    # span roughly -1 to +15 and the update is linear in the advantage, so one
+    # milestone outweighs hundreds of steps), but it lost in three independent
+    # experiments, most recently 0 of 3 seeds positive with movement
+    # collapsing mid-run (1320->192, 817->160, 3046->577). Flattening the
+    # milestone signal appears to remove the thing the reward design depends
+    # on. Kept as an option only so the result stays reproducible.
     normalize_advantage: bool = False
     # Credit an action with the discounted return over the next n_step
     # experiences rather than its immediate reward. n_step=1 reproduces the
