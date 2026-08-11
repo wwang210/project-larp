@@ -35,7 +35,7 @@ BACK = {"up": "down", "down": "up", "left": "right", "right": "left"}
 def walk(emu, direction, times=1):
     for _ in range(times):
         emu.press("b", hold_frames=5, release_frames=4)  # clear any dialog
-        emu.press(direction, hold_frames=24, release_frames=6)
+        emu.press(direction, hold_frames=16, release_frames=6)
 
 
 def leave_map(emu, reader, limit=900):
@@ -58,15 +58,18 @@ def leave_map(emu, reader, limit=900):
         s = reader.read()
         return (s.player_x, s.player_y)
 
-    def step(d, attempts=6):
-        """Move one tile, retrying before believing a wall.
+    def step(d, attempts=4):
+        """Move exactly one tile, retrying before believing a wall.
 
-        Two things make a single press an unreliable probe. A press of a NEW
-        direction only turns the character - the next one steps - and even a
-        repeat press at hold_frames=24 lands only about 62% of the time. A
-        one-shot probe therefore reports "blocked" on open floor roughly a
-        third of the time, and because the search marks blocked tiles as walls
-        permanently, one bad read silently amputates part of the map.
+        hold_frames=16 is load-bearing. It moves exactly one tile 100% of the
+        time; 24 moves ZERO tiles half the time and TWO the other half, never
+        one. With 24 the search mis-attributes which tile it probed - it
+        computes target = here + delta but actually lands two away - and then
+        marks walkable floor as wall, permanently amputating part of the map.
+        That is why this failed before the movement primitive was fixed.
+
+        Retries remain because a press of a NEW direction only turns the
+        character; the step comes on the next press.
 
         The B press clears dialogue: coming downstairs triggers Mom, and an
         open text box swallows movement entirely.
@@ -74,10 +77,18 @@ def leave_map(emu, reader, limit=900):
         for _ in range(attempts):
             emu.press("b", hold_frames=5, release_frames=4)
             before = pos()
-            emu.press(d, hold_frames=24, release_frames=6)
+            emu.press(d, hold_frames=16, release_frames=6)
             if reader.read().map_name != start:
                 return "warp"
-            if pos() != before:
+            after = pos()
+            if after != before:
+                # A two-tile landing would break the caller's bookkeeping.
+                # At hold=16 this should not happen; say so loudly if it does.
+                if abs(after[0] - before[0]) + abs(after[1] - before[1]) > 1:
+                    raise RuntimeError(
+                        f"moved {before} -> {after} in one press; the movement "
+                        f"primitive is not single-tile and the search is unsound"
+                    )
                 return "moved"
         return "blocked"
 

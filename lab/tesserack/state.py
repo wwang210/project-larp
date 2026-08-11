@@ -195,16 +195,30 @@ class GameState:
         """
         return sum(qty for item_id, qty in self.items.items() if 1 <= item_id <= 12)
 
+    # A Gen 3 party holds six. A seventh catch is refused outright.
+    MAX_PARTY_SIZE = 6
+
     @property
     def is_catchable_battle(self) -> bool:
         """A wild battle the player could actually throw a ball in.
 
         Trainer battles cannot be caught from, and the Safari Zone uses a
         different menu entirely.
+
+        The party-space check is load-bearing, not defensive. With a full
+        party the game refuses the throw ("You have no room for another
+        POKeMON!") WITHOUT consuming a ball, so attempt_catch's
+        did-the-ball-count-drop signal reads as "the menu was not ready" and
+        it retries the whole sequence. Every subsequent wild encounter then
+        burned five catch attempts plus a full escape_battle, per step -
+        measured as a hard hang: two of three runs stopped advancing entirely
+        after their first successful catch filled the party.
         """
         if not self.in_battle or self.is_trainer_battle:
             return False
         if self.battle_type & Addresses.BATTLE_TYPE_SAFARI:
+            return False
+        if len(self.party) >= self.MAX_PARTY_SIZE:
             return False
         return self.ball_count > 0
 

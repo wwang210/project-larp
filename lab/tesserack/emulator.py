@@ -381,7 +381,7 @@ class Emulator:
         return not is_in_battle()
 
     def attempt_catch(self, is_in_battle, party_size, ball_count,
-                      max_attempts: int = 5) -> bool:
+                      max_attempts: int = 3) -> bool:
         """Throw Poke Balls at a wild Pokemon until it is caught or they run out.
 
         Same 2x2 battle menu as escape_battle, but the cursor goes right to

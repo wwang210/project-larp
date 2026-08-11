@@ -291,6 +291,19 @@ def test_trainer_battles_are_never_catchable():
     assert s.is_catchable_battle is False
 
 
+def test_full_party_is_never_catchable():
+    """With six in the party the game refuses the throw WITHOUT consuming a
+    ball, so attempt_catch's ball-count signal reads as "menu not ready" and
+    it retries forever. Two of three runs hung outright on this."""
+    s = _state(party=[Pokemon(4, 13, 30, 30)] * 6)
+    s.in_battle = True
+    s.battle_type = 4
+    s.items = {4: 5}
+    assert s.is_catchable_battle is False
+    s.party = s.party[:5]
+    assert s.is_catchable_battle is True
+
+
 def test_safari_battles_are_never_catchable():
     s = _state()
     s.in_battle = True

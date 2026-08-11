@@ -1,0 +1,53 @@
+{
+  "name": "ab_newgame_s46",
+  "description": "Pokemon FireRed pure RL from a genuine NEW GAME in Pallet Town (party 0, badges 0). Unlike the mid-game save, no checkpoint is satisfied at step 0 and got_starter_pokemon (+50, Tier 3) is reachable via a scripted event rather than by catching.",
+  "agent_mode": "pure_rl",
+  "reward_mode": "unit_tests",
+  "seed": 46,
+  "max_steps": 20000,
+  "target_checkpoint": 0,
+  "auto_escape_battles": true,
+  "emulator": {
+    "rom_path": "roms/Pokemon - FireRed.gba",
+    "headless": true,
+    "speed": 0,
+    "save_state_path": "data/firered_newgame.state",
+    "frame_skip": 4,
+    "action_hold_frames": 16,
+    "action_release_frames": 6
+  },
+  "llm": {
+    "enabled": false
+  },
+  "task": {
+    "enabled": false
+  },
+  "policy": {
+    "state_dim": 64,
+    "task_dim": 32,
+    "hidden_dim": 128,
+    "learning_rate": 0.001,
+    "epsilon_start": 0.3,
+    "epsilon_end": 0.05,
+    "epsilon_decay": 0.995,
+    "train_every": 100,
+    "batch_size": 32,
+    "ignore_task": true,
+    "exclude_menu_actions": true
+  },
+  "unit_tests": {
+    "enabled": true,
+    "bundles_path": "data/test-bundles.json",
+    "enable_tier1": true,
+    "enable_tier2": true,
+    "enable_tier3": true,
+    "enable_penalties": true,
+    "tier1_weight": 1.0,
+    "tier2_weight": 1.0,
+    "tier3_weight": 1.0,
+    "penalty_weight": 1.0,
+    "use_once_constraints": true,
+    "reward_decay": 0.0
+  },
+  "save_checkpoints": false
+}
