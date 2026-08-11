@@ -186,6 +186,29 @@ class GameState:
         return self.in_battle and bool(self.battle_type & Addresses.BATTLE_TYPE_TRAINER)
 
     @property
+    def ball_count(self) -> int:
+        """Total Poke Balls of any kind in the bag.
+
+        Gen 3 item ids 1..12 are the ball types (Master, Ultra, Great, Poke,
+        Safari, Net, Dive, Nest, Repeat, Timer, Luxury, Premier). Catching is
+        pointless without one, so this gates the catch action path.
+        """
+        return sum(qty for item_id, qty in self.items.items() if 1 <= item_id <= 12)
+
+    @property
+    def is_catchable_battle(self) -> bool:
+        """A wild battle the player could actually throw a ball in.
+
+        Trainer battles cannot be caught from, and the Safari Zone uses a
+        different menu entirely.
+        """
+        if not self.in_battle or self.is_trainer_battle:
+            return False
+        if self.battle_type & Addresses.BATTLE_TYPE_SAFARI:
+            return False
+        return self.ball_count > 0
+
+    @property
     def can_flee(self) -> bool:
         """Whether RUN is a legitimate option in the current battle.
 

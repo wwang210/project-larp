@@ -422,6 +422,33 @@ class UnitTestRewarder:
         if self.cfg.use_once_constraints and t.get("once", False) and tid:
             self.fired_once.add(tid)
 
+    def has_pending_catch_objective(self, state: GameState) -> bool:
+        """Whether an unfired catch reward is in scope where the player stands.
+
+        Tier 3 is almost entirely party_size_increased ("catch a Pokemon"),
+        and auto_escape_battles makes those structurally unreachable - fleeing
+        every wild encounter means the party never grows. Rather than choose
+        globally between fleeing and catching, the harness asks this per
+        encounter and only stays in the battle when catching would actually
+        pay.
+
+        Deliberately narrow: Tier 3 only, party_size_increased only, and not
+        already fired. A broad reading would keep the agent in every battle it
+        ever meets, which is the behaviour auto-escape exists to prevent.
+        """
+        if not self.cfg.enabled or not self.cfg.enable_tier3:
+            return False
+        bundle = self._get_bundle(state, state)
+        for t in bundle.get("tests", []):
+            if int(t.get("tier", 1)) != 3:
+                continue
+            if t.get("type") != "party_size_increased":
+                continue
+            if self._should_skip_once(t):
+                continue
+            return True
+        return False
+
     def _should_skip_once(self, t: dict) -> bool:
         """Check if test should be skipped due to once constraint."""
         if not self.cfg.use_once_constraints:

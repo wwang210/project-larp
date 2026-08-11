@@ -111,6 +111,13 @@ class ExperimentConfig:
     # collecting stuck penalties. Trainer/Safari battles are never auto-fled.
     auto_escape_battles: bool = True
 
+    # Stay in a wild battle and throw balls when an unfired Tier 3 catch test
+    # is in scope and the bag has one. Tier 3 is almost entirely
+    # party_size_increased, so auto_escape_battles alone made it structurally
+    # unreachable - a party never grows if every encounter is fled. Narrowly
+    # gated so the agent does not simply stop fleeing everything.
+    catch_when_rewarded: bool = True
+
     # Component configs
     emulator: EmulatorConfig = field(default_factory=EmulatorConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
@@ -148,6 +155,12 @@ class ExperimentConfig:
             seed=data.get("seed", 42),
             target_checkpoint=data.get("target_checkpoint", 0),
             max_steps=data.get("max_steps", 100000),
+            # These two were declared on the dataclass but never read here, so
+            # every config that set them was silently ignored and the defaults
+            # applied regardless. Every FireRed config in the repo sets
+            # auto_escape_battles explicitly.
+            auto_escape_battles=data.get("auto_escape_battles", True),
+            catch_when_rewarded=data.get("catch_when_rewarded", True),
             emulator=EmulatorConfig(**strip_notes(data.get("emulator", {}))),
             llm=LLMConfig(**strip_notes(data.get("llm", {}))),
             policy=PolicyConfig(**strip_notes(data.get("policy", {}))),

@@ -373,12 +373,7 @@ class Harness:
 
         # Wild encounters freeze the player in place here exactly as they do
         # in the pure-RL loop, and a task budget drains while nothing moves.
-        if self.config.auto_escape_battles and state.can_flee:
-            self.emulator.escape_battle(
-                is_in_battle=lambda: self.state_reader.read().in_battle,
-                can_flee=lambda: self.state_reader.read().can_flee,
-                party_hp=lambda: [p.current_hp for p in self.state_reader.read().party],
-            )
+        if self._handle_battle(state):
             state = self.state_reader.read()
 
         # Get action from policy network
@@ -465,12 +460,7 @@ class Harness:
         # moves the battle cursor rather than the player, so every step scores
         # the "stuck" penalty while nothing progresses. Trainer and Safari
         # battles cannot be fled and are left for the policy to play out.
-        if self.config.auto_escape_battles and prev_state.can_flee:
-            self.emulator.escape_battle(
-                is_in_battle=lambda: self.state_reader.read().in_battle,
-                can_flee=lambda: self.state_reader.read().can_flee,
-                party_hp=lambda: [p.current_hp for p in self.state_reader.read().party],
-            )
+        if self._handle_battle(prev_state):
             prev_state = self.state_reader.read()
 
         # Select action from policy
@@ -608,6 +598,52 @@ class Harness:
             reward += 10.0
 
         return reward
+
+    def _handle_battle(self, state: GameState) -> bool:
+        """Deal with a wild encounter: catch it if that pays, else flee.
+
+        Wild encounters otherwise pin the agent in place - directional input
+        moves the battle cursor rather than the player, so every step scores
+        the "stuck" penalty while nothing progresses. Trainer and Safari
+        battles cannot be fled and are left for the policy to play out.
+
+        The catch branch exists because auto-fleeing made Tier 3 structurally
+        unreachable: those tests are almost all party_size_increased, and a
+        party never grows if every encounter is fled. Rather than choose
+        globally, this asks per encounter whether catching would actually pay
+        - an unfired Tier 3 catch test in scope here, and a ball in the bag -
+        and only then stays in.
+
+        Returns True if it acted, meaning the caller must re-read state.
+        """
+        if not state.in_battle:
+            return False
+
+        if (
+            self.config.catch_when_rewarded
+            and state.is_catchable_battle
+            and self.unit_rewarder.has_pending_catch_objective(state)
+        ):
+            caught = self.emulator.attempt_catch(
+                is_in_battle=lambda: self.state_reader.read().in_battle,
+                party_size=lambda: len(self.state_reader.read().party),
+                ball_count=lambda: self.state_reader.read().ball_count,
+            )
+            if caught:
+                print("  [CATCH] Caught a Pokemon")
+                return True
+            # Out of balls, or it broke free every time - fall through and
+            # leave rather than stand in the encounter collecting penalties.
+
+        if self.config.auto_escape_battles and state.can_flee:
+            self.emulator.escape_battle(
+                is_in_battle=lambda: self.state_reader.read().in_battle,
+                can_flee=lambda: self.state_reader.read().can_flee,
+                party_hp=lambda: [p.current_hp for p in self.state_reader.read().party],
+            )
+            return True
+
+        return False
 
     def _checkpoint_satisfied(self, cp: dict, state: GameState) -> bool:
         """Whether a checkpoint's conditions all hold.

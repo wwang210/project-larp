@@ -261,6 +261,89 @@ def test_map_class_matches_any_member():
     assert rw._eval_test(t, prev, pc) is True
 
 
+# --------------------------------------------------------------------------
+# The catch action path
+# --------------------------------------------------------------------------
+
+def test_ball_count_recognises_every_ball_type():
+    """Gen 3 item ids 1..12 are the ball types."""
+    s = _state()
+    s.items = {1: 1, 4: 3, 12: 2, 13: 99, 0: 5}   # 13 and 0 are not balls
+    assert s.ball_count == 6
+
+
+def test_catch_requires_a_ball():
+    s = _state()
+    s.in_battle = True
+    s.battle_type = 4          # wild
+    s.items = {}
+    assert s.is_catchable_battle is False
+    s.items = {4: 1}
+    assert s.is_catchable_battle is True
+
+
+def test_trainer_battles_are_never_catchable():
+    s = _state()
+    s.in_battle = True
+    s.battle_type = 4 | 8      # BATTLE_TYPE_TRAINER
+    s.items = {4: 5}
+    assert s.is_trainer_battle is True
+    assert s.is_catchable_battle is False
+
+
+def test_safari_battles_are_never_catchable():
+    s = _state()
+    s.in_battle = True
+    s.battle_type = 4 | (1 << 7)   # BATTLE_TYPE_SAFARI
+    s.items = {4: 5}
+    assert s.is_catchable_battle is False
+
+
+def test_catch_objective_is_scoped_and_consumed():
+    """Narrowly gated: only an unfired Tier 3 party_size_increased in scope
+    should keep the agent in a battle. A broad reading would stop it fleeing
+    anything, which is the behaviour auto-escape exists to prevent."""
+    rw = UnitTestRewarder(_cfg())
+    pallet = _state(bank=3, num=0, badges=0)
+    assert rw.has_pending_catch_objective(pallet) is True
+    # Once every such test has fired, the objective is gone.
+    bundle = rw._get_bundle(pallet, pallet)
+    for t in bundle.get("tests", []):
+        if int(t.get("tier", 1)) == 3 and t.get("type") == "party_size_increased":
+            rw.fired_once.add(str(t.get("id", "")))
+    assert rw.has_pending_catch_objective(pallet) is False
+
+
+def test_catch_objective_off_when_tier3_disabled():
+    cfg = _cfg()
+    cfg.enable_tier3 = False
+    rw = UnitTestRewarder(cfg)
+    assert rw.has_pending_catch_objective(_state(bank=3, num=0, badges=0)) is False
+
+
+# --------------------------------------------------------------------------
+# config.py
+# --------------------------------------------------------------------------
+
+def test_top_level_battle_flags_survive_from_dict():
+    """Both were declared on the dataclass but never read in from_dict, so
+    every config that set them was silently ignored."""
+    from tesserack.config import ExperimentConfig
+    c = ExperimentConfig.from_dict({
+        "auto_escape_battles": False,
+        "catch_when_rewarded": False,
+    })
+    assert c.auto_escape_battles is False
+    assert c.catch_when_rewarded is False
+
+
+def test_config_round_trips():
+    from tesserack.config import ExperimentConfig
+    c = ExperimentConfig.from_dict({"auto_escape_battles": False, "seed": 7})
+    again = ExperimentConfig.from_dict(c.to_dict())
+    assert again.auto_escape_battles is False and again.seed == 7
+
+
 if __name__ == "__main__":
     fns = [(n, f) for n, f in sorted(globals().items())
            if n.startswith("test_") and callable(f)]

@@ -300,6 +300,19 @@ class Emulator:
         self.step(30)
         return True
 
+    # B presses needed to get from an encounter trigger to the battle menu.
+    #
+    # Measured by screenshotting every 5 presses through a Route 2 encounter:
+    # the intro runs "Wild PIDGEY appeared!" then "Go! MANKEY!" plus the
+    # send-out animation, and "What will MANKEY do?" with the FIGHT/BAG/
+    # POKEMON/RUN menu first appears at 30. It is stable from 30 through 60.
+    #
+    # The previous value of 10 meant the first attempt of any battle sequence
+    # was always spent on the intro, with every menu keypress eaten advancing
+    # text. escape_battle survived that only because it retries; a
+    # single-pass sequence does not.
+    BATTLE_MENU_PRIMING_PRESSES = 30
+
     def escape_battle(self, is_in_battle, can_flee=None, party_hp=None,
                       max_attempts: int = 8) -> bool:
         """Flee a wild battle by selecting RUN.
@@ -338,7 +351,7 @@ class Emulator:
             # B is the safe key for this: it advances text and backs out of
             # submenus, but never selects anything. After enough of them the
             # main battle menu is showing with the cursor on FIGHT.
-            for _ in range(10):
+            for _ in range(self.BATTLE_MENU_PRIMING_PRESSES):
                 self.press("b", hold_frames=6, release_frames=5)
             self.step(20)
             if not is_in_battle():
@@ -366,6 +379,96 @@ class Emulator:
                     self.send_out_healthy(party_hp)
 
         return not is_in_battle()
+
+    def attempt_catch(self, is_in_battle, party_size, ball_count,
+                      max_attempts: int = 5) -> bool:
+        """Throw Poke Balls at a wild Pokemon until it is caught or they run out.
+
+        Same 2x2 battle menu as escape_battle, but the cursor goes right to
+        BAG rather than down-and-right to RUN:
+
+            FIGHT     BAG
+            POKEMON   RUN
+
+        The bag opens on the ITEMS pocket, which holds potions and antidotes,
+        NOT balls. Left/Right switch pockets, and the in-battle order is
+
+            ITEMS -> KEY ITEMS -> POKE BALLS
+
+        so reaching the balls takes TWO right presses. One lands on KEY ITEMS,
+        where A selects a Teachy TV and throws nothing.
+
+        Blind key counting does not work here. The battle intro - the
+        encounter animation, "Wild PIDGEY appeared!", "Go! MANKEY!" and the
+        send-out - varies in length between encounters, and any keypress
+        landing during it is eaten advancing text rather than moving the
+        cursor. Screenshots of one encounter showed the menu appearing at 30 B
+        presses; another was still on "Go! MANKEY!" at the same count.
+
+        So this uses a real signal instead: the bag's ball count drops the
+        instant a ball is actually thrown. If it has not dropped, the sequence
+        never reached the POKE BALLS pocket and the attempt is retried with
+        the menu now closer to ready. Success is then measured by the party
+        growing - a failed throw ends nothing, and the target fainting ends
+        the battle without a catch.
+
+        `is_in_battle`, `party_size` and `ball_count` are callables for the
+        same reason as in escape_battle: state.py already imports this module.
+
+        Returns True if the party grew.
+        """
+        start_party = party_size()
+
+        for _ in range(max_attempts):
+            if not is_in_battle():
+                break
+            if ball_count() <= 0:
+                break
+
+            balls_before = ball_count()
+
+            for _ in range(self.BATTLE_MENU_PRIMING_PRESSES):
+                self.press("b", hold_frames=6, release_frames=5)
+            self.step(20)
+            if not is_in_battle():
+                break
+
+            # FIGHT -> BAG, open it.
+            self.press("right", hold_frames=8, release_frames=6)
+            self.step(10)
+            self.press("a", hold_frames=8, release_frames=6)
+            self.step(40)
+
+            # ITEMS -> KEY ITEMS -> POKE BALLS, then select the first entry.
+            self.press("right", hold_frames=8, release_frames=6)
+            self.step(20)
+            self.press("right", hold_frames=8, release_frames=6)
+            self.step(20)
+            self.press("a", hold_frames=8, release_frames=6)
+            self.step(30)
+            self.press("a", hold_frames=8, release_frames=6)
+            self.step(60)
+
+            if ball_count() >= balls_before:
+                # Nothing was thrown - the presses were still being eaten by
+                # the intro. Back out cleanly and try again.
+                for _ in range(12):
+                    self.press("b", hold_frames=6, release_frames=5)
+                self.step(20)
+                continue
+
+            # A ball was thrown. The wobble animation plus "Gotcha!" or
+            # "it broke free!" is long, and a successful catch adds a
+            # nickname prompt - cleared with B so it is declined rather than
+            # opening the naming keyboard.
+            for _ in range(30):
+                self.press("b", hold_frames=6, release_frames=5)
+            self.step(30)
+
+            if party_size() > start_party:
+                return True
+
+        return party_size() > start_party
 
     def close(self) -> None:
         """Clean up emulator."""
