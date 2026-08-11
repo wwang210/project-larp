@@ -328,12 +328,18 @@ Movement collapses to near-zero (889 → 35 on one seed). So the baseline is
 not the missing piece, and `normalize_advantage` should stay off — a
 conclusion the unreliable within-run metric had already reached three times.
 
-Whatever is wrong is upstream of the advantage estimator. Nine measurement defects have been fixed (inverted policy gradient, phantom
-evolutions, torn species reads, the movement primitive, the whiteout penalty,
-high-water checkpoints, a config key never read, the catch-reward swallow,
-and an unclamped HP feature), and each time the learning question came back
-"no" or "unclear" for a different reason. The recurring finding was that the
-*instrument* was being measured, not the agent.
+Whatever is wrong is upstream of the advantage estimator. Around fifteen distinct measurement defects have been fixed, and each time
+the learning question came back "no" or "unclear" for a different reason. The
+recurring finding was that the *instrument* was being measured, not the
+agent. By area:
+
+| area | defects |
+|---|---|
+| policy | inverted REINFORCE sign; `map_id / 255` encoding; unclamped `hp_fraction` |
+| reward tests | slot-indexed `pokemon_evolved`; per-step `whiteout`; `coord_in_region` with no transition guard; `level_increased` with no high-water mark; the catch-reward swallow |
+| state reading | torn species reads on battle-start frames |
+| input / emulator | `action_hold_frames=24`; start state saved mid-battle; catch-path hang on a full party |
+| bookkeeping | high-water checkpoint ids (3 symptoms); `auto_escape_battles` never read by `from_dict`; incomplete `reset_episode` |
 
 Two rules earned the hard way:
 
