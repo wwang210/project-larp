@@ -313,6 +313,23 @@ class Emulator:
     # single-pass sequence does not.
     BATTLE_MENU_PRIMING_PRESSES = 30
 
+    # Priming presses for the SECOND and later attempts of a retry loop.
+    #
+    # The 30 above exist to sit through the battle intro. Once one attempt has
+    # been made the intro is long over, and a retry only has to clear the
+    # failed-escape message or the opponent's turn - so re-priming the full 30
+    # is pure waste. Measured frame breakdown of one escape_battle attempt:
+    #
+    #   priming 30 x B      330 frames   63.2%
+    #   settle               20 frames    3.8%
+    #   menu navigation      84 frames   16.1%
+    #   outcome clear 8 x B  88 frames   16.9%
+    #   total               522 frames
+    #
+    # and a real escape takes ~2.7 attempts (1394 frames), so the repeat
+    # priming dominates the whole call.
+    BATTLE_MENU_RETRY_PRESSES = 10
+
     def escape_battle(self, is_in_battle, can_flee=None, party_hp=None,
                       max_attempts: int = 8) -> bool:
         """Flee a wild battle by selecting RUN.
@@ -338,7 +355,7 @@ class Emulator:
         Returns True if the battle ended, False if still in battle (including
         the case where fleeing was never possible).
         """
-        for _ in range(max_attempts):
+        for attempt in range(max_attempts):
             if not is_in_battle():
                 return True
             if can_flee is not None and not can_flee():
@@ -351,7 +368,9 @@ class Emulator:
             # B is the safe key for this: it advances text and backs out of
             # submenus, but never selects anything. After enough of them the
             # main battle menu is showing with the cursor on FIGHT.
-            for _ in range(self.BATTLE_MENU_PRIMING_PRESSES):
+            primes = (self.BATTLE_MENU_PRIMING_PRESSES if attempt == 0
+                      else self.BATTLE_MENU_RETRY_PRESSES)
+            for _ in range(primes):
                 self.press("b", hold_frames=6, release_frames=5)
             self.step(20)
             if not is_in_battle():
@@ -435,6 +454,13 @@ class Emulator:
 
             balls_before = ball_count()
 
+            # Full priming on EVERY attempt here, unlike escape_battle.
+            # Trimming retries to BATTLE_MENU_RETRY_PRESSES threw more balls
+            # (16/16 vs 12/12) but caught nothing across 27 throws, where the
+            # full-priming version caught 2 of 12. A full-HP Pidgey with a
+            # plain Poke Ball is roughly a 33% capture in Gen 3, so 0/27 is a
+            # ~3e-5 outcome - the shortened gap evidently starts the next
+            # throw before the previous one has finished resolving.
             for _ in range(self.BATTLE_MENU_PRIMING_PRESSES):
                 self.press("b", hold_frames=6, release_frames=5)
             self.step(20)
