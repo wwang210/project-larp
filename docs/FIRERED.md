@@ -255,8 +255,30 @@ and a ball in the bag - and only then stays in. Otherwise it flees as before.
 The gate is deliberately narrow; a broad reading would stop the agent fleeing
 anything, which is what auto-escape exists to prevent.
 
-Measured over 8 live encounters: 12 balls thrown, 2 caught. A ~17% hold rate
-is the game's own catch formula for a full-HP target with a plain Poké Ball.
+Measured over 8 deterministic encounters: 12 balls thrown, 2 caught. A ~17%
+hold rate is the game's own catch formula for a full-HP target with a plain
+Poké Ball. `[CATCH] Caught a Pokemon` has also been observed firing inside a
+real harness run.
+
+**But Tier 3 still reads 0.00 in most full runs**, and it is worth being
+clear why, because "reachable" and "reached" are not the same thing. Three
+things multiply against it:
+
+- the mid-game save carries **2 balls**, so an agent gets ~2 throws total;
+- each throw holds ~17% of the time;
+- the agent usually walks out of Route 2's grass into Pewter City within a
+  few hundred steps, and Pewter City has no wild encounters.
+
+Across 9 post-fix runs of 20k steps, none caught anything. The mechanism is
+verified and the structural block is gone; the remaining barrier is supply
+and exploration. Buying balls at the Pewter City Mart is the obvious next
+step, and it needs a shopping action path that does not exist yet.
+
+**A full party is excluded from the catch path deliberately.** With six in
+the party the game refuses the throw *without consuming a ball*, which makes
+the "did the ball count drop?" signal ambiguous, and the retry loop then
+burns ~250 presses per step forever. Two of three runs hung outright on this
+before it was gated.
 
 **Never save a start state mid-battle.** The originally shipped one was
 captured with `in_battle=True`, `battle_type=4`, lead Pokémon on 9 HP - every
