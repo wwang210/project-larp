@@ -297,14 +297,52 @@ single-tile movement; the decomp warp coordinates tried first were wrong
 
 ## 6. Open questions
 
-**Does the agent learn? Not demonstrated.** Five separate measurement defects
-have been fixed (inverted policy gradient, phantom evolutions, torn species
-reads, the movement primitive, the whiteout penalty), and each time the
-learning question came back "no" or "unclear" for a different reason. The
-recurring finding is that the *instrument* was being measured, not the agent.
-Treat any positive result here with suspicion, and never report a trend from
-fewer than ~10 seeds - a 3-seed result of +0.0143 (3/3 positive) regressed to
-+0.0070 (6/9) on more seeds.
+**Does training improve the policy? No — and it may actively hurt.**
+
+Two independent measurements, after all nine defects below were fixed:
+
+| test | result |
+|---|---|
+| within-run trend, last quarter vs first (n=10) | +0.0124 ± 0.0333, p = 0.268 |
+| **trained vs untrained weights, paired (n=6)** | **−25.7 ± 44.4, p ≈ 0.21, 1/6 positive** |
+
+The second is the better test and the one to trust. It fixes the start state,
+turns off exploration *and* learning, and varies only what the weights
+learned — so unlike the within-run metric it cannot confuse "the policy
+improved" with "the agent wandered somewhere richer". Run it with
+`eval_policy`-style paired evaluation, not by reading run summaries.
+
+A specific hypothesis was tested and **falsified**: that the problem is a
+missing baseline. `step_cost` is −0.01 on every step, so most rewards are
+negative, and with `advantage = raw reward` nearly every update pushes the
+action that was taken *down* — the textbook REINFORCE-without-a-baseline
+failure. `normalize_advantage` centres the advantage and should fix exactly
+that. Measured against the same paired evaluation it is **five times worse**:
+
+| | mean paired delta | t | p |
+|---|---|---|---|
+| plain | −25.7 | −1.42 | 0.21 |
+| `normalize_advantage` | **−124.7** | −3.61 | **0.015** |
+
+Movement collapses to near-zero (889 → 35 on one seed). So the baseline is
+not the missing piece, and `normalize_advantage` should stay off — a
+conclusion the unreliable within-run metric had already reached three times.
+
+Whatever is wrong is upstream of the advantage estimator. Nine measurement defects have been fixed (inverted policy gradient, phantom
+evolutions, torn species reads, the movement primitive, the whiteout penalty,
+high-water checkpoints, a config key never read, the catch-reward swallow,
+and an unclamped HP feature), and each time the learning question came back
+"no" or "unclear" for a different reason. The recurring finding was that the
+*instrument* was being measured, not the agent.
+
+Two rules earned the hard way:
+
+- **Never report a trend from fewer than ~10 seeds.** A 3-seed result of
+  +0.0143 (3/3 positive) regressed to +0.0070 (6/9) and then to a negative
+  mean at n=15 once two seeds hit a reward bug.
+- **Prefer paired evaluation to within-run trends.** The within-run metric
+  cannot separate policy improvement from the agent wandering somewhere
+  richer, and it disagreed with the paired test on sign.
 
 **`reset_episode()` is never called.** `fired_once` is therefore permanent for
 a whole run. Whether episodes exist at all in this design is undecided.
