@@ -381,7 +381,7 @@ class Emulator:
         return not is_in_battle()
 
     def attempt_catch(self, is_in_battle, party_size, ball_count,
-                      max_attempts: int = 3) -> bool:
+                      max_attempts: int = 6) -> bool:
         """Throw Poke Balls at a wild Pokemon until it is caught or they run out.
 
         Same 2x2 battle menu as escape_battle, but the cursor goes right to
@@ -417,6 +417,14 @@ class Emulator:
 
         Returns True if the party grew.
         """
+        # An attempt is not the same as a throw: attempts are also spent on
+        # "the menu was not ready yet" retries, and after a failed throw the
+        # opponent's turn produces more text to clear. Budgeting 3 attempts
+        # left room for only one ball per encounter. The loop is bounded by
+        # the ball count regardless, and the full-party case - the one that
+        # actually caused a hang - is excluded by is_catchable_battle before
+        # this is ever called, so a larger budget costs nothing when there is
+        # nothing to throw.
         start_party = party_size()
 
         for _ in range(max_attempts):
