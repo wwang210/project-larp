@@ -304,7 +304,12 @@ Two independent measurements, after all nine defects below were fixed:
 | test | result |
 |---|---|
 | within-run trend, last quarter vs first (n=10) | +0.0124 ± 0.0333, p = 0.268 |
-| **trained vs untrained weights, paired (n=6)** | **−25.7 ± 44.4, p ≈ 0.21, 1/6 positive** |
+| **trained vs untrained weights, paired (n=9)** | **−9.1 ± 89.3, p = 0.77, 3/9 positive** |
+
+The paired result is a **null**, not a negative: training neither helps nor
+hurts, and the noise (sd 89.3) dwarfs any effect. At n=6 this read −25.7 with
+5/6 negative and looked like a consistent degradation; three more seeds moved
+it to −9.1 and 3/9. Do not cite the n=6 figure.
 
 The second is the better test and the one to trust. It fixes the start state,
 turns off exploration *and* learning, and varies only what the weights
@@ -321,8 +326,8 @@ that. Measured against the same paired evaluation it is **five times worse**:
 
 | | mean paired delta | t | p |
 |---|---|---|---|
-| plain | −25.7 | −1.42 | 0.21 |
-| `normalize_advantage` | **−124.7** | −3.61 | **0.015** |
+| plain (n=9) | −9.1 | −0.31 | 0.77 |
+| `normalize_advantage` (n=6) | **−124.7** | −3.61 | **0.015** |
 
 Movement collapses to near-zero (889 → 35 on one seed). So the baseline is
 not the missing piece, and `normalize_advantage` should stay off — a
@@ -343,12 +348,22 @@ agent. By area:
 
 Two rules earned the hard way:
 
-- **Never report a trend from fewer than ~10 seeds.** A 3-seed result of
-  +0.0143 (3/3 positive) regressed to +0.0070 (6/9) and then to a negative
-  mean at n=15 once two seeds hit a reward bug.
+- **Never report a trend from fewer than ~10 seeds.** This has now bitten
+  three times: a 3-seed result of +0.0143 (3/3 positive) fell to +0.0070
+  (6/9) and then negative at n=15 once two seeds hit a reward bug; and a
+  6-pair paired result of −25.7 (5/6 negative) became −9.1 (3/9) at n=9.
+  Every one of those small samples looked convincing at the time.
 - **Prefer paired evaluation to within-run trends.** The within-run metric
   cannot separate policy improvement from the agent wandering somewhere
   richer, and it disagreed with the paired test on sign.
+
+**In-battle steps are expensive, and deterministic runs pay it hardest.**
+`escape_battle` retries up to 8 times and re-primes 30 B presses on each, so
+a single in-battle step can cost ~3,500 emulator frames. An exploring run
+wanders out of the grass and rarely notices; an ε=0 evaluation walks back
+into the same tile and grinds. One paired evaluation produced 13 progress
+lines in 87 minutes at 99% CPU. Priming once per battle rather than per
+attempt is the obvious fix.
 
 **`reset_episode()` is never called.** `fired_once` is therefore permanent for
 a whole run. Whether episodes exist at all in this design is undecided.
