@@ -101,6 +101,43 @@ terminates. Species indices match National Dex for #1-251.
 
 ## 3. Input timing
 
+### Battle menus
+
+The battle menu is a 2x2 grid with the cursor starting on FIGHT:
+
+```
+▶FIGHT    BAG
+ POKéMON  RUN
+```
+
+Directional input in a battle moves that cursor, **not the player** - which
+is why a walker that only presses B and directions stays stuck indefinitely,
+and why any movement probe run on a state that happens to be mid-battle reads
+as completely frozen.
+
+**Do not count keypresses blind to reach it.** The intro ("Wild PIDGEY
+appeared!", "Go! MANKEY!", plus the send-out animation) varies in length
+between encounters, and any press landing during it is eaten advancing text.
+Screenshotting one encounter every 5 presses showed the menu appearing at 30;
+another encounter was still on "Go! MANKEY!" at the same count.
+`BATTLE_MENU_PRIMING_PRESSES = 30` is the measured floor, not a guarantee -
+both `escape_battle` and `attempt_catch` retry on top of it.
+
+The in-battle bag opens on **ITEMS** (potions, antidotes). Pocket order is
+
+```
+ITEMS  ->  KEY ITEMS  ->  POKé BALLS
+```
+
+so reaching the balls takes **two** right presses. One lands on KEY ITEMS,
+where A selects a Teachy TV and throws nothing.
+
+Where a real signal exists, prefer it to a key sequence: `attempt_catch`
+detects whether a throw happened by watching the bag's ball count drop, and
+retries when it has not.
+
+### Movement
+
 **`action_hold_frames` must be 16.** This is not a tuning preference.
 
 A FireRed walk cycle is 16 frames. A press that spans it queues a second step.
@@ -196,9 +233,30 @@ Reading the highest id overstated progress nearly two-fold.
 
 The mid-game save undermines the curriculum: four checkpoints are already met
 and Pewter City's only Tier 3 objective ("defeat Brock") is already done. The
-new-game state is the cleaner basis. `got_starter_pokemon` matters because it
-is triggered by a **scripted event**, not by catching, so it sidesteps the
-`auto_escape_battles` conflict below.
+new-game state is the cleaner basis.
+
+**From the new-game state the agent reaches Oak's lab and obtains a starter
+in 5 of 5 seeds** (Bulbasaur, level 5, at steps 1750 / 4250 / 8500 - the
+variation is what shows it is the agent's own exploration and not a scripted
+freebie). That is the first legitimately earned checkpoint and the first
+non-zero Tier 3 in the project.
+
+Note the mid-game save carries only **2 Poké Balls**, so an agent gets two
+throws before it must buy more. The new-game save has none at all, so the
+catch path cannot fire there until the agent acquires some.
+
+### Catching
+
+`auto_escape_battles` alone made Tier 3 structurally unreachable: those tests
+are almost all `party_size_increased`, and a party never grows if every
+encounter is fled. `_handle_battle` now asks per encounter whether catching
+would pay - a wild battle, an unfired Tier 3 catch test in scope on this map,
+and a ball in the bag - and only then stays in. Otherwise it flees as before.
+The gate is deliberately narrow; a broad reading would stop the agent fleeing
+anything, which is what auto-escape exists to prevent.
+
+Measured over 8 live encounters: 12 balls thrown, 2 caught. A ~17% hold rate
+is the game's own catch formula for a full-HP target with a plain Poké Ball.
 
 **Never save a start state mid-battle.** The originally shipped one was
 captured with `in_battle=True`, `battle_type=4`, lead Pokémon on 9 HP - every
@@ -216,13 +274,6 @@ single-tile movement; the decomp warp coordinates tried first were wrong
 ---
 
 ## 6. Open questions
-
-**`auto_escape_battles` vs catching — unresolved design trade-off.**
-Directional input in a battle drives the menu, not the player, so an
-unattended agent otherwise sits in encounters collecting stall penalties. But
-auto-fleeing makes *catching* structurally impossible, and catching is what
-most Tier 3 tests reward. Either disable it when catching is a rewarded
-objective, or add a catch-specific action path. This is a decision, not a bug.
 
 **Does the agent learn? Not demonstrated.** Five separate measurement defects
 have been fixed (inverted policy gradient, phantom evolutions, torn species
@@ -242,8 +293,27 @@ the consecutive-flag assumption is untested.
 **`dialog_changed` is unsupported.** FireRed's dialog text was never located in
 memory; the test returns False and is recorded in `unsupported_types`.
 
-**`agent/` and `web/` are Red/PyBoy/binjgb legacy** and now inconsistent with
-`lab/`. Either port or delete.
+**`agent/` and `web/` are Red/PyBoy/binjgb legacy** and inconsistent with
+`lab/`, but they are *not* dead code - `agent/` is imported by `main.py` and
+`web/` is a working 25-file browser UI. Decision taken: leave them alone.
+They work for the Red/PyBoy path they were built for; just do not assume they
+support FireRed.
+
+## 7. Testing
+
+`lab/tests/test_regressions.py` covers every defect in this document. It is
+pure logic over `GameState`, so it needs no emulator and no ROM:
+
+```bash
+pip install pytest && pytest lab/tests
+# or, in the lab image, which has no pytest:
+docker run --rm -v "<LAB>:/app" -w /app tesserack-lab:gba python tests/test_regressions.py
+```
+
+The suite was validated by **mutation**, not by passing: reintroducing four
+of the bugs (inverted gradient sign, slot-indexed evolution compare, per-step
+whiteout, `map_id / 255` encoding) produces six failures. A suite that passes
+but does not fail on the bug it names is worse than no suite.
 
 **In-app GBA play would need a custom mGBA WASM build.** The published
 `@thenick775/mgba-wasm` exports 50 functions, none of them memory access or
