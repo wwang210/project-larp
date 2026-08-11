@@ -371,6 +371,11 @@ class Harness:
                 )
             return
 
+        # Captured before the battle intervention for the same reason as in
+        # the pure-RL loop: a catch grows the party between the two reads, so
+        # rewarding against the post-battle state scores it as no change.
+        reward_prev = state
+
         # Wild encounters freeze the player in place here exactly as they do
         # in the pure-RL loop, and a task budget drains while nothing moves.
         if self._handle_battle(state):
@@ -406,10 +411,10 @@ class Harness:
         # Honour reward_mode here too; previously this path only ever applied
         # shaping, so a "unit_tests" run scored nothing and logged nothing.
         if self.config.reward_mode in ("unit_tests", "mixed"):
-            r_ut, breakdown, fired = self.unit_rewarder.reward(state, new_state)
+            r_ut, breakdown, fired = self.unit_rewarder.reward(reward_prev, new_state)
             reward += r_ut
         if self.config.reward_mode in ("shaping", "mixed"):
-            reward += self._compute_reward(state, new_state, task)
+            reward += self._compute_reward(reward_prev, new_state, task)
 
         # Store experience
         new_state_enc = self.policy.encode_state(new_state)
@@ -456,6 +461,17 @@ class Harness:
         task = self._dummy_task()
         prev_state = state
 
+        # The reward window must span the battle intervention, so this is
+        # captured BEFORE _handle_battle changes the world. Catching a Pokemon
+        # grows the party entirely between the two reads, so re-reading prev
+        # afterwards made party_size_increased compare 6 > 6 and a successful
+        # catch scored exactly zero - every time. battle_ended was swallowed
+        # the same way for every auto-fled wild encounter.
+        #
+        # prev_state is still advanced past the battle, because the policy
+        # must choose its action from the state it is actually in.
+        reward_prev = state
+
         # Wild encounters otherwise pin the agent in place: directional input
         # moves the battle cursor rather than the player, so every step scores
         # the "stuck" penalty while nothing progresses. Trainer and Safari
@@ -492,7 +508,7 @@ class Harness:
         fired = []
 
         if self.config.reward_mode in ("unit_tests", "mixed"):
-            r_ut, breakdown, fired = self.unit_rewarder.reward(prev_state, new_state)
+            r_ut, breakdown, fired = self.unit_rewarder.reward(reward_prev, new_state)
             reward += r_ut
 
         if self.config.reward_mode in ("shaping", "mixed"):

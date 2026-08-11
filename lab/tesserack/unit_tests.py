@@ -184,6 +184,7 @@ class UnitTestRewarder:
         self._start_badges: int | None = None
         self._max_party: int = 0
         self._max_badges: int = 0
+        self._max_total_level: int = 0
 
     def audit(self, start_map: str | None = None) -> str:
         """Summarise what is actually scoreable, for printing at startup.
@@ -243,6 +244,17 @@ class UnitTestRewarder:
         self._stuck_counter = 0
         self._stall_fired.clear()
         self._whiteout_charged = False
+        # The high-water marks MUST reset too. Leaving them set would make
+        # party_size_increased and badge_count_increased permanently
+        # unfireable in every episode after the first, since they compare
+        # against max(prev, self._max_*). _start_badges gates the
+        # re-initialisation of the other two, so it has to clear as well.
+        self._start_badges = None
+        self._max_party = 0
+        self._max_badges = 0
+        self._max_total_level = 0
+        self._merged.clear()
+        self.unsupported_types.clear()
 
     def _load_bundles(self, path: str) -> dict:
         """Load test bundles from JSON file."""
@@ -361,8 +373,10 @@ class UnitTestRewarder:
             self._start_badges = prev.badge_count
             self._max_badges = prev.badge_count
             self._max_party = len(prev.party)
+            self._max_total_level = self._total_level(prev)
         self._max_badges = max(self._max_badges, curr.badge_count)
         self._max_party = max(self._max_party, len(curr.party))
+        self._max_total_level = max(self._max_total_level, self._total_level(curr))
 
         # Record after evaluation so new_location sees the pre-arrival set.
         self._seen_locations.add(prev.map_name)
@@ -508,11 +522,27 @@ class UnitTestRewarder:
             return False
 
         if ttype == "coord_in_region":
-            x, y = curr.player_x, curr.player_y
-            return (
-                int(t.get("minX", -999)) <= x <= int(t.get("maxX", 999))
-                and int(t.get("minY", -999)) <= y <= int(t.get("maxY", 999))
-            )
+            # Fires on ENTERING the region, not on standing in it.
+            #
+            # This is a raw predicate on curr, so its only repeat-suppression
+            # was `once: true` in the data plus use_once_constraints - and
+            # that is an exposed config knob. With it off, the 137
+            # coord_in_region tests pay +2.0 per step for as long as the agent
+            # stands inside a rewarded box, against +0.1 for a move and -0.01
+            # step cost: a 20:1 incentive to stand still, an order of
+            # magnitude worse than the coords_same stall bug. "Reach this
+            # region" is an event, so score the transition.
+            def _inside(s: GameState) -> bool:
+                return (
+                    int(t.get("minX", -999)) <= s.player_x <= int(t.get("maxX", 999))
+                    and int(t.get("minY", -999)) <= s.player_y <= int(t.get("maxY", 999))
+                )
+
+            scoped = t.get("map_name")
+            if scoped and prev.map_name != curr.map_name:
+                # Arrived on the scoped map this step; entering counts.
+                return _inside(curr)
+            return _inside(curr) and not _inside(prev)
 
         if ttype == "map_changed":
             return prev.map_id != curr.map_id
@@ -572,7 +602,16 @@ class UnitTestRewarder:
             return curr.map_name not in self._seen_locations
 
         if ttype == "level_increased":
-            return self._total_level(curr) > self._total_level(prev)
+            # High-water mark, like party_size_increased and
+            # badge_count_increased. A bare curr > prev scores any RECOVERY
+            # as a gain: if a party slot reads short for one frame (personality
+            # reading 0 while the slot is written), the total dips and the
+            # rebound pays +5, repeatably. This is once:False, so nothing else
+            # would stop it.
+            total = self._total_level(curr)
+            if total <= max(self._total_level(prev), self._max_total_level):
+                return False
+            return True
 
         if ttype == "pokemon_evolved":
             # Compare species as a MULTISET, not slot-by-slot, so a party

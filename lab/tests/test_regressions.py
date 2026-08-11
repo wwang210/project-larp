@@ -334,6 +334,75 @@ def test_catch_objective_off_when_tier3_disabled():
     assert rw.has_pending_catch_objective(_state(bank=3, num=0, badges=0)) is False
 
 
+def test_catch_scores_only_if_the_window_spans_the_growth():
+    """_handle_battle catches INSIDE a step. Re-reading prev afterwards made
+    party_size_increased compare 6 > 6, so every successful catch scored
+    exactly zero. The harness must reward against the PRE-battle state."""
+    rw = UnitTestRewarder(_cfg())
+    five = _state(party=[Pokemon(4, 13, 30, 30)] * 5)
+    six = _state(party=[Pokemon(4, 13, 30, 30)] * 6)
+    rw.reward(five, five)          # establish the high-water mark at 5
+    t = {"type": "party_size_increased", "id": "pokemon_caught",
+         "tier": 3, "reward": 30, "once": True}
+    assert rw._eval_test(t, six, six) is False, "post-battle prev swallows the catch"
+    assert rw._eval_test(t, five, six) is True, "spanning window must score it"
+
+
+def test_hp_fraction_is_clamped():
+    """current_hp and max_hp are separate non-atomic u16 reads, so
+    current_hp > max_hp is reachable. It feeds straight into encode_state."""
+    assert Pokemon(4, 13, 30, 1).hp_fraction == 1.0
+    assert Pokemon(4, 13, 0, 0).hp_fraction == 0.0
+    assert Pokemon(4, 13, 15, 30).hp_fraction == 0.5
+
+
+def test_encoding_survives_a_torn_hp_read():
+    net = PolicyNetwork()
+    s = _state(party=[Pokemon(4, 13, 999, 1)])
+    e = net.encode_state(s)
+    assert e.max() <= 1.0, f"torn HP read escaped the encoding bound: {e.max()}"
+
+
+def test_coord_in_region_fires_on_entry_not_on_standing():
+    """A raw predicate on curr; its only repeat-suppression was `once` in the
+    data plus use_once_constraints, which is an exposed config knob. With it
+    off, 137 tests would pay +2.0 per step for standing still."""
+    cfg = _cfg()
+    cfg.use_once_constraints = False
+    rw = UnitTestRewarder(cfg)
+    t = {"type": "coord_in_region", "id": "r", "tier": 2, "reward": 2.0,
+         "minX": 5, "maxX": 15, "minY": 5, "maxY": 15}
+    outside, inside, deeper = _state(1, 1), _state(10, 10), _state(11, 11)
+    assert rw._eval_test(t, outside, inside) is True, "entering must score"
+    assert rw._eval_test(t, inside, deeper) is False, "standing must not score"
+    assert rw._eval_test(t, inside, inside) is False
+
+
+def test_level_increased_uses_a_high_water_mark():
+    """once:False with no guard scored any RECOVERY as a gain, so a party
+    slot reading short for one frame paid +5 on the rebound, repeatably."""
+    rw = UnitTestRewarder(_cfg())
+    full = _state(party=[Pokemon(4, 13, 30, 30), Pokemon(25, 10, 20, 20)])
+    short = _state(party=[Pokemon(4, 13, 30, 30)])
+    t = {"type": "level_increased", "id": "lv", "tier": 2, "reward": 5}
+    rw.reward(full, full)                     # high-water at 23
+    assert rw._eval_test(t, short, full) is False, "recovery is not a level up"
+    higher = _state(party=[Pokemon(4, 14, 30, 30), Pokemon(25, 10, 20, 20)])
+    assert rw._eval_test(t, full, higher) is True, "a real level up still scores"
+
+
+def test_reset_episode_clears_high_water_marks():
+    """Leaving them set makes party_size_increased and badge_count_increased
+    permanently unfireable in every episode after the first."""
+    rw = UnitTestRewarder(_cfg())
+    rw.reward(_state(party=[Pokemon(4, 13, 30, 30)] * 5),
+              _state(party=[Pokemon(4, 13, 30, 30)] * 5))
+    assert rw._max_party == 5
+    rw.reset_episode()
+    assert rw._max_party == 0 and rw._max_badges == 0
+    assert rw._start_badges is None and rw._max_total_level == 0
+
+
 # --------------------------------------------------------------------------
 # config.py
 # --------------------------------------------------------------------------

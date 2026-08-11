@@ -141,7 +141,18 @@ class Pokemon:
 
     @property
     def hp_fraction(self) -> float:
-        return self.current_hp / self.max_hp if self.max_hp > 0 else 0
+        """Current HP as a fraction, clamped to [0, 1].
+
+        current_hp and max_hp are two independent u16 reads and are not
+        written atomically (level-up, party insertion), so current_hp > max_hp
+        is reachable on a torn read. This value is fed straight into
+        encode_state, where every other feature is bounded - an unclamped
+        ratio would reintroduce exactly the out-of-range input that splitting
+        map_id was meant to remove.
+        """
+        if self.max_hp <= 0:
+            return 0.0
+        return min(self.current_hp / self.max_hp, 1.0)
 
     @property
     def species_name(self) -> str:
