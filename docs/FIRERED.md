@@ -368,6 +368,28 @@ attempt is the obvious fix.
 **`reset_episode()` is never called.** `fired_once` is therefore permanent for
 a whole run. Whether episodes exist at all in this design is undecided.
 
+**Cross-bundle `once` id collisions — a semantics decision, not a clear bug.**
+`fired_once` is keyed on the bare test id, and 58 `once` ids appear in more
+than one bundle, so firing one permanently suppresses its namesakes. Two
+groups, and they pull in opposite directions:
+
+- **23 are genuine milestones** (`reached_saffron_city`, `got_*`, `battle_*`).
+  Bare-id dedup is *correct* here — you reach Saffron City once, however many
+  bundles reference it.
+- **35 are location-scoped events** (`exited_to_pokemon_center_interior` in 5
+  bundles, `exited_to_route_5` in 3). Each shares both id *and* a class-match
+  target, so exiting any one Pokémon Center once suppresses the reward for
+  exiting every other Center for the rest of the run. This under-fires, so it
+  deflates measured Tier 2 rather than inflating it — the safe direction.
+
+Keying on `(bundle_key, id)` fixes the second group but *breaks* the first
+(a milestone would then pay once per bundle that mentions it). The real fix
+is to split the id namespaces — scope the `exited_to_*`/`entered_*` events
+per bundle while leaving milestones global — which is a generator change in
+`tools/`, not a one-line key swap. Left undone deliberately: it changes the
+reward landscape, and should not land in the middle of an experiment that is
+measuring learning against the current landscape.
+
 **Badges 2-8 unverified.** Only badge 1 (flag `0x820`) has ever been observed;
 the consecutive-flag assumption is untested.
 
