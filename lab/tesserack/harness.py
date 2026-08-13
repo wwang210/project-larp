@@ -188,9 +188,14 @@ class Harness:
 
         try:
             watch_fps = getattr(self.config, "watch_fps", 0)
-            watch_period = 1.0 / watch_fps if watch_fps > 0 else 0.0
+            # Watch mode: stream frames DURING each action (the walking
+            # animation), paced to real time, via an emulator frame hook.
+            # Sending only one frame per completed action is what made the
+            # browser teleport a tile at a time no matter the rate.
+            if self.server and watch_fps > 0:
+                self._install_watch_hook(watch_fps)
+
             while self.total_steps < self.config.max_steps:
-                iter_start = time.time()
                 # Check pause/speed from server
                 if self.server:
                     while self.server.should_pause():
@@ -204,17 +209,14 @@ class Harness:
                 # Get current state
                 state = self.state_reader.read()
 
-                # Stream frame and state to connected clients. With watch_fps
-                # set, send every step and pace the loop below so the browser
-                # sees smooth, roughly game-speed play; otherwise fall back to
-                # the historical every-6th-step throttle for an uncapped run.
-                if self.server:
-                    watch_fps = getattr(self.config, "watch_fps", 0)
-                    if watch_fps > 0 or self.total_steps % 6 == 0:
-                        frame_data = self.emulator.get_screen_png()
-                        if frame_data:
-                            self.server.send_frame(frame_data)
-                        self.server.send_state(state.to_dict())
+                # Without watch mode, keep the historical every-6th-step frame
+                # throttle for an uncapped run. In watch mode the frame hook
+                # streams frames and state, so skip this.
+                if self.server and watch_fps == 0 and self.total_steps % 6 == 0:
+                    frame_data = self.emulator.get_screen_png()
+                    if frame_data:
+                        self.server.send_frame(frame_data)
+                    self.server.send_state(state.to_dict())
 
                 # Check for death/whiteout (simplified: check if in Pallet with no badges expected)
                 if self._check_death(state):
@@ -264,14 +266,8 @@ class Harness:
                     self.config.policy.epsilon_end,
                     self.epsilon * self.config.policy.epsilon_decay,
                 )
-
-                # Pace watch/server mode to watch_fps so the stream plays at
-                # roughly game speed rather than blitzing uncapped. No-op when
-                # watch_fps is 0 (all training runs).
-                if watch_period:
-                    remaining = watch_period - (time.time() - iter_start)
-                    if remaining > 0:
-                        time.sleep(remaining)
+                # Pacing now happens inside the frame hook (real time), not
+                # per step, so there is nothing to sleep here.
 
             # Max steps reached
             self._finalize(success=False)
@@ -284,6 +280,38 @@ class Harness:
 
         finally:
             self.emulator.close()
+
+    def _install_watch_hook(self, watch_fps: int):
+        """Stream mid-action frames to the browser at ~real time.
+
+        watch_fps is the target BROWSER frame rate. The emulator runs at ~60
+        fps native, so the hook fires every round(60 / watch_fps) frames and
+        sleeps to keep each emission real-time paced - the game plays at 1x,
+        smoothly, instead of teleporting one tile per completed action.
+
+        State (party, position, badges) is sent far less often than the frame
+        - it changes slowly and is not worth encoding 30x a second.
+        """
+        interval = max(1, round(60 / watch_fps))
+        self.emulator.frame_hook_interval = interval
+        target_dt = interval / 60.0
+        self._watch_last = time.time()
+        self._watch_state_ctr = 0
+
+        def stream():
+            png = self.emulator.get_screen_png()
+            if png:
+                self.server.send_frame(png)
+            self._watch_state_ctr += 1
+            if self._watch_state_ctr % 8 == 0:
+                self.server.send_state(self.state_reader.read().to_dict())
+            # Pace to real time: hold each emission to its frame budget.
+            remaining = target_dt - (time.time() - self._watch_last)
+            if remaining > 0:
+                time.sleep(remaining)
+            self._watch_last = time.time()
+
+        self.emulator.frame_hook = stream
 
     def _get_next_task(self, state: GameState):
         """Query LLM for next task."""

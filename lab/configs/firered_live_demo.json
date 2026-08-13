@@ -51,5 +51,5 @@
     "reward_decay": 0.0
   },
   "catch_when_rewarded": false,
-  "watch_fps": 8
+  "watch_fps": 30
 }

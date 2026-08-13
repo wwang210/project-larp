@@ -118,12 +118,13 @@ class ExperimentConfig:
     # gated so the agent does not simply stop fleeing everything.
     catch_when_rewarded: bool = True
 
-    # Watch/stream pacing for --server mode ONLY. 0 keeps the historical
-    # behaviour: the emulator runs uncapped and a frame is streamed every 6th
-    # step (~jumpy, sped-up). A positive value paces the server loop to that
-    # many agent steps per second AND streams every step, so the browser sees
-    # smooth, roughly game-speed movement. Has no effect without a server, so
-    # training runs are never slowed. ~12 looks like brisk human play.
+    # Watch/stream frame rate for --server mode ONLY, as BROWSER frames per
+    # second. 0 keeps the historical behaviour (uncapped, one frame per 6th
+    # step - jumpy and sped up). A positive value streams the frames that
+    # occur DURING each action - the actual walking animation - paced to real
+    # time, so the browser shows smooth 1x gameplay instead of teleporting a
+    # tile per action. 30 is smooth; the emulator is ~60fps native so this is
+    # capped there. No effect without a server, so training is never slowed.
     watch_fps: int = 0
 
     # Component configs

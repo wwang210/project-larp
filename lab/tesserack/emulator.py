@@ -80,6 +80,16 @@ class Emulator:
 
         self.core.reset()
 
+        # Optional hook fired DURING stepping, every frame_hook_interval
+        # emulator frames. Watch/server mode uses it to stream the frames that
+        # occur while an action is executing - the actual walking animation -
+        # rather than only the single frame after the action completes, which
+        # is what made the browser view teleport a tile at a time. None in
+        # every training run, so it costs nothing there.
+        self.frame_hook = None
+        self.frame_hook_interval = 2
+        self._frame_hook_counter = 0
+
     # ---------- identity ----------
 
     @property
@@ -94,9 +104,21 @@ class Emulator:
     # ---------- execution ----------
 
     def step(self, frames: int = 1) -> None:
-        """Advance emulator by N frames."""
+        """Advance emulator by N frames, firing frame_hook periodically.
+
+        The hook is called every frame_hook_interval frames so watch mode can
+        stream mid-action frames (walking animation). It runs inside press()
+        too, since press() calls step(), so a button hold produces a smooth
+        sequence rather than one endpoint frame.
+        """
+        hook = self.frame_hook
         for _ in range(frames):
             self.core.run_frame()
+            if hook is not None:
+                self._frame_hook_counter += 1
+                if self._frame_hook_counter >= self.frame_hook_interval:
+                    self._frame_hook_counter = 0
+                    hook()
 
     def press(
         self,
