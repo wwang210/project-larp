@@ -297,24 +297,41 @@ single-tile movement; the decomp warp coordinates tried first were wrong
 
 ## 6. Open questions
 
-**Does training improve the policy? Yes — at 200k steps, significantly.**
+**Does training improve the policy? Yes — robustly on exploration, more
+softly on reward.**
 
 The paired trained-vs-untrained evaluation, at 200k training steps (~2,000
-`train_step` calls), across two independently-trained policies × 6 evaluation
-seeds each, catching disabled, ε=0, on the fixed Route 2 start:
+`train_step` calls), across **three** independently-trained policies × 6
+evaluation seeds each (18 pairs), catching disabled, ε=0, on the fixed
+Route 2 start:
 
-| metric | mean | t | df | p | positive |
-|---|---|---|---|---|---|
-| **reward delta (pooled)** | **+90.8** | 3.15 | 11 | **0.009** | 9/12 |
-| **movement delta (pooled)** | **+630.6** | 13.07 | 11 | **2e-5** | **12/12** |
-| reward, seed 42 | +46.0 | 1.24 | 5 | 0.27 | 3/6 |
-| reward, seed 43 | +135.6 | 3.54 | 5 | 0.017 | 6/6 |
+| metric | mean | t | p | positive |
+|---|---|---|---|---|
+| **movement delta (pooled)** | **+497.6** | 8.26 | **7e-7** | **17/18** |
+| **reward delta (pooled)** | **+64.2** | 2.91 | **0.010** | 13/18 |
 
-The trained policy earns more reward and, far more robustly, **moves more —
-every trained policy beats random init on movement in all 12 pairs.**
-Movement is what the guide's navigation rewards pay for, so this is the
-behaviour the reward design targets, and it is the cleanest signal because it
-does not depend on capture RNG or reward-window edges.
+| per policy | reward Δ (p) | movement Δ (p) |
+|---|---|---|
+| seed 42 | +46.0 (0.27) | +513 (**2e-5**) |
+| seed 43 | +135.6 (**0.017**) | +748 (**1e-4**) |
+| seed 44 | +11.0 (0.63) | +232 (**0.027**) |
+
+**Movement is the robust, replicated finding.** All three policies move
+significantly more than random init — 17/18 pairs pooled, and each policy
+significant on its own. Movement is what the guide's navigation rewards pay
+for, and it does not depend on capture RNG or reward-window edges, so it is
+the cleanest signal.
+
+**Reward is real but policy-dependent.** Pooled p = 0.010, but carried mainly
+by seed 43; seeds 42 and 44 are individually non-significant on reward. The
+defensible claim is therefore narrower than "the agent learns": *training
+reliably teaches exploration, and improves reward accumulation on average
+though unevenly across policies.*
+
+Sampling discipline mattered here. At two policies (12 pairs) the reward
+delta read +90.8; the third policy pulled it to +64.2 — the fourth time in
+this work that extending the sample moved a result toward the null. Movement
+strengthened under the same scrutiny; reward got appropriately humbler.
 
 **This overturns the earlier null.** At 20k steps the same evaluation read
 −9.1, p = 0.77 — a clean null. But 20k steps is only ~200 `train_step` calls,

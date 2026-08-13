@@ -12,29 +12,28 @@ def p_two(t, df):
         s += f(t + i * h)
     return 2 * s * h
 
+# filename -> policy label
+files = {"final42.log": "seed42", "final43.log": "seed43", "final44.log": "seed44"}
 rows = []
-for fn in sys.argv[1:]:
-    pol = "seed42" if fn.split("/")[-1].startswith(("final42", "evL42")) else "seed43"
-    for line in open(fn):
+base = sys.argv[1]
+for fn, pol in files.items():
+    for line in open(f"{base}/{fn}"):
         m = re.match(r"\s*(\d{4})\s+(-?\d+\.\d)\s+(-?\d+\.\d)\s+([+-]\d+\.\d)\s+(\d+)\s+(\d+)", line)
         if m:
             _, u, t, d, mu, mt = m.groups()
-            rows.append((pol, float(u), float(t), float(d), int(mu), int(mt)))
-
-print(f"{'pol':<8}{'untr':>8}{'trained':>9}{'r_delta':>9}{'mv_un':>7}{'mv_tr':>7}{'mv_d':>7}")
-for pol, u, t, d, mu, mt in rows:
-    print(f"{pol:<8}{u:>8.1f}{t:>9.1f}{d:>+9.1f}{mu:>7}{mt:>7}{mt-mu:>+7}")
-
-rd = [r[3] for r in rows]
-md = [r[5] - r[4] for r in rows]
-print()
+            rows.append((pol, float(d), int(mt) - int(mu)))
 
 def report(name, v):
     m = st.mean(v); s = st.stdev(v); t = m / (s / math.sqrt(len(v)))
-    print(f"{name}: n={len(v)} mean {m:+.1f} sd {s:.1f} t={t:.2f} df={len(v)-1} "
-          f"p={p_two(t, len(v)-1):.4f} positive {sum(1 for x in v if x > 0)}/{len(v)}")
+    print(f"{name:<26} n={len(v):>2}  mean {m:>+7.1f}  sd {s:>5.1f}  "
+          f"t={t:>5.2f}  p={p_two(t, len(v)-1):.4f}  pos {sum(1 for x in v if x>0)}/{len(v)}")
 
-report("reward delta (pooled)", rd)
-report("MOVEMENT delta (pooled)", md)
-for pol in ("seed42", "seed43"):
-    report(f"  reward {pol}", [r[3] for r in rows if r[0] == pol])
+print("=== POOLED (all 3 policies, 18 pairs) ===")
+report("reward delta", [r[1] for r in rows])
+report("movement delta", [r[2] for r in rows])
+print("\n=== per policy, reward ===")
+for pol in ("seed42", "seed43", "seed44"):
+    report(pol, [r[1] for r in rows if r[0] == pol])
+print("\n=== per policy, movement ===")
+for pol in ("seed42", "seed43", "seed44"):
+    report(pol, [r[2] for r in rows if r[0] == pol])
