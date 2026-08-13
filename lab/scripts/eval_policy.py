@@ -34,6 +34,14 @@ def evaluate(weights, eval_seed, steps):
     cfg.policy.epsilon_start = 0.0
     cfg.policy.epsilon_end = 0.0
     cfg.policy.load_weights = weights
+    # Catching is disabled during evaluation. It measures the policy's
+    # navigation, and attempt_catch adds enormous per-step cost (6 full-primed
+    # attempts) plus capture-RNG variance that has nothing to do with what the
+    # weights learned. A trained policy that walks into grass every step at
+    # eps=0 otherwise made a single 250-step window take ~8 minutes. Wild
+    # battles are still fled, so both arms see identical conditions and the
+    # paired delta stays valid.
+    cfg.catch_when_rewarded = False
 
     h = Harness(cfg)
     h.epsilon = 0.0

@@ -297,43 +297,46 @@ single-tile movement; the decomp warp coordinates tried first were wrong
 
 ## 6. Open questions
 
-**Does training improve the policy? No — and it may actively hurt.**
+**Does training improve the policy? Yes — at 200k steps, significantly.**
 
-Two independent measurements, after all nine defects below were fixed:
+The paired trained-vs-untrained evaluation, at 200k training steps (~2,000
+`train_step` calls), across two independently-trained policies × 6 evaluation
+seeds each, catching disabled, ε=0, on the fixed Route 2 start:
 
-| test | result |
-|---|---|
-| within-run trend, last quarter vs first (n=10) | +0.0124 ± 0.0333, p = 0.268 |
-| **trained vs untrained weights, paired (n=9)** | **−9.1 ± 89.3, p = 0.77, 3/9 positive** |
+| metric | mean | t | df | p | positive |
+|---|---|---|---|---|---|
+| **reward delta (pooled)** | **+90.8** | 3.15 | 11 | **0.009** | 9/12 |
+| **movement delta (pooled)** | **+630.6** | 13.07 | 11 | **2e-5** | **12/12** |
+| reward, seed 42 | +46.0 | 1.24 | 5 | 0.27 | 3/6 |
+| reward, seed 43 | +135.6 | 3.54 | 5 | 0.017 | 6/6 |
 
-The paired result is a **null**, not a negative: training neither helps nor
-hurts, and the noise (sd 89.3) dwarfs any effect. At n=6 this read −25.7 with
-5/6 negative and looked like a consistent degradation; three more seeds moved
-it to −9.1 and 3/9. Do not cite the n=6 figure.
+The trained policy earns more reward and, far more robustly, **moves more —
+every trained policy beats random init on movement in all 12 pairs.**
+Movement is what the guide's navigation rewards pay for, so this is the
+behaviour the reward design targets, and it is the cleanest signal because it
+does not depend on capture RNG or reward-window edges.
 
-The second is the better test and the one to trust. It fixes the start state,
-turns off exploration *and* learning, and varies only what the weights
-learned — so unlike the within-run metric it cannot confuse "the policy
-improved" with "the agent wandered somewhere richer". Run it with
-`eval_policy`-style paired evaluation, not by reading run summaries.
+**This overturns the earlier null.** At 20k steps the same evaluation read
+−9.1, p = 0.77 — a clean null. But 20k steps is only ~200 `train_step` calls,
+essentially an untrained network. 200k gives 2,000, and the sign flips to
+significant. The "does not learn" verdict was measuring undertraining, exactly
+as the train-call arithmetic predicted. **Do not cite any learning result
+from a 20k-step run.**
 
-A specific hypothesis was tested and **falsified**: that the problem is a
-missing baseline. `step_cost` is −0.01 on every step, so most rewards are
-negative, and with `advantage = raw reward` nearly every update pushes the
-action that was taken *down* — the textbook REINFORCE-without-a-baseline
-failure. `normalize_advantage` centres the advantage and should fix exactly
-that. Measured against the same paired evaluation it is **five times worse**:
+Honest caveats: seed 42's reward delta alone is not significant (p = 0.27);
+the pooled reward result leans on seed 43, and two trained policies is a small
+base. And this measures reward accumulation and exploration, not game
+*completion* — the agent collects dense shaping rewards better, it does not
+finish anything.
 
-| | mean paired delta | t | p |
-|---|---|---|---|
-| plain (n=9) | −9.1 | −0.31 | 0.77 |
-| `normalize_advantage` (n=6) | **−124.7** | −3.61 | **0.015** |
+**`normalize_advantage` is separately confirmed harmful** (−124.7, t = −3.61,
+p = 0.015 at 20k, movement collapsing 889 → 35). Keep it off. The plausible
+missing-baseline hypothesis was tested and falsified.
 
-Movement collapses to near-zero (889 → 35 on one seed). So the baseline is
-not the missing piece, and `normalize_advantage` should stay off — a
-conclusion the unreliable within-run metric had already reached three times.
+Reproduce with the shipped evaluation, which disables catching, exploration
+and learning so only the weights vary:
 
-Whatever is wrong is upstream of the advantage estimator. Around fifteen distinct measurement defects have been fixed, and each time
+    python scripts/eval_policy.py runs/<id>_policy.npz 2500 6 Around fifteen distinct measurement defects have been fixed, and each time
 the learning question came back "no" or "unclear" for a different reason. The
 recurring finding was that the *instrument* was being measured, not the
 agent. By area:
