@@ -198,9 +198,18 @@ class PolicyNetwork:
         return exp_logits / exp_logits.sum()
 
     def store_experience(self, exp: Experience):
-        """Store experience in buffer."""
+        """Store experience in buffer, trimming to a bound amortised O(1).
+
+        The trim rebuilds the whole list (`experiences[-max:]`), so doing it on
+        every step once the buffer is full is O(n) per step - about a billion
+        element copies over a 100k-step run. Instead let the buffer overrun by
+        25% and trim in one pass, which is O(1) amortised. Sampling in
+        train_step is uniform over whatever is present, and n-step returns read
+        `len(self.experiences)` dynamically, so a transiently larger buffer is
+        harmless - it just keeps slightly more recent history samplable.
+        """
         self.experiences.append(exp)
-        if len(self.experiences) > self.max_buffer_size:
+        if len(self.experiences) >= self.max_buffer_size * 5 // 4:
             self.experiences = self.experiences[-self.max_buffer_size:]
 
     def _n_step_return(self, i: int) -> float:
@@ -219,10 +228,17 @@ class PolicyNetwork:
             discount *= self.gamma
         return g
 
-    def train_step(self, batch_size: int = 32) -> float:
-        """Perform one training step. Returns loss."""
+    def train_step(self, batch_size: int = 32) -> float | None:
+        """Perform one training step.
+
+        Returns the mean batch loss (which may be NEGATIVE - it is
+        -log pi(a) * advantage, and advantage is routinely negative because
+        step_cost makes most returns negative), or None if there was not yet
+        enough history to train. Callers must distinguish None ("did not
+        train") from a real loss value, not treat `loss > 0` as "trained".
+        """
         if len(self.experiences) < batch_size:
-            return 0.0
+            return None  # not enough history to train yet
 
         # Sample INDICES, not objects: the credit assigned to an action is the
         # discounted return of what followed it, which needs the action's

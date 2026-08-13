@@ -231,11 +231,16 @@ class Harness:
                     if self.current_task:
                         self._execute_task_step(state)
 
-                # Periodic training
+                # Periodic training. train_step returns None when it has not
+                # trained (buffer too small) and otherwise the loss, which is
+                # routinely NEGATIVE. The old `loss > 0` gate treated every
+                # negative-loss step as "no training", so [TRAIN] logged only
+                # intermittently and _last_loss - which the metrics curve reads
+                # - froze stale at the last positive value.
                 if self.total_steps % self.config.policy.train_every == 0:
                     loss = self.policy.train_step(self.config.policy.batch_size)
-                    self._last_loss = loss if loss > 0 else self._last_loss
-                    if loss > 0:
+                    if loss is not None:
+                        self._last_loss = loss
                         print(f"  [TRAIN] Loss: {loss:.4f}")
 
                 # Periodic metrics broadcast

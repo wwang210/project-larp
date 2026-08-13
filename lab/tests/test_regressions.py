@@ -105,6 +105,34 @@ def test_n_step_return_is_discounted_and_truncates():
     assert net._n_step_return(4) == 16.0       # nothing follows
 
 
+def test_train_step_signals_no_training_with_none():
+    """The loss is -log(p)*advantage and advantage is routinely negative, so a
+    valid training step can return a negative loss. train_step must return None
+    only when it did NOT train, so the caller does not mistake a negative loss
+    for 'no training' (which froze the logged loss curve)."""
+    net = PolicyNetwork()
+    assert net.train_step(32) is None, "empty buffer must signal None"
+    s, t = np.random.rand(64) * 0.5, np.zeros(32)
+    for _ in range(64):
+        # Negative reward -> negative advantage -> negative loss, but it DID train.
+        net.store_experience(Experience(s, t, 0, -1.0, s, False))
+    loss = net.train_step(32)
+    assert loss is not None, "a real training step must not return None"
+    assert isinstance(loss, float)
+
+
+def test_experience_buffer_is_bounded():
+    """The amortised trim lets the buffer overrun by up to 25% but must keep it
+    bounded, not grow without limit."""
+    net = PolicyNetwork()
+    net.max_buffer_size = 100
+    s, t = np.zeros(64), np.zeros(32)
+    for _ in range(1000):
+        net.store_experience(Experience(s, t, 0, 0.0, s, False))
+    assert len(net.experiences) <= net.max_buffer_size * 5 // 4
+    assert len(net.experiences) >= net.max_buffer_size
+
+
 def test_n_step_1_is_the_immediate_reward():
     """n_step=1 must reproduce the original behaviour exactly, so shipped
     configs are unaffected by the credit-assignment change."""
