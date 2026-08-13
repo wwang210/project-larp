@@ -253,6 +253,42 @@ def test_route_2_does_not_satisfy_route_22():
     assert rw._eval_test(t, prev, on_22) is False
 
 
+def test_no_class_target_once_id_collides_across_bundles():
+    """`fired_once` keys on the bare id, so a class-target once-test sharing an
+    id across town bundles (exited_to_pokemon_center_interior in 5 bundles)
+    would let exiting one town's Center suppress every other. Those ids are
+    scoped per bundle by tools/scope_class_once_ids.py; verify none collide."""
+    import json
+    class_targets = {normalize(x) for x in LOCATION_CLASSES}
+    bundles = json.loads(Path(BUNDLES).read_text()).get("bundles", {})
+    seen = {}
+    collisions = []
+    for bkey, bundle in bundles.items():
+        for t in bundle.get("tests", []):
+            if not t.get("once"):
+                continue
+            tgt = normalize(t.get("target") or t.get("map_name") or "")
+            if tgt not in class_targets:
+                continue
+            tid = t["id"]
+            if tid in seen and seen[tid] != bkey:
+                collisions.append((tid, seen[tid], bkey))
+            seen[tid] = bkey
+    assert not collisions, f"class-target once ids collide across bundles: {collisions[:5]}"
+
+
+def test_city_milestones_stay_shared():
+    """The flip side: a real milestone like reached_cerulean_city SHOULD keep
+    one id across bundles - you reach Cerulean once. Scoping must not have
+    touched these."""
+    import json
+    bundles = json.loads(Path(BUNDLES).read_text()).get("bundles", {})
+    for bundle in bundles.values():
+        for t in bundle.get("tests", []):
+            if t.get("id", "").startswith("reached_") and t["id"].endswith("_city"):
+                assert "@" not in t["id"], f"a city milestone was wrongly scoped: {t['id']}"
+
+
 def test_map_class_matches_any_member():
     rw = UnitTestRewarder(_cfg())
     t = {"type": "location_changed_to", "target": "POKEMON CENTER INTERIOR", "id": "x"}
