@@ -187,7 +187,10 @@ class Harness:
         print()
 
         try:
+            watch_fps = getattr(self.config, "watch_fps", 0)
+            watch_period = 1.0 / watch_fps if watch_fps > 0 else 0.0
             while self.total_steps < self.config.max_steps:
+                iter_start = time.time()
                 # Check pause/speed from server
                 if self.server:
                     while self.server.should_pause():
@@ -201,12 +204,17 @@ class Harness:
                 # Get current state
                 state = self.state_reader.read()
 
-                # Send frame and state to connected clients (throttled to ~10fps)
-                if self.server and self.total_steps % 6 == 0:
-                    frame_data = self.emulator.get_screen_png()
-                    if frame_data:
-                        self.server.send_frame(frame_data)
-                    self.server.send_state(state.to_dict())
+                # Stream frame and state to connected clients. With watch_fps
+                # set, send every step and pace the loop below so the browser
+                # sees smooth, roughly game-speed play; otherwise fall back to
+                # the historical every-6th-step throttle for an uncapped run.
+                if self.server:
+                    watch_fps = getattr(self.config, "watch_fps", 0)
+                    if watch_fps > 0 or self.total_steps % 6 == 0:
+                        frame_data = self.emulator.get_screen_png()
+                        if frame_data:
+                            self.server.send_frame(frame_data)
+                        self.server.send_state(state.to_dict())
 
                 # Check for death/whiteout (simplified: check if in Pallet with no badges expected)
                 if self._check_death(state):
@@ -256,6 +264,14 @@ class Harness:
                     self.config.policy.epsilon_end,
                     self.epsilon * self.config.policy.epsilon_decay,
                 )
+
+                # Pace watch/server mode to watch_fps so the stream plays at
+                # roughly game speed rather than blitzing uncapped. No-op when
+                # watch_fps is 0 (all training runs).
+                if watch_period:
+                    remaining = watch_period - (time.time() - iter_start)
+                    if remaining > 0:
+                        time.sleep(remaining)
 
             # Max steps reached
             self._finalize(success=False)

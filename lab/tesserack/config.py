@@ -118,6 +118,14 @@ class ExperimentConfig:
     # gated so the agent does not simply stop fleeing everything.
     catch_when_rewarded: bool = True
 
+    # Watch/stream pacing for --server mode ONLY. 0 keeps the historical
+    # behaviour: the emulator runs uncapped and a frame is streamed every 6th
+    # step (~jumpy, sped-up). A positive value paces the server loop to that
+    # many agent steps per second AND streams every step, so the browser sees
+    # smooth, roughly game-speed movement. Has no effect without a server, so
+    # training runs are never slowed. ~12 looks like brisk human play.
+    watch_fps: int = 0
+
     # Component configs
     emulator: EmulatorConfig = field(default_factory=EmulatorConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
@@ -161,6 +169,7 @@ class ExperimentConfig:
             # auto_escape_battles explicitly.
             auto_escape_battles=data.get("auto_escape_battles", True),
             catch_when_rewarded=data.get("catch_when_rewarded", True),
+            watch_fps=data.get("watch_fps", 0),
             emulator=EmulatorConfig(**strip_notes(data.get("emulator", {}))),
             llm=LLMConfig(**strip_notes(data.get("llm", {}))),
             policy=PolicyConfig(**strip_notes(data.get("policy", {}))),

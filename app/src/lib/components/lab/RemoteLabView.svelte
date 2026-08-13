@@ -1,6 +1,15 @@
 <script>
     import { onMount, onDestroy } from 'svelte';
-    import { Wifi, WifiOff, Play, Pause } from 'lucide-svelte';
+    import { Wifi, WifiOff, Play, Pause, Maximize2, X } from 'lucide-svelte';
+
+    // Expanded (enlarged) game view
+    let expanded = false;
+    function toggleExpanded() {
+        expanded = !expanded;
+    }
+    function onKeydown(e) {
+        if (e.key === 'Escape' && expanded) expanded = false;
+    }
 
     // Connection state
     let ws = null;
@@ -125,6 +134,8 @@
     }
 </script>
 
+<svelte:window on:keydown={onKeydown} />
+
 <div class="remote-lab">
     <!-- Connection Status -->
     <div class="connection-bar" class:connected>
@@ -157,6 +168,14 @@
         <div class="frame-container">
             {#if frame}
                 <img src={frame} alt="Game frame" class="game-frame" />
+                <button
+                    class="expand-btn"
+                    on:click={toggleExpanded}
+                    title="Expand game view (or press Escape to close)"
+                    aria-label="Expand game view"
+                >
+                    <Maximize2 size={16} />
+                </button>
             {:else}
                 <div class="no-frame">
                     <span>Waiting for frame...</span>
@@ -263,6 +282,28 @@
     {/if}
 </div>
 
+<!-- Expanded (enlarged) game view overlay -->
+{#if expanded && frame}
+    <div
+        class="expand-overlay"
+        on:click={toggleExpanded}
+        role="button"
+        tabindex="-1"
+        aria-label="Close expanded game view"
+    >
+        <button class="expand-close" on:click|stopPropagation={toggleExpanded} aria-label="Close">
+            <X size={22} />
+        </button>
+        <!-- stopPropagation so clicking the image itself does not close -->
+        <img src={frame} alt="Game frame enlarged" class="game-frame-expanded" on:click|stopPropagation />
+        {#if rlStep}
+            <div class="expand-caption">
+                Step {rlStep.step.toLocaleString()} · {rlStep.action?.toUpperCase?.() ?? ''} · reward {totalReward.toFixed(2)}
+            </div>
+        {/if}
+    </div>
+{/if}
+
 <style>
     .remote-lab {
         display: flex;
@@ -327,6 +368,7 @@
     }
 
     .frame-container {
+        position: relative;
         flex: 1;
         display: flex;
         align-items: center;
@@ -340,6 +382,84 @@
         max-width: 100%;
         max-height: 100%;
         image-rendering: pixelated;
+    }
+
+    .expand-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: none;
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.55);
+        color: #fff;
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.15s ease, background 0.15s ease;
+    }
+    .frame-container:hover .expand-btn {
+        opacity: 1;
+    }
+    .expand-btn:hover {
+        background: rgba(0, 0, 0, 0.8);
+    }
+
+    .expand-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        background: rgba(0, 0, 0, 0.9);
+        cursor: zoom-out;
+    }
+
+    .game-frame-expanded {
+        /* The frame is intrinsically 240x160; max-width/height only CAP, so
+           the image must be forced to grow. Width is the largest that fits
+           both 94vw and the height budget (88vh * 240/160), and aspect-ratio
+           derives the height. This scales the pixel art up to fill the
+           screen while staying 3:2 and crisp. */
+        width: min(94vw, calc(88vh * 240 / 160));
+        height: auto;
+        aspect-ratio: 240 / 160;
+        image-rendering: pixelated;
+        border-radius: 6px;
+        box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+        cursor: default;
+    }
+
+    .expand-close {
+        position: fixed;
+        top: 18px;
+        right: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border: none;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.12);
+        color: #fff;
+        cursor: pointer;
+    }
+    .expand-close:hover {
+        background: rgba(255, 255, 255, 0.22);
+    }
+
+    .expand-caption {
+        color: rgba(255, 255, 255, 0.85);
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
     }
 
     .no-frame {
