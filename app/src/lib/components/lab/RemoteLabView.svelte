@@ -279,6 +279,30 @@
                 <span class="state-item battle">IN BATTLE</span>
             {/if}
         </div>
+
+        <!-- Party viewer -->
+        {#if gameState.party?.length}
+            <div class="party">
+                {#each gameState.party as mon}
+                    {@const frac = mon.max_hp > 0 ? Math.max(0, Math.min(1, mon.current_hp / mon.max_hp)) : 0}
+                    <div class="party-mon">
+                        <div class="party-top">
+                            <span class="mon-name">{mon.nickname || mon.species}</span>
+                            <span class="mon-lv">Lv {mon.level}</span>
+                        </div>
+                        <div class="hp-row">
+                            <div class="hp-track">
+                                <div
+                                    class="hp-fill"
+                                    style="width: {frac * 100}%; background: {frac > 0.5 ? '#4caf50' : frac > 0.2 ? '#e0b000' : '#e04545'};"
+                                ></div>
+                            </div>
+                            <span class="hp-text">{mon.current_hp}/{mon.max_hp}</span>
+                        </div>
+                    </div>
+                {/each}
+            </div>
+        {/if}
     {/if}
 </div>
 
@@ -607,5 +631,58 @@
     .state-item.battle {
         color: #d63031;
         font-weight: 600;
+    }
+
+    .party {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 8px;
+        margin-top: 8px;
+    }
+    .party-mon {
+        padding: 8px 10px;
+        background: var(--bg-input);
+        border-radius: 6px;
+        font-size: 12px;
+    }
+    .party-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 6px;
+        margin-bottom: 5px;
+    }
+    .mon-name {
+        font-weight: 600;
+        text-transform: capitalize;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .mon-lv {
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+    .hp-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .hp-track {
+        flex: 1;
+        height: 6px;
+        background: rgba(128, 128, 128, 0.3);
+        border-radius: 3px;
+        overflow: hidden;
+    }
+    .hp-fill {
+        height: 100%;
+        border-radius: 3px;
+        transition: width 0.2s ease, background 0.2s ease;
+    }
+    .hp-text {
+        font-variant-numeric: tabular-nums;
+        color: var(--text-muted);
+        white-space: nowrap;
     }
 </style>
