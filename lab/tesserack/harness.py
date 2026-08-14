@@ -294,7 +294,10 @@ class Harness:
         """
         interval = max(1, round(60 / watch_fps))
         self.emulator.frame_hook_interval = interval
-        target_dt = interval / 60.0
+        # Real-time budget per emission, scaled by the speed multiplier
+        # (1.5 -> each emission is allowed 1/1.5 as long -> 1.5x playback).
+        speed = max(0.1, getattr(self.config, "watch_speed", 1.0))
+        target_dt = interval / 60.0 / speed
         self._watch_last = time.time()
         self._watch_state_ctr = 0
 

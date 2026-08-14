@@ -127,6 +127,11 @@ class ExperimentConfig:
     # capped there. No effect without a server, so training is never slowed.
     watch_fps: int = 0
 
+    # Playback speed multiplier for watch mode, independent of watch_fps.
+    # 1.0 = real time, 1.5 = 1.5x faster. Smoothness (frame rate) is unchanged;
+    # only the real-time pacing budget per emitted frame is scaled.
+    watch_speed: float = 1.0
+
     # Component configs
     emulator: EmulatorConfig = field(default_factory=EmulatorConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
@@ -171,6 +176,7 @@ class ExperimentConfig:
             auto_escape_battles=data.get("auto_escape_battles", True),
             catch_when_rewarded=data.get("catch_when_rewarded", True),
             watch_fps=data.get("watch_fps", 0),
+            watch_speed=data.get("watch_speed", 1.0),
             emulator=EmulatorConfig(**strip_notes(data.get("emulator", {}))),
             llm=LLMConfig(**strip_notes(data.get("llm", {}))),
             policy=PolicyConfig(**strip_notes(data.get("policy", {}))),
