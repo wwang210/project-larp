@@ -740,6 +740,74 @@ def test_progression_reward_off_pays_nothing():
                                 h._name_to_map["VIRIDIAN FOREST"]) == 0.0
 
 
+class _FakeReader:
+    """Stands in for StateReader so _annotate_bearing can be exercised without an
+    emulator: it only calls read_connections() and read_warps()."""
+    def __init__(self, conns=(), warps=()):
+        self._conns, self._warps = list(conns), list(warps)
+
+    def read_connections(self):
+        return self._conns
+
+    def read_warps(self):
+        return self._warps
+
+
+def _bearing_harness(conns=(), warps=()):
+    h = _bare_harness()
+    h._conn_graph = {}
+    h.state_reader = _FakeReader(conns, warps)
+    return h
+
+
+def test_bearing_routes_through_a_warp_when_no_connection():
+    """The whole point of warp handling: Route 2 reaches Viridian Forest only
+    through a gate warp, never a connection. The bearing must point at the warp
+    tile - here south of the player - not go dark."""
+    h = _bearing_harness()
+    route2 = h._name_to_map["ROUTE 2"]
+    forest = h._name_to_map["VIRIDIAN FOREST"]
+    h._maps_seen = {route2}                       # target becomes the forest
+    h.state_reader = _FakeReader(warps=[(forest[0], forest[1], 5, 13)])
+    st = _state(x=5, y=6, bank=route2[0], num=route2[1])
+    h._annotate_bearing(st)
+    assert st.bearing == (0.0, 1.0, 1.0)          # warp tile is south (y 13 > 6)
+
+
+def test_bearing_prefers_the_nearest_warp_tile_to_the_same_map():
+    """Route 2 has two tiles into the forest gate; point at the closer one."""
+    h = _bearing_harness()
+    route2 = h._name_to_map["ROUTE 2"]
+    forest = h._name_to_map["VIRIDIAN FOREST"]
+    h._maps_seen = {route2}
+    h.state_reader = _FakeReader(warps=[(forest[0], forest[1], 5, 51),
+                                        (forest[0], forest[1], 8, 6)])
+    st = _state(x=5, y=6, bank=route2[0], num=route2[1])
+    h._annotate_bearing(st)
+    assert st.bearing == (1.0, 0.0, 1.0)          # nearer tile (8,6) is east
+
+
+def test_bearing_still_uses_connection_direction():
+    """A connection hop keeps its compass step (regression on the old path)."""
+    h = _bearing_harness()
+    route2 = h._name_to_map["ROUTE 2"]
+    forest = h._name_to_map["VIRIDIAN FOREST"]
+    h._maps_seen = {route2}
+    h.state_reader = _FakeReader(conns=[(2, forest[0], forest[1])])  # 2 = North
+    st = _state(x=5, y=6, bank=route2[0], num=route2[1])
+    h._annotate_bearing(st)
+    assert st.bearing == (0.0, -1.0, 1.0)
+
+
+def test_bearing_unavailable_when_no_path_is_known():
+    h = _bearing_harness()
+    route2 = h._name_to_map["ROUTE 2"]
+    h._maps_seen = {route2}
+    st = _state(x=5, y=6, bank=route2[0], num=route2[1])
+    h._annotate_bearing(st)
+    assert st.bearing == (0.0, 0.0, 0.0)
+
+
 def test_progression_reward_ignores_non_progression_maps():
     """A map with no checkpoint (e.g. a random route) never pays and never
     advances the frontier."""

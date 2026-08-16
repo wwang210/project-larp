@@ -597,19 +597,26 @@ class Harness:
         return 0.0
 
     def _annotate_bearing(self, state: GameState):
-        """Update the connectivity graph from the current map's connections and
-        set state.bearing = (dx, dy, available): a unit step in the direction of
+        """Update the connectivity graph from the current map's connections AND
+        warps, then set state.bearing = (dx, dy, available): a unit step toward
         the first hop on the shortest KNOWN route to the target map. The graph
         fills in as the agent explores, so distant targets become reachable
         (bearing available) only once a path through them has been seen.
+
+        The graph is keyed by neighbour map -> hop descriptor. A connection hop
+        is ('conn', direction) and its step is a compass unit; a warp hop is
+        ('warp', None) and its step points at the nearest warp TILE that leads
+        there on the current map. Warps are what let the route continue through
+        gate buildings and cave mouths, which connections alone never cross.
         """
         cur = (state.map_bank, state.map_num)
         self._maps_seen.add(cur)
-        conns = self.state_reader.read_connections()
-        if conns:
-            node = self._conn_graph.setdefault(cur, {})
-            for d, b, n in conns:
-                node[d] = (b, n)
+        warps = self.state_reader.read_warps()
+        node = self._conn_graph.setdefault(cur, {})
+        for d, b, n in self.state_reader.read_connections():
+            node[(b, n)] = ("conn", d)
+        for b, n, wx, wy in warps:
+            node.setdefault((b, n), ("warp", None))   # never clobber a connection
 
         target = self._bearing_target()
         if target is None or cur == target:
@@ -620,21 +627,37 @@ class Harness:
         prev = {cur: None}
         q = deque([cur])
         while q:
-            node = q.popleft()
-            if node == target:
+            nd = q.popleft()
+            if nd == target:
                 break
-            for d, nb in self._conn_graph.get(node, {}).items():
+            for nb, hop in self._conn_graph.get(nd, {}).items():
                 if nb not in prev:
-                    prev[nb] = (node, d)
+                    prev[nb] = (nd, hop)
                     q.append(nb)
         if target not in prev:
             state.bearing = (0.0, 0.0, 0.0)  # no known path yet
             return
-        # Walk the path back to recover the FIRST hop's direction.
-        node, first_dir = target, None
-        while prev[node] is not None:
-            node, first_dir = prev[node]
-        dx, dy = Addresses.CONNECTION_DIR.get(first_dir, (0, 0))
+
+        # Recover the FIRST hop (the edge leaving the current map): its child map
+        # and how it is traversed.
+        nd, first_child, first_hop = target, None, None
+        while prev[nd] is not None:
+            parent, hop = prev[nd]
+            first_child, first_hop = nd, hop
+            nd = parent
+        kind, info = first_hop
+        if kind == "conn":
+            dx, dy = Addresses.CONNECTION_DIR.get(info, (0, 0))
+        else:
+            # Point at the nearest warp tile on THIS map that leads to the child.
+            tiles = [(wx, wy) for b, n, wx, wy in warps if (b, n) == first_child]
+            if not tiles:
+                state.bearing = (0.0, 0.0, 0.0)
+                return
+            wx, wy = min(tiles, key=lambda t: abs(t[0] - state.player_x)
+                         + abs(t[1] - state.player_y))
+            dx = (wx > state.player_x) - (wx < state.player_x)
+            dy = (wy > state.player_y) - (wy < state.player_y)
         state.bearing = (float(dx), float(dy), 1.0)
 
     def env_step(self, state: GameState, task: Optional[Task], epsilon: float):

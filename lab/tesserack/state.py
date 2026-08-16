@@ -156,6 +156,20 @@ class Addresses:
     MAPHEADER_CONNECTIONS_OFF = 0x0C
     CONNECTION_DIR = {1: (0, 1), 2: (0, -1), 3: (-1, 0), 4: (1, 0)}  # dir -> (dx, dy)
 
+    # Warps (building/gate/cave entrances), for goal-bearing through gates that
+    # connections do not cover. decomp: MapHeader.events (+0x04) -> struct
+    # MapEvents { u8 objectEventCount; u8 warpCount; u8 coordEventCount;
+    #   u8 bgEventCount; <ptr>objectEvents; <ptr>warps; <ptr>coordEvents;
+    #   <ptr>bgEvents } so warpCount is at +1 and the warp array pointer at +8.
+    # Each struct WarpEvent { s16 x; s16 y; u8 elevation; u8 warpId; u8 mapNum;
+    #   u8 mapGroup } is 8 bytes: the destination map and the tile you step on.
+    MAPHEADER_EVENTS_OFF = 0x04
+    MAPEVENTS_WARPCOUNT_OFF = 0x01
+    MAPEVENTS_WARPS_PTR_OFF = 0x08
+    WARP_STRUCT_SIZE = 8
+    WARP_DEST_NUM_OFF = 0x06
+    WARP_DEST_GROUP_OFF = 0x07
+
 
 @dataclass
 class Pokemon:
@@ -519,6 +533,33 @@ class StateReader:
             d = self.emu.read_memory(base)
             if d in Addresses.CONNECTION_DIR:
                 out.append((d, self.emu.read_memory(base + 8), self.emu.read_memory(base + 9)))
+        return out
+
+    def read_warps(self) -> list:
+        """Current map's warps: [(dest_bank, dest_num, x, y), ...] - the building,
+        gate and cave entrances on this map and where each leads. `x, y` are the
+        warp tile in this map's coordinates (so the harness can point the bearing
+        at it). Empty if the map has no warps or the pointers look wrong.
+
+        Warps are what connections miss: Route 2 reaches Viridian Forest and
+        Pewter reaches Mt Moon only THROUGH gate/cave warps, so goal-bearing
+        cannot route past them on connections alone.
+        """
+        events = self.emu.read_u32(Addresses.GMAPHEADER + Addresses.MAPHEADER_EVENTS_OFF)
+        if not (0x02000000 <= events < 0x04000000 or 0x08000000 <= events < 0x0A000000):
+            return []
+        count = self.emu.read_memory(events + Addresses.MAPEVENTS_WARPCOUNT_OFF)
+        wptr = self.emu.read_u32(events + Addresses.MAPEVENTS_WARPS_PTR_OFF)
+        if not (1 <= count <= 64 and 0x08000000 <= wptr < 0x0A000000):
+            return []
+        out = []
+        for i in range(count):
+            base = wptr + i * Addresses.WARP_STRUCT_SIZE
+            x = self.emu.read_u16(base)
+            y = self.emu.read_u16(base + 2)
+            num = self.emu.read_memory(base + Addresses.WARP_DEST_NUM_OFF)
+            grp = self.emu.read_memory(base + Addresses.WARP_DEST_GROUP_OFF)
+            out.append((grp, num, x, y))
         return out
 
     def _read_money(self, sb1: int, sb2: int) -> int:
