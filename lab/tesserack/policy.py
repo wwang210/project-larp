@@ -14,6 +14,23 @@ ACTIONS = ["a", "b", "start", "select", "up", "down", "left", "right", "none"]
 ACTION_TO_IDX = {a: i for i, a in enumerate(ACTIONS)}
 IDX_TO_ACTION = {i: a for i, a in enumerate(ACTIONS)}
 
+# State-vector slot layout. The base semantic features occupy 0..31; the spatial
+# feature patches live in the tail. state_dim must be large enough to hold every
+# enabled patch - 128 leaves room for all of them plus growth (the historical 64
+# only fit the base + collision grid).
+OBSTACLE_OFFSET = 32   # 5x5 local collision grid -> 32..56
+BEARING_OFFSET = 57    # goal bearing (dx, dy, dist) -> 57..59
+VISITED_OFFSET = 60    # 5x5 local visited patch -> 60..84
+
+# The visited patch is SCALED down before it enters the network. The collision
+# grid is safe unscaled because walls are genuinely sparse, but visited tiles
+# grow DENSE as the agent explores a pocket, and a dense 25-cell all-1 patch
+# dominated the hidden layer (~0.5 vs ~0.3 for the position features) and froze
+# the policy - the same failure that a dense walkability patch caused. Scaling
+# caps the worst-case contribution below the position signal; the network can
+# still learn to weight it up if it is useful, so no information is lost.
+VISITED_SCALE = 0.3
+
 
 @dataclass
 class Experience:
@@ -42,7 +59,15 @@ class PolicyNetwork:
         normalize_advantage: bool = False,
         gamma: float = 0.99,
         n_step: int = 1,
+        use_value_baseline: bool = False,
+        value_coef: float = 0.5,
+        use_collision_grid: bool = False,
+        use_visited_grid: bool = False,
+        use_goal_bearing: bool = False,
     ):
+        self.use_collision_grid = use_collision_grid
+        self.use_visited_grid = use_visited_grid
+        self.use_goal_bearing = use_goal_bearing
         self.state_dim = state_dim
         self.task_dim = task_dim
         self.hidden_dim = hidden_dim
@@ -50,6 +75,8 @@ class PolicyNetwork:
         self.normalize_advantage = normalize_advantage
         self.gamma = gamma
         self.n_step = max(1, int(n_step))
+        self.use_value_baseline = use_value_baseline
+        self.value_coef = value_coef
         self.num_actions = len(ACTIONS)
 
         # Experience buffer
@@ -68,6 +95,13 @@ class PolicyNetwork:
         self.b1 = np.zeros(self.hidden_dim)
         self.w2 = np.random.randn(self.hidden_dim, self.num_actions) * 0.1
         self.b2 = np.zeros(self.num_actions)
+
+        # Value head V(s): shares the hidden trunk (w1, b1) with the policy and
+        # maps it to a single state-value scalar. Always allocated so the
+        # attribute exists (save/load and A/B toggling stay simple); it is only
+        # trained and consulted when use_value_baseline is on.
+        self.w_v = np.random.randn(self.hidden_dim) * 0.1
+        self.b_v = 0.0
 
     def encode_state(self, state: GameState) -> np.ndarray:
         """Encode game state into a fixed-size vector, all features in [0, 1].
@@ -112,10 +146,40 @@ class PolicyNetwork:
         encoding[30] = 1.0 if state.in_battle else 0.0
         encoding[31] = len(state.party) / 6.0
 
-        # Indices 32..63 are unused. They are harmless zeros rather than a
-        # bug - the weights on them simply never receive gradient - but they
-        # are the obvious place to put movement history or a target bearing
-        # if this encoding is extended.
+        # Indices 32..63 were unused zeros. When the collision grid is on, the
+        # local walkability patch (25 values at radius 2) goes here, giving the
+        # policy the local wall structure it otherwise lacks entirely. Written
+        # from index 32 up; a 5x5 patch fills 32..56 and leaves 57..63 free for
+        # a future bearing/history feature. Values are already 0/1, so the unit
+        # range invariant holds. Off by default -> these stay zero, identical to
+        # the pre-feature encoding.
+        if self.use_collision_grid and state.local_obstacles is not None:
+            grid = state.local_obstacles
+            n = min(len(grid), self.state_dim - OBSTACLE_OFFSET)
+            encoding[OBSTACLE_OFFSET:OBSTACLE_OFFSET + n] = grid[:n]
+
+        # Local memory patch: which nearby tiles have already been visited this
+        # run. Lets the policy tell explored ground from unexplored and stop
+        # re-treading - the "what have I done already" signal. The harness fills
+        # state.local_visited from its running visited-set; 1.0 = visited.
+        if self.use_visited_grid and state.local_visited is not None:
+            vis = state.local_visited
+            n = min(len(vis), self.state_dim - VISITED_OFFSET)
+            encoding[VISITED_OFFSET:VISITED_OFFSET + n] = [
+                v * VISITED_SCALE for v in vis[:n]
+            ]
+
+        # Goal bearing: a unit step toward the next objective's map (dx, dy)
+        # plus an availability flag, at slots 57..59. Shifted from [-1,1] to
+        # [0,1] to keep the state vector's unit-range invariant; each cardinal
+        # direction maps to a distinct (bx, by), and (0.5, 0.5, 0.0) is the
+        # neutral "no known route" value.
+        if self.use_goal_bearing and state.bearing is not None:
+            dx, dy, avail = state.bearing
+            encoding[BEARING_OFFSET] = (dx + 1.0) / 2.0
+            encoding[BEARING_OFFSET + 1] = (dy + 1.0) / 2.0
+            encoding[BEARING_OFFSET + 2] = avail
+
         return encoding
 
     def encode_task(self, task: Optional[Task]) -> np.ndarray:
@@ -226,6 +290,17 @@ class PolicyNetwork:
         for exp in self.experiences[i:i + self.n_step]:
             g += discount * exp.reward
             discount *= self.gamma
+            # Stop at an episode boundary. The single-process buffer is one
+            # continuous trajectory and never sets `done`, so this is a no-op
+            # there. The vectorized buffer, though, interleaves fixed-size
+            # chunks from N workers, so experiences that are adjacent in the
+            # buffer are usually from DIFFERENT worker trajectories - reading a
+            # multi-step return straight across that seam would sum rewards from
+            # an unrelated rollout. Each worker marks its chunk's last step
+            # `done`, and truncating here keeps every n-step return within one
+            # worker's contiguous chunk. (At n_step=1 this never triggers.)
+            if exp.done:
+                break
         return g
 
     def train_step(self, batch_size: int = 32) -> float | None:
@@ -292,11 +367,23 @@ class PolicyNetwork:
             # reward -1.0 drove it 0.107 -> 0.848. This is why every run's
             # reward declined with epsilon pinned at its floor, and why
             # movement (the main source of Tier 1 reward) collapsed.
-            advantage = returns[i]
-            if baseline is not None:
-                advantage -= baseline
-            if scale is not None:
-                advantage /= scale
+            # Advantage. With a value baseline the advantage is the state-
+            # dependent return - V(s); the value head is detached here (treated
+            # as a constant for the policy gradient) and trained separately by
+            # its own regression below. Without it, fall back to the raw return
+            # and the optional batch-global centring. The two are mutually
+            # exclusive: a learned baseline supersedes the batch mean, so the
+            # normalize_advantage centring is skipped when the value head is on.
+            value = float(h @ self.w_v + self.b_v)
+            if self.use_value_baseline:
+                advantage = returns[i] - value
+            else:
+                advantage = returns[i]
+                if baseline is not None:
+                    advantage -= baseline
+                if scale is not None:
+                    advantage /= scale
+
             grad_logits = probs.copy()
             grad_logits[exp.action] -= 1
             grad_logits *= advantage
@@ -306,7 +393,20 @@ class PolicyNetwork:
             grad_b2 = grad_logits
 
             grad_h = grad_logits @ self.w2.T
-            grad_h[h <= 0] = 0  # ReLU backward
+
+            # Value-head regression, minimising (V(s) - return)^2. Its gradient
+            # flows into the value head AND back into the shared hidden trunk,
+            # so grad_h accumulates both signals before the ReLU backward. The
+            # value_coef weights how hard the shared trunk is pulled toward
+            # predicting returns versus improving the policy.
+            grad_w_v = grad_b_v = None
+            if self.use_value_baseline:
+                v_grad = self.value_coef * (value - returns[i])  # d/dV of coef*(V-G)^2 up to the 2
+                grad_w_v = v_grad * h
+                grad_b_v = v_grad
+                grad_h = grad_h + v_grad * self.w_v
+
+            grad_h[h <= 0] = 0  # ReLU backward (after both heads contribute)
 
             grad_w1 = np.outer(x, grad_h)
             grad_b1 = grad_h
@@ -316,10 +416,40 @@ class PolicyNetwork:
             self.b1 -= self.learning_rate * grad_b1
             self.w2 -= self.learning_rate * grad_w2
             self.b2 -= self.learning_rate * grad_b2
+            if self.use_value_baseline:
+                self.w_v -= self.learning_rate * grad_w_v
+                self.b_v -= self.learning_rate * grad_b_v
 
             total_loss += -np.log(probs[exp.action] + 1e-8) * advantage
 
         return total_loss / batch_size
+
+    def get_weights(self) -> dict:
+        """Snapshot the weights as plain arrays, for broadcasting to actor
+        processes in the vectorized trainer. Copies so the receiver cannot
+        mutate the learner's live weights through a shared buffer.
+        """
+        return {
+            "w1": self.w1.copy(),
+            "b1": self.b1.copy(),
+            "w2": self.w2.copy(),
+            "b2": self.b2.copy(),
+            "w_v": self.w_v.copy(),
+            "b_v": self.b_v,
+        }
+
+    def set_weights(self, weights: dict):
+        """Overwrite the weights from a get_weights() snapshot. Used by actor
+        workers to sync to the learner's current policy each round; the worker
+        only ever acts, never trains, so it just adopts the broadcast wholesale.
+        """
+        self.w1 = weights["w1"]
+        self.b1 = weights["b1"]
+        self.w2 = weights["w2"]
+        self.b2 = weights["b2"]
+        if "w_v" in weights:
+            self.w_v = weights["w_v"]
+            self.b_v = weights["b_v"]
 
     def save(self, path: str):
         """Save network weights."""
@@ -329,12 +459,48 @@ class PolicyNetwork:
             b1=self.b1,
             w2=self.w2,
             b2=self.b2,
+            w_v=self.w_v,
+            b_v=self.b_v,
+            # Persist everything that changes INFERENCE so the policy is
+            # evaluated exactly as trained, regardless of the eval harness's
+            # config. state_dim/task_dim size the encoding (a dim-128 policy
+            # loaded into a dim-64 harness would otherwise mismatch w1 and
+            # crash); the grid/visited flags decide which tail patches are
+            # written (a feature-trained policy has real weights there that
+            # would be fed zeros if the flag were off). The value baseline is
+            # training-only (select_action never reads V), so it is not saved.
+            state_dim=self.state_dim,
+            task_dim=self.task_dim,
+            use_collision_grid=self.use_collision_grid,
+            use_visited_grid=self.use_visited_grid,
+            use_goal_bearing=self.use_goal_bearing,
         )
 
     def load(self, path: str):
-        """Load network weights."""
+        """Load network weights.
+
+        The value head (w_v/b_v) is optional: policies saved before the value
+        baseline existed have only w1/b1/w2/b2, so those keys are loaded only
+        when present and the freshly-initialised value head is kept otherwise.
+        Nothing consults the value head unless use_value_baseline is on, so an
+        old policy still evaluates identically.
+        """
         data = np.load(path)
         self.w1 = data["w1"]
         self.b1 = data["b1"]
         self.w2 = data["w2"]
         self.b2 = data["b2"]
+        if "w_v" in data.files:
+            self.w_v = data["w_v"]
+            self.b_v = float(data["b_v"])
+        # Restore everything that shapes inference so eval matches training.
+        if "state_dim" in data.files:
+            self.state_dim = int(data["state_dim"])
+        if "task_dim" in data.files:
+            self.task_dim = int(data["task_dim"])
+        if "use_collision_grid" in data.files:
+            self.use_collision_grid = bool(data["use_collision_grid"])
+        if "use_visited_grid" in data.files:
+            self.use_visited_grid = bool(data["use_visited_grid"])
+        if "use_goal_bearing" in data.files:
+            self.use_goal_bearing = bool(data["use_goal_bearing"])

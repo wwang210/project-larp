@@ -130,6 +130,32 @@ class Addresses:
     # etc.) and any one of them could legitimately be zero in some encounter.
     BATTLE_ACTIVE_PROBES = (0x020228B5, 0x02022978, 0x02022BB8, 0x02022BCC)
 
+    # Currently-loaded map layout for WALKABILITY. decomp (global.fieldmap.h):
+    #   struct BackupMapLayout { s32 Xsize; s32 Ysize; u16 *map; }  (VMap)
+    # at a FIXED IWRAM address that, unlike the SaveBlock pointers, does NOT
+    # relocate per frame (verified stable over 30 frames). Each grid entry is a
+    # u16: metatile id in bits 0-9, COLLISION in bits 10-11, elevation 12-15.
+    # A player at map (x, y) sits at buffer index (x+MAP_OFFSET)+(y+MAP_OFFSET)
+    # *Xsize - the border is MAP_OFFSET=7 wide. Located by scanning RAM (the
+    # published address was not trusted) and verified: the collision bit
+    # predicted real move success 60/60 on a random walk in Pallet Town.
+    VMAP = 0x03005040
+    MAP_OFFSET = 7
+    MAPGRID_COLLISION_MASK = 0x0C00
+    MAPGRID_COLLISION_SHIFT = 10
+
+    # Current map header (gMapHeader), for GOAL-BEARING. decomp: struct MapHeader
+    # whose `connections` field (+0x0C) points into ROM to
+    #   struct MapConnections { s32 count; struct MapConnection *connections; }
+    # each struct MapConnection { u8 direction; u32 offset; u8 mapGroup; u8 mapNum }
+    # naming a neighbouring map and the direction to it: 1=S 2=N 3=W 4=E. A FIXED
+    # EWRAM global (verified stable over 30 frames) - read directly, no DMA chase.
+    # Found by scanning; the connections matched real geography (Route 2 -> N
+    # Pewter City, S Viridian City; Pallet -> N Route 1, S Route 21).
+    GMAPHEADER = 0x02036DFC
+    MAPHEADER_CONNECTIONS_OFF = 0x0C
+    CONNECTION_DIR = {1: (0, 1), 2: (0, -1), 3: (-1, 0), 4: (1, 0)}  # dir -> (dx, dy)
+
 
 @dataclass
 class Pokemon:
@@ -190,6 +216,30 @@ class GameState:
     battle_type: int = 0
 
     player_name: str = ""
+
+    # Flattened local OBSTACLE patch centred on the player: 1.0 = blocked/wall
+    # or off-map, 0.0 = walkable. Row-major over a (2r+1)x(2r+1) window. None
+    # when not read (pre-boot / map layout unavailable). A SPARSE obstacle
+    # encoding (walls light up, open space is 0) rather than a dense walkability
+    # one: an all-1.0 walkability patch in open areas injected a large near-
+    # constant offset that swamped the position features and froze the policy
+    # (measured: grid contribution 0.525 vs 0.298 for the real features, eval
+    # movement collapsed ~1000 -> ~50). Zero-in-the-open keeps the grid a signal
+    # that only fires near walls. See encode_state.
+    local_obstacles: Optional[tuple] = None
+
+    # Flattened local VISITED patch centred on the player: 1.0 = this tile has
+    # already been stepped on this run, 0.0 = not yet (or off-map). Row-major
+    # over the same (2r+1)x(2r+1) window as local_obstacles. Unlike the other
+    # patches this is agent HISTORY, not game memory, so the harness fills it
+    # from its running visited-set (not the StateReader). None when unused.
+    local_visited: Optional[tuple] = None
+
+    # (dx, dy, available) bearing toward the next objective's map, a unit step in
+    # the connection direction that starts the shortest known route there. Set
+    # by the harness from its accumulated map-connectivity graph (agent history,
+    # not a raw memory read). None when goal-bearing is off or no path is known.
+    bearing: Optional[tuple] = None
 
     @property
     def is_trainer_battle(self) -> bool:
@@ -364,6 +414,11 @@ class StateReader:
     # read, not a Pokemon. See _read_species.
     MAX_SPECIES_ID = 412
 
+    # Half-width of the local walkability window fed to the policy: radius 2 is
+    # a 5x5 patch (25 features), which fits the 32 unused tail slots of the
+    # state vector with room to spare.
+    COLLISION_RADIUS = 2
+
     def __init__(self, emulator: Emulator):
         self.emu = emulator
         self._last_battle_frame: Optional[int] = None
@@ -404,7 +459,67 @@ class StateReader:
             player_name=decode_text(
                 self.emu.read_memory_range(sb2 + Addresses.SB2_PLAYER_NAME, 8)
             ),
+            local_obstacles=self._read_local_obstacles(
+                self.emu.read_u16(sb1 + Addresses.SB1_PLAYER_X),
+                self.emu.read_u16(sb1 + Addresses.SB1_PLAYER_Y),
+            ),
         )
+
+    def _read_local_obstacles(self, px: int, py: int) -> Optional[tuple]:
+        """A (2r+1)x(2r+1) OBSTACLE patch around the player from VMap.
+
+        1.0 where a tile's collision bits are set (a wall) or it is outside the
+        loaded map buffer, 0.0 where it is walkable. This sparse "walls light
+        up, open is zero" encoding matters: a dense all-1.0 walkability patch in
+        open areas dominated the hidden layer and froze the policy. VMap sits at
+        a fixed IWRAM address and does not relocate, so no pointer-chase guard is
+        needed. Cheap - (2r+1)^2 u16 reads, ~25 at r=2.
+        """
+        xsize = self.emu.read_u32(Addresses.VMAP)
+        ysize = self.emu.read_u32(Addresses.VMAP + 4)
+        mapptr = self.emu.read_u32(Addresses.VMAP + 8)
+        # Sanity-gate the layout: pre-boot or between maps these can be garbage.
+        if not (1 <= xsize <= 1000 and 1 <= ysize <= 1000):
+            return None
+        if not (0x02000000 <= mapptr < 0x02040000):
+            return None
+
+        r = self.COLLISION_RADIUS
+        off = Addresses.MAP_OFFSET
+        out = []
+        for dy in range(-r, r + 1):
+            for dx in range(-r, r + 1):
+                gx, gy = px + dx + off, py + dy + off
+                if 0 <= gx < xsize and 0 <= gy < ysize:
+                    entry = self.emu.read_u16(mapptr + (gx + gy * xsize) * 2)
+                    blocked = (entry & Addresses.MAPGRID_COLLISION_MASK) != 0
+                    out.append(1.0 if blocked else 0.0)
+                else:
+                    out.append(1.0)  # off-map counts as a wall
+        return tuple(out)
+
+    def read_connections(self) -> list:
+        """Current map's overworld connections: [(direction, bank, num), ...].
+
+        direction is the Gen-3 constant (1=S 2=N 3=W 4=E). These are the
+        route/city map-to-map links only, NOT building/gate warps. Read on
+        demand by the harness for goal-bearing; empty for maps with no
+        connections (interiors) or if the pointers look wrong.
+        """
+        cptr = self.emu.read_u32(Addresses.GMAPHEADER + Addresses.MAPHEADER_CONNECTIONS_OFF)
+        if not (0x08000000 <= cptr < 0x0A000000):
+            return []
+        count = self.emu.read_u32(cptr)
+        arr = self.emu.read_u32(cptr + 4)
+        if not (1 <= count <= 12 and 0x08000000 <= arr < 0x0A000000):
+            return []
+        out = []
+        for i in range(count):
+            base = arr + i * 12
+            d = self.emu.read_memory(base)
+            if d in Addresses.CONNECTION_DIR:
+                out.append((d, self.emu.read_memory(base + 8), self.emu.read_memory(base + 9)))
+        return out
 
     def _read_money(self, sb1: int, sb2: int) -> int:
         """Money is stored XOR-encrypted against a per-save security key."""

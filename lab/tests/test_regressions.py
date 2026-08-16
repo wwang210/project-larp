@@ -105,6 +105,22 @@ def test_n_step_return_is_discounted_and_truncates():
     assert net._n_step_return(4) == 16.0       # nothing follows
 
 
+def test_n_step_return_truncates_at_an_episode_boundary():
+    """The vectorized learner pools interleaved worker chunks and marks each
+    chunk's last step done. An n-step return must STOP at a done step so it
+    never sums rewards from the next (unrelated) worker's chunk sitting beside
+    it in the buffer. Without the break, index 0 would read all four rewards."""
+    net = PolicyNetwork(n_step=4, gamma=1.0)
+    # chunk A: two steps, the second marked done; chunk B: two more steps.
+    net.store_experience(Experience(np.zeros(64), np.zeros(32), 0, 1.0, np.zeros(64), False))
+    net.store_experience(Experience(np.zeros(64), np.zeros(32), 0, 2.0, np.zeros(64), True))
+    net.store_experience(Experience(np.zeros(64), np.zeros(32), 0, 4.0, np.zeros(64), False))
+    net.store_experience(Experience(np.zeros(64), np.zeros(32), 0, 8.0, np.zeros(64), True))
+    assert net._n_step_return(0) == 3.0, "must stop at the done step (1+2), not cross into chunk B"
+    assert net._n_step_return(1) == 2.0, "a done step's own return is just itself"
+    assert net._n_step_return(2) == 12.0, "next chunk accrues independently (4+8)"
+
+
 def test_train_step_signals_no_training_with_none():
     """The loss is -log(p)*advantage and advantage is routinely negative, so a
     valid training step can return a negative loss. train_step must return None
@@ -488,6 +504,174 @@ def test_config_round_trips():
     c = ExperimentConfig.from_dict({"auto_escape_battles": False, "seed": 7})
     again = ExperimentConfig.from_dict(c.to_dict())
     assert again.auto_escape_battles is False and again.seed == 7
+
+
+def _state_with_grid(grid=None, visited=None, bearing=None):
+    return GameState(map_id=0x0300, player_x=5, player_y=6, map_bank=3, map_num=0,
+                     local_obstacles=grid, local_visited=visited, bearing=bearing)
+
+
+def test_goal_bearing_encodes_direction_in_unit_range():
+    """A north bearing (0,-1) must land at slots 57..59 as (0.5, 0.0, 1.0) -
+    shifted into [0,1] so the state-vector invariant holds; off writes nothing."""
+    from tesserack.policy import BEARING_OFFSET
+    net = PolicyNetwork(state_dim=128, use_goal_bearing=True)
+    enc = net.encode_state(_state_with_grid(bearing=(0.0, -1.0, 1.0)))  # north
+    assert list(enc[BEARING_OFFSET:BEARING_OFFSET + 3]) == [0.5, 0.0, 1.0]
+    assert enc.min() >= 0.0 and enc.max() <= 1.0
+    off = PolicyNetwork(state_dim=128).encode_state(_state_with_grid(bearing=(0.0, -1.0, 1.0)))
+    assert list(off[BEARING_OFFSET:BEARING_OFFSET + 3]) == [0.0, 0.0, 0.0]
+
+
+def test_collision_grid_off_leaves_tail_slots_zero():
+    """Default (grid off) must not touch indices 32.. so old policies and the
+    no-grid A/B arm encode exactly as before."""
+    net = PolicyNetwork()  # use_collision_grid defaults False
+    enc = net.encode_state(_state_with_grid(tuple([1.0] * 25)))
+    assert np.all(enc[32:] == 0.0), "tail slots must stay zero when the grid is off"
+
+
+def test_collision_grid_on_writes_the_patch():
+    """With the grid on, the 25-value walkability patch lands at indices 32..56
+    and the rest of the tail stays zero."""
+    net = PolicyNetwork(use_collision_grid=True)
+    grid = tuple((i % 2) * 1.0 for i in range(25))  # alternating 0/1
+    enc = net.encode_state(_state_with_grid(grid))
+    assert list(enc[32:57]) == list(grid), "walkability patch must occupy 32..56"
+    assert np.all(enc[57:] == 0.0), "slots past the patch stay zero"
+    assert enc.min() >= 0.0 and enc.max() <= 1.0, "encoding must stay in [0,1]"
+
+
+def test_collision_grid_on_but_missing_is_safe():
+    """Grid on but no data (pre-boot / between maps) must not crash or write."""
+    net = PolicyNetwork(use_collision_grid=True)
+    enc = net.encode_state(_state_with_grid(None))
+    assert np.all(enc[32:] == 0.0)
+
+
+def test_collision_grid_flag_survives_save_load(tmp_path=None):
+    """A grid-trained policy must reload with the grid ON, or eval would run it
+    blind (zeroed tail inputs) and mis-measure it."""
+    import tempfile, os
+    net = PolicyNetwork(use_collision_grid=True)
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "g.npz")
+    net.save(p)
+    reloaded = PolicyNetwork()  # constructed grid-OFF, like the eval harness
+    assert reloaded.use_collision_grid is False
+    reloaded.load(p)
+    assert reloaded.use_collision_grid is True, "grid flag must be restored on load"
+
+
+def test_visited_grid_writes_its_own_patch_without_touching_the_obstacle_patch():
+    """The visited memory patch lands at 60..84 and does not collide with the
+    collision patch (32..56). Needs state_dim=128 for the room."""
+    from tesserack.policy import OBSTACLE_OFFSET, VISITED_OFFSET, VISITED_SCALE
+    net = PolicyNetwork(state_dim=128, use_collision_grid=True, use_visited_grid=True)
+    obst = tuple([1.0] * 25)
+    vis = tuple((i % 2) * 1.0 for i in range(25))
+    enc = net.encode_state(_state_with_grid(grid=obst, visited=vis))
+    assert list(enc[OBSTACLE_OFFSET:OBSTACLE_OFFSET + 25]) == list(obst)
+    # visited patch is scaled down to avoid dominating the hidden layer
+    assert np.allclose(enc[VISITED_OFFSET:VISITED_OFFSET + 25],
+                       np.array(vis) * VISITED_SCALE)
+    assert enc.min() >= 0.0 and enc.max() <= 1.0
+
+
+def test_visited_grid_off_writes_nothing():
+    net = PolicyNetwork(state_dim=128, use_visited_grid=False)
+    enc = net.encode_state(_state_with_grid(visited=tuple([1.0] * 25)))
+    from tesserack.policy import VISITED_OFFSET
+    assert np.all(enc[VISITED_OFFSET:] == 0.0)
+
+
+def test_architecture_and_flags_survive_save_load():
+    """state_dim and the inference flags must round-trip, or a dim-128 feature
+    policy loaded into the dim-64 eval harness would mismatch w1 and crash / run
+    blind."""
+    import tempfile, os
+    net = PolicyNetwork(state_dim=128, use_collision_grid=True, use_visited_grid=True)
+    p = os.path.join(tempfile.mkdtemp(), "a.npz")
+    net.save(p)
+    reloaded = PolicyNetwork(state_dim=64)  # like the eval harness default
+    reloaded.load(p)
+    assert reloaded.state_dim == 128
+    assert reloaded.use_collision_grid is True
+    assert reloaded.use_visited_grid is True
+    # and it can actually encode at the restored dim without shape error
+    enc = reloaded.encode_state(_state_with_grid(visited=tuple([1.0] * 25)))
+    assert len(enc) == 128
+
+
+def _prob(net, s, t, action):
+    x = np.concatenate([s, t])
+    h = np.maximum(0, x @ net.w1 + net.b1)
+    lg = h @ net.w2 + net.b2
+    e = np.exp(lg - lg.max())
+    return (e / e.sum())[action]
+
+
+def _value(net, s, t):
+    x = np.concatenate([s, t])
+    h = np.maximum(0, x @ net.w1 + net.b1)
+    return float(h @ net.w_v + net.b_v)
+
+
+def test_value_baseline_learns_the_return():
+    """The value head must regress toward the returns it sees. If the value
+    gradient sign were flipped it would diverge instead of converging."""
+    random.seed(0); np.random.seed(0)
+    net = PolicyNetwork(learning_rate=1e-2, use_value_baseline=True)
+    s, t, action, G = np.random.rand(64) * 0.5, np.zeros(32), 4, 3.0
+    for _ in range(64):
+        net.store_experience(Experience(s, t, action, G, s, False))
+    v0 = _value(net, s, t)
+    for _ in range(300):
+        net.train_step(32)
+    v1 = _value(net, s, t)
+    assert abs(v1 - G) < abs(v0 - G), "value must move toward the observed return"
+    assert abs(v1 - G) < 0.6, f"value should approach the return, got {v1:.2f} vs {G}"
+
+
+def test_value_baseline_stops_pushing_once_value_catches_up():
+    """The point of the baseline: advantage = return - V(s) shrinks to ~0 as V
+    learns the return, so the policy plateaus, whereas plain REINFORCE keeps
+    climbing on the raw return. If the advantage did NOT subtract V (the
+    mutation), the baseline net would keep climbing exactly like plain."""
+    s, t, action, G = np.random.RandomState(3).rand(64) * 0.5, np.zeros(32), 4, 1.0
+
+    def climb(use_baseline):
+        random.seed(3); np.random.seed(3)
+        net = PolicyNetwork(learning_rate=5e-3, use_value_baseline=use_baseline)
+        for _ in range(64):
+            net.store_experience(Experience(s, t, action, G, s, False))
+        for _ in range(120):
+            net.train_step(32)
+        p_mid = _prob(net, s, t, action)
+        for _ in range(200):
+            net.train_step(32)
+        return _prob(net, s, t, action) - p_mid  # late climb
+
+    base_climb = climb(True)
+    plain_climb = climb(False)
+    assert base_climb < plain_climb, (
+        f"baseline should plateau (late climb {base_climb:.4f}) while plain "
+        f"REINFORCE keeps pushing ({plain_climb:.4f})")
+
+
+def test_value_baseline_off_leaves_the_value_head_untouched():
+    """Default (baseline off) must not train the value head at all, so an
+    old REINFORCE run is byte-identical and old saved policies load unchanged."""
+    random.seed(0); np.random.seed(0)
+    net = PolicyNetwork(learning_rate=1e-2)  # use_value_baseline defaults False
+    w_v0, b_v0 = net.w_v.copy(), net.b_v
+    s, t = np.random.rand(64) * 0.5, np.zeros(32)
+    for _ in range(64):
+        net.store_experience(Experience(s, t, 4, 1.0, s, False))
+    for _ in range(20):
+        net.train_step(32)
+    assert np.array_equal(net.w_v, w_v0) and net.b_v == b_v0, \
+        "value head must be untouched when the baseline is off"
 
 
 if __name__ == "__main__":

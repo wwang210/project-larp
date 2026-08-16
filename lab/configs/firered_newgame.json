@@ -12,9 +12,10 @@
     "headless": true,
     "speed": 0,
     "save_state_path": "data/firered_newgame.state",
-    "frame_skip": 4,
+    "__frames": "hold=16 is load-bearing (FIRERED.md 3); release 6->2 and skip 4->0 measured safe (100% 1-tile, 0 torn reads over 200+200 presses) for a 1.41x training speedup. Do NOT trim in the watch demo or eval configs.",
+    "frame_skip": 0,
     "action_hold_frames": 16,
-    "action_release_frames": 6
+    "action_release_frames": 2
   },
   "llm": {
     "enabled": false

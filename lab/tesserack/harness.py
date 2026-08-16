@@ -7,8 +7,10 @@ import time
 import random
 import numpy as np
 
+from collections import deque
+
 from .emulator import Emulator
-from .state import StateReader, GameState
+from .state import StateReader, GameState, MAP_NAMES, Addresses
 from .tasks import Task, TaskType, TaskStatus, TaskChecker, parse_task
 from .llm import Planner, OllamaBackend, OpenAIBackend, LlamaCppBackend, LLMConfig
 from .policy import PolicyNetwork, Experience, ACTION_TO_IDX
@@ -55,6 +57,23 @@ class Harness:
         # Checkpoint ids already credited. See _check_checkpoint for why this
         # is a set rather than a high-water mark.
         self._reached_checkpoints: set[int] = set()
+        # Feature-based memory: the set of (bank, num, x, y) tiles stepped on
+        # this run, and whether any memory machinery is active at all (so the
+        # off path stays exactly as before). Each worker/run keeps its own.
+        self._visited: set[tuple] = set()
+        self._use_memory = (
+            getattr(self.config.policy, "use_visited_grid", False)
+            or getattr(self.config, "novelty_reward", 0.0) > 0
+        )
+        # Goal-bearing: a map-connectivity graph accumulated as the agent visits
+        # maps ((bank,num) -> {direction: (bank,num)}), and a reverse map-name
+        # lookup so a checkpoint's target name resolves to a (bank,num).
+        self._use_bearing = getattr(self.config.policy, "use_goal_bearing", False)
+        self._conn_graph: dict = {}
+        self._name_to_map = {name: bn for bn, name in MAP_NAMES.items()}
+        # Maps (bank,num) the agent has stood on this run - used to pick the
+        # bearing target, since workers do not run _check_checkpoint.
+        self._maps_seen: set = set()
         # Most recent training loss, attached to the reward window so the
         # learning curve and the loss curve line up on the same axis.
         self._last_loss: float | None = None
@@ -142,6 +161,11 @@ class Harness:
             normalize_advantage=self.config.policy.normalize_advantage,
             gamma=self.config.policy.gamma,
             n_step=self.config.policy.n_step,
+            use_value_baseline=getattr(self.config.policy, "use_value_baseline", False),
+            value_coef=getattr(self.config.policy, "value_coef", 0.5),
+            use_collision_grid=getattr(self.config.policy, "use_collision_grid", False),
+            use_visited_grid=getattr(self.config.policy, "use_visited_grid", False),
+            use_goal_bearing=getattr(self.config.policy, "use_goal_bearing", False),
         )
 
         if self.config.policy.load_weights:
@@ -502,15 +526,95 @@ class Harness:
         if self.total_steps % 100 == 0:
             print(f"  Step {self.total_steps}, Task: {task.steps_taken}/{task.budget}")
 
-    def _execute_pure_rl_step(self, state: GameState):
+    def _annotate_visited(self, state: GameState):
+        """Record the player's tile as visited and attach the local visited
+        patch to `state` for encode_state. The centre (the agent's own tile) is
+        marked visited first, so it always reads 1.0; neighbours reflect history.
+        Keys are (bank, num, x, y) - visitation is per exact tile per map.
         """
-        Pure RL step:
-          a ~ pi_theta(.|s)
-          env step
-          r = unit_tests(prev,curr) (+ optional shaping)
-          store exp
+        r = StateReader.COLLISION_RADIUS
+        bank, num = state.map_bank, state.map_num
+        px, py = state.player_x, state.player_y
+        v = self._visited
+        v.add((bank, num, px, py))
+        state.local_visited = tuple(
+            1.0 if (bank, num, px + dx, py + dy) in v else 0.0
+            for dy in range(-r, r + 1) for dx in range(-r, r + 1)
+        )
+
+    def _bearing_target(self):
+        """(bank, num) of the next checkpoint map the agent has NOT stood on
+        this run, else None. Keyed on maps-seen rather than _reached_checkpoints
+        because the vectorized workers never run _check_checkpoint - the target
+        is simply the next progression map not yet reached."""
+        for cp in CHECKPOINTS:
+            name = cp.get("map_visited")
+            if not name:
+                continue
+            bn = self._name_to_map.get(name)
+            if bn and bn not in self._maps_seen:
+                return bn
+        return None
+
+    def _annotate_bearing(self, state: GameState):
+        """Update the connectivity graph from the current map's connections and
+        set state.bearing = (dx, dy, available): a unit step in the direction of
+        the first hop on the shortest KNOWN route to the target map. The graph
+        fills in as the agent explores, so distant targets become reachable
+        (bearing available) only once a path through them has been seen.
         """
-        task = self._dummy_task()
+        cur = (state.map_bank, state.map_num)
+        self._maps_seen.add(cur)
+        conns = self.state_reader.read_connections()
+        if conns:
+            node = self._conn_graph.setdefault(cur, {})
+            for d, b, n in conns:
+                node[d] = (b, n)
+
+        target = self._bearing_target()
+        if target is None or cur == target:
+            state.bearing = (0.0, 0.0, 0.0)
+            return
+
+        # BFS over the accumulated graph for the shortest route to the target.
+        prev = {cur: None}
+        q = deque([cur])
+        while q:
+            node = q.popleft()
+            if node == target:
+                break
+            for d, nb in self._conn_graph.get(node, {}).items():
+                if nb not in prev:
+                    prev[nb] = (node, d)
+                    q.append(nb)
+        if target not in prev:
+            state.bearing = (0.0, 0.0, 0.0)  # no known path yet
+            return
+        # Walk the path back to recover the FIRST hop's direction.
+        node, first_dir = target, None
+        while prev[node] is not None:
+            node, first_dir = prev[node]
+        dx, dy = Addresses.CONNECTION_DIR.get(first_dir, (0, 0))
+        state.bearing = (float(dx), float(dy), 1.0)
+
+    def env_step(self, state: GameState, task: Optional[Task], epsilon: float):
+        """One environment interaction, from a state to an Experience.
+
+        This is the part shared by the single-process loop and the vectorized
+        (multiprocess) workers in vectorized.py: handle any wild battle, pick
+        an action, execute it, read the resulting state, and score the reward.
+        It deliberately does NOT store the experience, train, log metrics, or
+        broadcast to a server - the caller owns all of that, because those
+        differ between the two callers (a worker ships the experience to the
+        learner rather than storing and training locally).
+
+        Extracted verbatim from the old _execute_pure_rl_step so the two paths
+        cannot drift apart on reward-window semantics, which is exactly the
+        class of bug (a persistent condition vs an event, or comparing against
+        the wrong side of a battle) that this project has repeatedly hit.
+
+        Returns (exp, new_state, action, reward, breakdown, fired, moved).
+        """
         prev_state = state
 
         # The reward window must span the battle intervention, so this is
@@ -531,9 +635,16 @@ class Harness:
         if self._handle_battle(prev_state):
             prev_state = self.state_reader.read()
 
+        # Feature memory: record where we are and attach the visited patch so
+        # the policy's encode_state can see explored vs unexplored ground.
+        if self._use_memory:
+            self._annotate_visited(prev_state)
+        if self._use_bearing:
+            self._annotate_bearing(prev_state)
+
         # Select action from policy
         action = self.policy.select_action(
-            prev_state, task, self.epsilon, exclude=self._excluded_actions
+            prev_state, task, epsilon, exclude=self._excluded_actions
         )
 
         # Encode state/task
@@ -554,6 +665,19 @@ class Harness:
         # Read new state
         new_state = self.state_reader.read()
 
+        # Feature memory: was the tile we landed on new this run? Check BEFORE
+        # marking it visited, then attach new_state's own visited patch.
+        novelty = 0.0
+        if self._use_memory:
+            new_key = (new_state.map_bank, new_state.map_num,
+                       new_state.player_x, new_state.player_y)
+            nr = getattr(self.config, "novelty_reward", 0.0)
+            if nr > 0 and new_key not in self._visited:
+                novelty = nr
+            self._annotate_visited(new_state)
+        if self._use_bearing:
+            self._annotate_bearing(new_state)
+
         # Compute reward based on mode
         reward = 0.0
         breakdown = None
@@ -568,7 +692,12 @@ class Harness:
             dummy = task or Task(type=TaskType.NAVIGATE, target="(pure_rl)")
             reward += self._compute_reward(prev_state, new_state, dummy)
 
-        # Store experience
+        # Exploration bonus for stepping somewhere new (outside the guide reward
+        # by design; see novelty_reward). Counted in the training signal but not
+        # in the unit-test breakdown, so eval still measures guide reward only.
+        reward += novelty
+
+        # Build experience (caller decides whether to store or ship it)
         new_state_enc = self.policy.encode_state(new_state)
         exp = Experience(
             state_encoding=state_enc,
@@ -578,19 +707,37 @@ class Harness:
             next_state_encoding=new_state_enc,
             done=False,
         )
+        moved = (prev_state.player_x, prev_state.player_y) \
+            != (new_state.player_x, new_state.player_y)
+        return exp, new_state, action, reward, breakdown, fired, moved
+
+    def _execute_pure_rl_step(self, state: GameState):
+        """
+        Pure RL step:
+          a ~ pi_theta(.|s)
+          env step
+          r = unit_tests(prev,curr) (+ optional shaping)
+          store exp
+        """
+        task = self._dummy_task()
+
+        exp, new_state, action, reward, breakdown, fired, moved = self.env_step(
+            state, task, self.epsilon
+        )
         self.policy.store_experience(exp)
 
         self.total_steps += 1
 
         # Learning curve. Windowed rather than per-step: a real run is tens of
-        # thousands of steps and the per-step series is mostly noise.
+        # thousands of steps and the per-step series is mostly noise. `moved`
+        # is measured against the post-battle state (see env_step), matching
+        # the pre-refactor behaviour.
         self.metrics.log_step_reward(
             step=self.total_steps,
             reward=reward,
             breakdown=breakdown,
             fired=fired,
-            moved=(prev_state.player_x, prev_state.player_y)
-                  != (new_state.player_x, new_state.player_y),
+            moved=moved,
             map_name=new_state.map_name,
             loss=self._last_loss,
             epsilon=self.epsilon,

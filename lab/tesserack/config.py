@@ -55,6 +55,32 @@ class PolicyConfig:
     # milestone signal appears to remove the thing the reward design depends
     # on. Kept as an option only so the result stays reproducible.
     normalize_advantage: bool = False
+    # Learn a state-value baseline V(s) and train the policy on the advantage
+    # (return - V(s)) instead of the raw return. This is the principled version
+    # of what normalize_advantage tried to do with a batch-global mean: a
+    # STATE-DEPENDENT baseline cuts policy-gradient variance without flattening
+    # the milestone signal the way batch centring did (measured harmful). A
+    # small value head shares the hidden trunk; value_coef weights its
+    # regression loss into the shared update. Off by default so it stays a
+    # measurable A/B against plain REINFORCE, exactly like normalize_advantage.
+    use_value_baseline: bool = False
+    value_coef: float = 0.5
+    # Feed a local walkability patch (from VMap collision bits) into the state
+    # vector's unused tail slots, so the policy can finally SEE walls around it
+    # instead of navigating blind on (x, y) alone. Off by default -> the tail
+    # slots stay zero and encode_state is unchanged, so it is a clean A/B.
+    use_collision_grid: bool = False
+    # Feed a local "have I been here this run" patch into the state vector so
+    # the policy can tell explored ground from unexplored and stop re-treading -
+    # feature-based memory, no RNN. Needs state_dim large enough for the patch
+    # (128). Off by default for a clean A/B. Pairs with novelty_reward, which
+    # supplies the incentive to seek new tiles.
+    use_visited_grid: bool = False
+    # Feed a bearing (dx, dy) toward the next objective's map into the state, so
+    # the policy has a sense of WHICH WAY to head, not just where it's been. The
+    # harness builds a map-connectivity graph from the game's own connection
+    # data and BFSes toward the next unreached checkpoint's map. Off by default.
+    use_goal_bearing: bool = False
     # Credit an action with the discounted return over the next n_step
     # experiences rather than its immediate reward. n_step=1 reproduces the
     # original immediate-reward behaviour exactly.
@@ -105,6 +131,13 @@ class ExperimentConfig:
     # Target checkpoint (0 = as far as possible)
     target_checkpoint: int = 0
     max_steps: int = 100000
+
+    # Exploration bonus added when the agent steps onto a tile it has not
+    # visited this run - the proven Pokemon-RL "seek new coordinates" signal,
+    # and the incentive half of feature-based memory (use_visited_grid is the
+    # perception half). 0.0 = off. A generic bonus, deliberately OUTSIDE the
+    # compiled-guide reward thesis, so it is opt-in and kept small.
+    novelty_reward: float = 0.0
 
     # Auto-flee wild battles. Directional input in a battle drives the menu,
     # not the player, so an unattended agent otherwise sits in encounters
@@ -175,6 +208,7 @@ class ExperimentConfig:
             # auto_escape_battles explicitly.
             auto_escape_battles=data.get("auto_escape_battles", True),
             catch_when_rewarded=data.get("catch_when_rewarded", True),
+            novelty_reward=data.get("novelty_reward", 0.0),
             watch_fps=data.get("watch_fps", 0),
             watch_speed=data.get("watch_speed", 1.0),
             emulator=EmulatorConfig(**strip_notes(data.get("emulator", {}))),

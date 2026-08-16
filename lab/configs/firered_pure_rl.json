@@ -7,14 +7,16 @@
   "max_steps": 30000,
   "target_checkpoint": 0,
   "auto_escape_battles": true,
+  "novelty_reward": 0.1,
   "emulator": {
     "rom_path": "roms/Pokemon - FireRed.gba",
     "headless": true,
     "speed": 0,
     "save_state_path": "data/firered_start.state",
-    "frame_skip": 4,
+    "__frames": "hold=16 is load-bearing (FIRERED.md 3); release 6->2 and skip 4->0 measured safe (100% 1-tile, 0 torn reads over 200+200 presses) for a 1.41x training speedup. Do NOT trim in the watch demo or eval configs.",
+    "frame_skip": 0,
     "action_hold_frames": 16,
-    "action_release_frames": 6
+    "action_release_frames": 2
   },
   "llm": {
     "enabled": false
@@ -33,7 +35,12 @@
     "train_every": 100,
     "batch_size": 32,
     "ignore_task": true,
-    "exclude_menu_actions": true
+    "exclude_menu_actions": true,
+    "__adopted_config": "Best-measured stack (3 policies x 6 eval seeds each). Ladder: plain +42.8 -> +critic +76.4 -> +walkability grid +128.2 -> +feature memory +242.9 (t=5.57, 17/18). Memory = visited patch (state_dim 128) + novelty_reward, which are SYNERGISTIC: neither alone beats the grid (feature-only +105 and UNSTABLE/freezes; novelty-only +111), only together +243. n_step stays 1 (n_step=5 measured harmful). novelty_reward is a deliberate exploration scaffold outside the guide thesis. See docs/FIRERED.md and the vault notes.",
+    "state_dim": 128,
+    "use_value_baseline": true,
+    "use_collision_grid": true,
+    "use_visited_grid": true
   },
   "unit_tests": {
     "enabled": true,
