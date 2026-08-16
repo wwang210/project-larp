@@ -512,16 +512,24 @@ class StateReader:
                     out.append(1.0)  # off-map counts as a wall
         return tuple(out)
 
+    # Metatile BEHAVIORS that block movement despite clear collision bits. The
+    # collision mask misses thin decorations: fences/posts read behavior 0x60
+    # (verified on the Viridian Forest gate, where BFS otherwise routed straight
+    # into a fence). Signs and NPCs are separate events, handled elsewhere.
+    IMPASSABLE_BEHAVIORS = frozenset({0x60})
+    NUM_METATILES_IN_PRIMARY = 640
+
     def read_walkable_grid(self):
         """The WHOLE current map's walkability from VMap, for a planner that
         paths over it (not just the local patch the policy encodes).
 
         Returns (walkable, xsize, ysize) where `walkable` is a set of (x, y) in
         the player's own map coordinates (same frame as player_x/y and warp
-        tiles) whose collision bits are clear. The map buffer carries a border
-        (MAP_OFFSET), so map coord x maps to buffer column x + off. The grid is
-        static per map, so callers cache it by (bank, num). None if the VMap
-        layout looks unloaded (same gate as the local patch).
+        tiles) that are passable: collision bits clear AND the metatile behavior
+        is not one of the impassable decorations the collision mask omits. The
+        map buffer carries a border (MAP_OFFSET), so map coord x maps to buffer
+        column x + off. Static per map, so callers cache it by (bank, num). None
+        if the VMap layout looks unloaded (same gate as the local patch).
         """
         xsize = self.emu.read_u32(Addresses.VMAP)
         ysize = self.emu.read_u32(Addresses.VMAP + 4)
@@ -530,13 +538,34 @@ class StateReader:
             return None
         if not (0x02000000 <= mapptr < 0x02040000):
             return None
+        # Tileset metatile-attribute tables, for each metatile's behavior.
+        # MapLayout.primaryTileset (+0x10) / secondaryTileset (+0x14); each
+        # Tileset's metatileAttributes is at +0x14 (FireRed puts the callback at
+        # +0x10); attributes are u32, behavior = attr & 0x1FF.
+        layout = self.emu.read_u32(Addresses.GMAPHEADER)
+        pattr = self.emu.read_u32(self.emu.read_u32(layout + 0x10) + 0x14)
+        sattr = self.emu.read_u32(self.emu.read_u32(layout + 0x14) + 0x14)
+        n1 = self.NUM_METATILES_IN_PRIMARY
+
+        def behavior(mid):
+            if mid < n1:
+                return self.emu.read_u32(pattr + mid * 4) & 0x1FF
+            return self.emu.read_u32(sattr + (mid - n1) * 4) & 0x1FF
+
         off = Addresses.MAP_OFFSET
         walkable = set()
+        beh_cache = {}
         for gy in range(ysize):
             row = mapptr + gy * xsize * 2
             for gx in range(xsize):
                 entry = self.emu.read_u16(row + gx * 2)
-                if (entry & Addresses.MAPGRID_COLLISION_MASK) == 0:
+                if entry & Addresses.MAPGRID_COLLISION_MASK:
+                    continue
+                mid = entry & 0x03FF
+                beh = beh_cache.get(mid)
+                if beh is None:
+                    beh = beh_cache[mid] = behavior(mid)
+                if beh not in self.IMPASSABLE_BEHAVIORS:
                     walkable.add((gx - off, gy - off))
         return walkable, xsize, ysize
 

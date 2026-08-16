@@ -81,6 +81,12 @@ def _episode(seed, steps, config, q):
             # No plan (fully explored dead-end, or off-grid): nudge to unstick.
             h.emulator.press("up", hold_frames=cfg.emulator.action_hold_frames,
                              release_frames=cfg.emulator.action_release_frames)
+        # Let the walk animation finish before reading position. A tile step
+        # updates the position ~16 frames after the walk starts; press is only
+        # 18 frames, so without a settle the move has not registered and the
+        # planner mis-reads a passable tile as blocked, then routes into walls.
+        # This timing artifact - not any ledge - was the forest stall.
+        h.emulator.step(20)
         prev = h.state_reader.read()
         if i % HEARTBEAT_EVERY == 0:
             q.put(("heartbeat", seed, i))
