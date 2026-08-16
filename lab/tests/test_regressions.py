@@ -819,6 +819,69 @@ def test_progression_reward_ignores_non_progression_maps():
     assert h._progression_bonus(route2, forest) == 1.0   # frontier intact
 
 
+# --------------------------------------------------------------------------
+# frontier.py - the exploration planner
+# --------------------------------------------------------------------------
+
+def test_bfs_first_step_takes_the_shortest_route():
+    from tesserack.frontier import bfs_first_step
+    walk = {(x, 0) for x in range(4)} | {(0, y) for y in range(3)}
+    assert bfs_first_step(walk, (0, 0), {(3, 0)}) == "right"
+    assert bfs_first_step(walk, (0, 0), {(0, 2)}) == "down"
+
+
+def test_bfs_first_step_none_when_unreachable_or_already_there():
+    from tesserack.frontier import bfs_first_step
+    walk = {(0, 0), (2, 0)}                      # gap at (1,0)
+    assert bfs_first_step(walk, (0, 0), {(2, 0)}) is None
+    assert bfs_first_step(walk, (0, 0), {(0, 0)}) is None
+
+
+def test_tile_frontier_is_the_boundary_of_where_we_have_stepped():
+    from tesserack.frontier import tile_frontier
+    walk = {(0, 0), (1, 0), (2, 0)}
+    assert tile_frontier(walk, {(0, 0)}) == {(1, 0)}
+    assert tile_frontier(walk, {(0, 0), (1, 0), (2, 0)}) == set()   # all visited
+
+
+class _FakePlanReader:
+    def __init__(self, walkable, warps=(), conns=()):
+        self._w, self._warps, self._conns = walkable, list(warps), list(conns)
+
+    def read_walkable_grid(self):
+        return (self._w, 0, 0)
+
+    def read_warps(self):
+        return self._warps
+
+    def read_connections(self):
+        return self._conns
+
+
+def test_frontier_planner_paths_toward_the_forward_gate():
+    """On Route 2 a warp leads to the forward target's map; the planner should
+    BFS straight for that warp tile."""
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    forest = p._name_to_map["VIRIDIAN FOREST"]
+    route2 = p._name_to_map["ROUTE 2"]
+    walk = {(x, 0) for x in range(4)}
+    reader = _FakePlanReader(walk, warps=[(forest[0], forest[1], 3, 0)])
+    st = _state(x=0, y=0, bank=route2[0], num=route2[1])
+    assert p.act(st, reader) == "right"
+
+
+def test_frontier_planner_falls_back_to_tile_exploration():
+    """With no gates, it heads for a tile frontier rather than freezing."""
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    route2 = p._name_to_map["ROUTE 2"]
+    walk = {(x, 0) for x in range(4)}
+    reader = _FakePlanReader(walk, warps=[])
+    st = _state(x=1, y=0, bank=route2[0], num=route2[1])
+    assert p.act(st, reader) in ("left", "right")
+
+
 if __name__ == "__main__":
     fns = [(n, f) for n, f in sorted(globals().items())
            if n.startswith("test_") and callable(f)]

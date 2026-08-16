@@ -512,6 +512,34 @@ class StateReader:
                     out.append(1.0)  # off-map counts as a wall
         return tuple(out)
 
+    def read_walkable_grid(self):
+        """The WHOLE current map's walkability from VMap, for a planner that
+        paths over it (not just the local patch the policy encodes).
+
+        Returns (walkable, xsize, ysize) where `walkable` is a set of (x, y) in
+        the player's own map coordinates (same frame as player_x/y and warp
+        tiles) whose collision bits are clear. The map buffer carries a border
+        (MAP_OFFSET), so map coord x maps to buffer column x + off. The grid is
+        static per map, so callers cache it by (bank, num). None if the VMap
+        layout looks unloaded (same gate as the local patch).
+        """
+        xsize = self.emu.read_u32(Addresses.VMAP)
+        ysize = self.emu.read_u32(Addresses.VMAP + 4)
+        mapptr = self.emu.read_u32(Addresses.VMAP + 8)
+        if not (1 <= xsize <= 1000 and 1 <= ysize <= 1000):
+            return None
+        if not (0x02000000 <= mapptr < 0x02040000):
+            return None
+        off = Addresses.MAP_OFFSET
+        walkable = set()
+        for gy in range(ysize):
+            row = mapptr + gy * xsize * 2
+            for gx in range(xsize):
+                entry = self.emu.read_u16(row + gx * 2)
+                if (entry & Addresses.MAPGRID_COLLISION_MASK) == 0:
+                    walkable.add((gx - off, gy - off))
+        return walkable, xsize, ysize
+
     def read_connections(self) -> list:
         """Current map's overworld connections: [(direction, bank, num), ...].
 
