@@ -3,6 +3,7 @@ runs/*.json
 runs/*.npz
 runs/*.jsonl
 runs/*.state
+runs/*.gif
 !runs/.gitkeep
 
 # Virtual environment
