@@ -139,6 +139,15 @@ class ExperimentConfig:
     # compiled-guide reward thesis, so it is opt-in and kept small.
     novelty_reward: float = 0.0
 
+    # Bonus paid ONCE each time the agent reaches a new FURTHEST progression map
+    # (a CHECKPOINTS entry with a map_visited condition). Unlike novelty_reward,
+    # which pays for any unvisited tile and so can be farmed by local wandering,
+    # this pays only for forward map progress, so it rewards getting THROUGH the
+    # game rather than exploring one area thoroughly. 0.0 = off. Kept larger than
+    # novelty_reward so reaching a new area dominates farming the current one.
+    # Pairs with use_goal_bearing (the perception half: a bearing to the target).
+    progression_reward: float = 0.0
+
     # Auto-flee wild battles. Directional input in a battle drives the menu,
     # not the player, so an unattended agent otherwise sits in encounters
     # collecting stuck penalties. Trainer/Safari battles are never auto-fled.
@@ -209,6 +218,7 @@ class ExperimentConfig:
             auto_escape_battles=data.get("auto_escape_battles", True),
             catch_when_rewarded=data.get("catch_when_rewarded", True),
             novelty_reward=data.get("novelty_reward", 0.0),
+            progression_reward=data.get("progression_reward", 0.0),
             watch_fps=data.get("watch_fps", 0),
             watch_speed=data.get("watch_speed", 1.0),
             emulator=EmulatorConfig(**strip_notes(data.get("emulator", {}))),

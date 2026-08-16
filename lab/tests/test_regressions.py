@@ -23,9 +23,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tesserack.config import UnitTestRewardsConfig
+from tesserack.config import UnitTestRewardsConfig, CHECKPOINTS
+from tesserack.harness import Harness
 from tesserack.policy import Experience, PolicyNetwork
-from tesserack.state import GameState, Pokemon
+from tesserack.state import GameState, Pokemon, MAP_NAMES
 from tesserack.unit_tests import (
     LOCATION_ALIASES,
     LOCATION_CLASSES,
@@ -672,6 +673,82 @@ def test_value_baseline_off_leaves_the_value_head_untouched():
         net.train_step(32)
     assert np.array_equal(net.w_v, w_v0) and net.b_v == b_v0, \
         "value head must be untouched when the baseline is off"
+
+
+# --------------------------------------------------------------------------
+# harness.py - forward goal-bearing target and the progression reward
+# --------------------------------------------------------------------------
+
+def _bare_harness(progression_reward=1.0):
+    """A Harness with only the fields the bearing/progression logic touches -
+    no emulator, no policy - mirroring what __init__ builds for those."""
+    h = Harness.__new__(Harness)
+    h._name_to_map = {name: bn for bn, name in MAP_NAMES.items()}
+    h._maps_seen = set()
+    h._progression_reward = progression_reward
+    h._progress_map_idx = {
+        h._name_to_map[cp["map_visited"]]: i
+        for i, cp in enumerate(CHECKPOINTS)
+        if cp.get("map_visited") in h._name_to_map
+    }
+    h._max_progress_idx = None
+    return h
+
+
+def test_bearing_target_points_forward_not_backward():
+    """The refuted bug: CHECKPOINTS lists Viridian City (cp2) before Route 2
+    (cp3), so "first checkpoint map not yet seen" aimed BACKWARD at Viridian
+    City from the Route-2 start. The forward rule anchors to the furthest map
+    already reached and targets the NEXT one - Viridian Forest."""
+    h = _bare_harness()
+    h._maps_seen = {h._name_to_map["ROUTE 2"]}
+    assert h._bearing_target() == h._name_to_map["VIRIDIAN FOREST"]
+    assert h._bearing_target() != h._name_to_map["VIRIDIAN CITY"]
+
+
+def test_bearing_target_at_run_start_is_the_first_progression_map():
+    """With nothing seen (frontier behind everything) the target is the first
+    progression map, so a Pallet-Town start still aims forward at Viridian."""
+    h = _bare_harness()
+    assert h._bearing_target() == h._name_to_map["VIRIDIAN CITY"]
+
+
+def test_bearing_target_none_once_every_progression_map_is_seen():
+    h = _bare_harness()
+    h._maps_seen = {bn for bn in h._progress_map_idx}
+    assert h._bearing_target() is None
+
+
+def test_progression_reward_fires_once_per_new_forward_map():
+    """Pays only for advancing the frontier: not the start map, not a re-entry,
+    not a backtrack to an earlier map - and again when it pushes past."""
+    h = _bare_harness(progression_reward=1.0)
+    route2 = h._name_to_map["ROUTE 2"]
+    forest = h._name_to_map["VIRIDIAN FOREST"]
+    pewter = h._name_to_map["PEWTER CITY"]
+    vcity = h._name_to_map["VIRIDIAN CITY"]
+    assert h._progression_bonus(route2, route2) == 0.0   # start seeds the mark
+    assert h._progression_bonus(route2, forest) == 1.0   # forward: pays
+    assert h._progression_bonus(forest, forest) == 0.0   # re-entry: no repeat
+    assert h._progression_bonus(forest, vcity) == 0.0    # backtrack: nothing
+    assert h._progression_bonus(vcity, pewter) == 1.0    # further forward: pays
+
+
+def test_progression_reward_off_pays_nothing():
+    h = _bare_harness(progression_reward=0.0)
+    assert h._progression_bonus(h._name_to_map["ROUTE 2"],
+                                h._name_to_map["VIRIDIAN FOREST"]) == 0.0
+
+
+def test_progression_reward_ignores_non_progression_maps():
+    """A map with no checkpoint (e.g. a random route) never pays and never
+    advances the frontier."""
+    h = _bare_harness(progression_reward=1.0)
+    route2 = h._name_to_map["ROUTE 2"]
+    forest = h._name_to_map["VIRIDIAN FOREST"]
+    non_cp = (7, 99)   # not a progression map
+    assert h._progression_bonus(route2, non_cp) == 0.0
+    assert h._progression_bonus(route2, forest) == 1.0   # frontier intact
 
 
 if __name__ == "__main__":

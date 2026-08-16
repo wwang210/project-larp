@@ -74,6 +74,18 @@ class Harness:
         # Maps (bank,num) the agent has stood on this run - used to pick the
         # bearing target, since workers do not run _check_checkpoint.
         self._maps_seen: set = set()
+        # Progression reward: pay once per new FURTHEST progression map. Maps are
+        # ordered by their CHECKPOINTS index; the furthest reached is a high-
+        # water mark seeded lazily from the START map (None until the first
+        # env_step) so the starting map never scores as progress. A fresh
+        # Harness per run/worker resets it - there is no shared episode reset.
+        self._progression_reward = getattr(self.config, "progression_reward", 0.0)
+        self._progress_map_idx = {
+            self._name_to_map[cp["map_visited"]]: i
+            for i, cp in enumerate(CHECKPOINTS)
+            if cp.get("map_visited") in self._name_to_map
+        }
+        self._max_progress_idx: Optional[int] = None
         # Most recent training loss, attached to the reward window so the
         # learning curve and the loss curve line up on the same axis.
         self._last_loss: float | None = None
@@ -543,18 +555,46 @@ class Harness:
         )
 
     def _bearing_target(self):
-        """(bank, num) of the next checkpoint map the agent has NOT stood on
-        this run, else None. Keyed on maps-seen rather than _reached_checkpoints
-        because the vectorized workers never run _check_checkpoint - the target
-        is simply the next progression map not yet reached."""
-        for cp in CHECKPOINTS:
-            name = cp.get("map_visited")
-            if not name:
-                continue
-            bn = self._name_to_map.get(name)
-            if bn and bn not in self._maps_seen:
+        """(bank, num) of the next FORWARD progression map: the first checkpoint
+        map, in CHECKPOINTS order, that comes AFTER the furthest one the agent
+        has already stood on this run. Keyed on maps-seen (not
+        _reached_checkpoints) because vectorized workers never run
+        _check_checkpoint.
+
+        Ordering by progress is what keeps the target ahead. The old rule -
+        "first checkpoint map not yet seen" - aimed BACKWARD from a mid-game
+        start: CHECKPOINTS lists Viridian City (cp2) before Route 2 (cp3), so
+        from the Route-2 start (Route 2 seen, Viridian City not) it pointed
+        south to Viridian City and fought the exploration reward. Anchoring to
+        the furthest map already reached skips everything behind the agent."""
+        map_cps = [(i, self._name_to_map.get(cp["map_visited"]))
+                   for i, cp in enumerate(CHECKPOINTS) if cp.get("map_visited")]
+        frontier = -1
+        for i, bn in map_cps:
+            if bn is not None and bn in self._maps_seen:
+                frontier = i
+        for i, bn in map_cps:
+            if i > frontier and bn is not None and bn not in self._maps_seen:
                 return bn
         return None
+
+    def _progression_bonus(self, start_bn, new_bn) -> float:
+        """Bonus for entering `new_bn` when it is a NEW furthest progression map.
+
+        The high-water mark is seeded from `start_bn` on the first call, so the
+        starting map never scores; thereafter it advances only forward, so
+        backtracking to an earlier progression map (or re-entering the furthest
+        one) pays nothing. Mutates the mark. 0.0 when the reward is off, `new_bn`
+        is not a progression map, or it is not past the frontier."""
+        if self._progression_reward <= 0:
+            return 0.0
+        if self._max_progress_idx is None:
+            self._max_progress_idx = self._progress_map_idx.get(start_bn, -1)
+        idx = self._progress_map_idx.get(new_bn)
+        if idx is not None and idx > self._max_progress_idx:
+            self._max_progress_idx = idx
+            return self._progression_reward
+        return 0.0
 
     def _annotate_bearing(self, state: GameState):
         """Update the connectivity graph from the current map's connections and
@@ -696,6 +736,14 @@ class Harness:
         # by design; see novelty_reward). Counted in the training signal but not
         # in the unit-test breakdown, so eval still measures guide reward only.
         reward += novelty
+
+        # Progression bonus: pay once for reaching a new FURTHEST progression
+        # map, so the signal rewards getting THROUGH the game rather than
+        # farming local novelty.
+        reward += self._progression_bonus(
+            (reward_prev.map_bank, reward_prev.map_num),
+            (new_state.map_bank, new_state.map_num),
+        )
 
         # Build experience (caller decides whether to store or ship it)
         new_state_enc = self.policy.encode_state(new_state)

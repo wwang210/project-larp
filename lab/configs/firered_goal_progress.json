@@ -1,0 +1,58 @@
+{
+  "name": "firered_goal_progress",
+  "description": "Adopted memory config + FORWARD goal-bearing perception and a progression reward. Attacks the measured gap: the +242.9 policies score high local-novelty reward but do not navigate forward better than random. progression_reward pays for reaching a new furthest progression map; use_goal_bearing feeds a unit step toward the next forward map (target fixed to be forward-aware). See docs/FIRERED.md.",
+  "agent_mode": "pure_rl",
+  "reward_mode": "unit_tests",
+  "seed": 42,
+  "max_steps": 30000,
+  "target_checkpoint": 0,
+  "auto_escape_battles": true,
+  "novelty_reward": 0.1,
+  "progression_reward": 1.0,
+  "emulator": {
+    "rom_path": "roms/Pokemon - FireRed.gba",
+    "headless": true,
+    "speed": 0,
+    "save_state_path": "data/firered_start.state",
+    "frame_skip": 0,
+    "action_hold_frames": 16,
+    "action_release_frames": 2
+  },
+  "llm": {
+    "enabled": false
+  },
+  "task": {
+    "enabled": false
+  },
+  "policy": {
+    "task_dim": 32,
+    "hidden_dim": 128,
+    "learning_rate": 0.001,
+    "epsilon_start": 0.3,
+    "epsilon_end": 0.05,
+    "epsilon_decay": 0.995,
+    "train_every": 100,
+    "batch_size": 32,
+    "ignore_task": true,
+    "exclude_menu_actions": true,
+    "state_dim": 128,
+    "use_value_baseline": true,
+    "use_collision_grid": true,
+    "use_visited_grid": true,
+    "use_goal_bearing": true
+  },
+  "unit_tests": {
+    "enabled": true,
+    "bundles_path": "data/test-bundles.json",
+    "enable_tier1": true,
+    "enable_tier2": true,
+    "enable_tier3": true,
+    "enable_penalties": true,
+    "tier1_weight": 1.0,
+    "tier2_weight": 1.0,
+    "tier3_weight": 1.0,
+    "penalty_weight": 1.0,
+    "use_once_constraints": true,
+    "reward_decay": 0.0
+  }
+}
