@@ -4,6 +4,7 @@ runs/*.npz
 runs/*.jsonl
 runs/*.state
 runs/*.gif
+runs/*.log
 !runs/.gitkeep
 
 # Virtual environment
