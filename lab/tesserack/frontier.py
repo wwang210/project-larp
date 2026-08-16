@@ -238,15 +238,27 @@ class FrontierPlanner:
             action = bfs_first_step(nav, (px, py), goals, blocked_here)
             if action is not None:
                 break
-            # Step THROUGH a goal warp we have arrived on: a warp does not
-            # teleport until you press into it once more (the doorway walk-in,
-            # verified on the Route 2 -> forest gate). Repeat the walk-in dir.
-            if (px, py) in goals and (px, py) in warp_tiles and self._last_dir:
-                for name, step in DIRS.items():
-                    if step == self._last_dir:
-                        action, step_through = name, True
-                        break
-                if action is not None:
+            # Step THROUGH a goal warp we have arrived on. A warp does not
+            # teleport until you press INTO the door, and the door leads off the
+            # walkable map (a building edge / map boundary), so press toward a
+            # neighbour that is not walkable. Repeating the approach direction is
+            # wrong when we arrived along a ROW of warp tiles (e.g. the forest
+            # south gate spans 3 tiles): walking sideways across them never
+            # triggers the warp - you must step down into the gate.
+            if (px, py) in goals and (px, py) in warp_tiles:
+                door = None
+                for name, (dx, dy) in DIRS.items():
+                    if (px + dx, py + dy) not in walkable:
+                        door = name
+                        if self._last_dir == (dx, dy):
+                            break            # prefer the door we're facing
+                if door is None and self._last_dir:
+                    for name, step in DIRS.items():
+                        if step == self._last_dir:
+                            door = name
+                            break
+                if door is not None:
+                    action, step_through = door, True
                     break
 
         # Last resort: no goal is reachable (boxed in by one-way ledges the

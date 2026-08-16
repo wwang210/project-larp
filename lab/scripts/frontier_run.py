@@ -62,32 +62,62 @@ def _episode(seed, steps, config, q):
     planner = FrontierPlanner()
     q.put(("start", seed))
 
+    def act_and_settle(action):
+        """Press `action`, then POLL until the move registers or a frame budget
+        elapses, returning the settled state. A tile step updates the player's
+        RAM position ~16 frames after the walk starts, and that lag VARIES, so a
+        fixed settle occasionally reads the pre-move tile - which the planner
+        then learns as a false wall (the forest stall). Polling returns as soon
+        as the position actually changes, making move-detection reliable."""
+        before = (prev.player_x, prev.player_y)
+        h.emulator.press(action, hold_frames=cfg.emulator.action_hold_frames,
+                         release_frames=cfg.emulator.action_release_frames,
+                         frame_skip=cfg.emulator.frame_skip)
+        s = h.state_reader.read()
+        for _ in range(6):                      # up to ~48 extra frames
+            if (s.player_x, s.player_y) != before:
+                break
+            h.emulator.step(8)
+            s = h.state_reader.read()
+        return s
+
+    def tap_a():
+        """Advance a battle turn or a dialog box, then let it animate."""
+        h.emulator.press("a", hold_frames=cfg.emulator.action_hold_frames,
+                         release_frames=cfg.emulator.action_release_frames)
+        h.emulator.step(24)
+        return h.state_reader.read()
+
     seen = set()
     prev = h.state_reader.read()
-    nudges = {"up": 0}
+    stuck = 0
     for i in range(steps):
-        if h._handle_battle(prev):
+        if h._handle_battle(prev):          # wild battles: auto-flee
             prev = h.state_reader.read()
+        # Trainer battles cannot be fled (bug catchers fill the forest); mash A
+        # to fight with the lead's first move - enough to beat weak trainers -
+        # and to clear the "X fainted / defeated" dialogs that follow. Without
+        # this the planner freezes on the first dialog, since it only ever
+        # presses directions. This, not the walkability, is the forest wall.
+        if prev.in_battle:
+            prev = tap_a()
+            stuck = 0
+            continue
         if prev.map_name not in seen:
             seen.add(prev.map_name)
             q.put(("map", seed, i, prev.map_name))
         action = planner.act(prev, h.state_reader)
-        if action:
-            h.emulator.press(action,
-                             hold_frames=cfg.emulator.action_hold_frames,
-                             release_frames=cfg.emulator.action_release_frames,
-                             frame_skip=cfg.emulator.frame_skip)
+        nxt = act_and_settle(action or "up")
+        # If frozen in place for a while off-battle, a dialog (sign, post-battle
+        # text, trainer exclamation) is probably up - tap A to dismiss it.
+        if (nxt.player_x, nxt.player_y) == (prev.player_x, prev.player_y):
+            stuck += 1
+            if stuck >= 4:
+                nxt = tap_a()
+                stuck = 0
         else:
-            # No plan (fully explored dead-end, or off-grid): nudge to unstick.
-            h.emulator.press("up", hold_frames=cfg.emulator.action_hold_frames,
-                             release_frames=cfg.emulator.action_release_frames)
-        # Let the walk animation finish before reading position. A tile step
-        # updates the position ~16 frames after the walk starts; press is only
-        # 18 frames, so without a settle the move has not registered and the
-        # planner mis-reads a passable tile as blocked, then routes into walls.
-        # This timing artifact - not any ledge - was the forest stall.
-        h.emulator.step(20)
-        prev = h.state_reader.read()
+            stuck = 0
+        prev = nxt
         if i % HEARTBEAT_EVERY == 0:
             q.put(("heartbeat", seed, i))
     q.put(("done", seed, {"maps": len(seen)}))
