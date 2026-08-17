@@ -91,10 +91,26 @@ class FrontierPlanner:
         self._prev = None                # (map, xy, action, was_stepthrough) last step
         self._stall_key = None           # (map,x,y,action) currently stalling on
         self._stall_count = 0            # consecutive no-move presses of it
+        self._explicit_target = None     # (bank, num) override, e.g. an LLM navigate task
+
+    def set_target(self, bank: int, num: int):
+        """Override the checkpoint-derived forward target with an explicit
+        destination map - e.g. an LLM-issued `navigate` task names a place, not
+        "whatever's forward on the checkpoint ladder". Persists across steps
+        until the map is reached or a new target is set; `act()` clears it once
+        that map is entered, so the planner reverts to forward-checkpoint
+        exploration afterward unless the caller sets a new one."""
+        self._explicit_target = (bank, num)
+
+    def clear_target(self):
+        self._explicit_target = None
 
     def _forward_target(self):
-        """(bank, num) of the next progression map after the furthest reached -
-        the same forward-aware rule the goal-bearing uses."""
+        """(bank, num) of the current goal: an explicit override if set, else
+        the next progression map after the furthest reached - the same
+        forward-aware rule the goal-bearing uses."""
+        if self._explicit_target is not None:
+            return self._explicit_target
         map_cps = [(i, self._name_to_map.get(cp["map_visited"]))
                    for i, cp in enumerate(CHECKPOINTS) if cp.get("map_visited")]
         frontier = -1
@@ -189,6 +205,12 @@ class FrontierPlanner:
         px, py = state.player_x, state.player_y
         self._maps_seen.add(cur)
         self._visited.add((cur[0], cur[1], px, py))
+        # An explicit target is reached once we stand on its map; clear it so a
+        # stale target doesn't linger and pull the planner back after the
+        # caller moves on to a different task (checkpoint-forward exploration
+        # resumes automatically since _forward_target falls through when unset).
+        if self._explicit_target is not None and cur == self._explicit_target:
+            self._explicit_target = None
         # Remember the last direction we actually moved, so we can keep walking
         # into a doorway even on the second press where the tile does not change.
         if self._prev_xy is not None and self._prev_xy != (px, py):

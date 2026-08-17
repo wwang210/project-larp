@@ -12,6 +12,7 @@ from collections import deque
 from .emulator import Emulator
 from .state import StateReader, GameState, MAP_NAMES, Addresses
 from .tasks import Task, TaskType, TaskStatus, TaskChecker, parse_task
+from .frontier import FrontierPlanner
 from .llm import Planner, OllamaBackend, OpenAIBackend, LlamaCppBackend, LLMConfig
 from .policy import PolicyNetwork, Experience, ACTION_TO_IDX
 from .metrics import MetricsLogger
@@ -91,6 +92,14 @@ class Harness:
         self._last_loss: float | None = None
         self.current_task: Optional[Task] = None
         self.replan_count = 0
+        # Guide bridge: NAVIGATE tasks (hierarchical_llm) are driven by the
+        # FrontierPlanner rather than the RL policy - measured this session, the
+        # trained policy does not reliably navigate even to reward-adjacent
+        # targets, while RAM-grounded BFS does. Lazy singleton so it keeps its
+        # learned map graph / blocked-tile knowledge across tasks in one run.
+        # See _navigate_step.
+        self._nav_planner: Optional[FrontierPlanner] = None
+        self._nav_stuck_steps = 0
 
     def _init_seeds(self):
         """Initialize random seeds for reproducibility."""
@@ -396,6 +405,90 @@ class Harness:
             if self.server:
                 self.server.send_llm_response(response, None)
 
+    def _resolve_task_map(self, task: Task) -> Optional[tuple]:
+        """(bank, num) for a NAVIGATE task's free-text target, via the same
+        location table TaskChecker uses to verify completion (all 425 verified
+        map names), so "does this resolve" and "did we arrive" agree. None if
+        the LLM named something not in that table (a building room, a vague
+        phrase) - the caller then falls back to the RL policy."""
+        val = self.task_checker.location_map.get(task.target.lower())
+        if val is None:
+            return None
+        return (val >> 8, val & 0xFF)
+
+    def _navigate_step(self, state: GameState, target: tuple) -> GameState:
+        """One step of RAM-grounded, planner-driven navigation toward `target`.
+
+        The LLM decides WHAT to do (the task); this decides HOW to walk there,
+        via the FrontierPlanner's BFS over the RAM collision grid - measured
+        this session, the trained RL policy does not reliably navigate even to
+        reward-adjacent targets, while RAM-grounded planning does.
+
+        Trainer battles and dialogs are the two things a directions-only
+        planner cannot get past on its own (found traversing Viridian Forest
+        this session - a battle ending in "X fainted...(A)" froze it), so both
+        are handled here by mashing A instead of pathing.
+        """
+        if self._nav_planner is None:
+            self._nav_planner = FrontierPlanner()
+        self._nav_planner.set_target(*target)
+
+        if state.in_battle:
+            # Wild encounters are already fled/caught by the caller's
+            # _handle_battle before this runs; in-battle here means a trainer
+            # (or Safari) battle that cannot be fled - fight it out.
+            self.emulator.press(
+                "a",
+                hold_frames=self.config.emulator.action_hold_frames,
+                release_frames=self.config.emulator.action_release_frames,
+            )
+            self.emulator.step(24)
+            self._nav_stuck_steps = 0
+            return self.state_reader.read()
+
+        action = self._nav_planner.act(state, self.state_reader)
+        before = (state.player_x, state.player_y)
+        if action:
+            self.emulator.press(
+                action,
+                hold_frames=self.config.emulator.action_hold_frames,
+                release_frames=self.config.emulator.action_release_frames,
+                frame_skip=self.config.emulator.frame_skip,
+            )
+        else:
+            self.emulator.step(self.config.emulator.frame_skip or 4)
+
+        # Poll for the move to register before reading further. A tile step
+        # updates position ~16 frames after a press, and that lag varies; a
+        # fixed-delay read occasionally sees the pre-move tile and the planner
+        # learns a false wall from it - measured this session as the actual
+        # cause of the Viridian Forest stall, not a RAM gap.
+        new_state = self.state_reader.read()
+        for _ in range(6):
+            if (new_state.player_x, new_state.player_y) != before or new_state.in_battle:
+                break
+            self.emulator.step(8)
+            new_state = self.state_reader.read()
+
+        # Stuck off-battle for several steps running is almost certainly a
+        # dialog (a sign, "X fainted" post-battle text) that no direction press
+        # can dismiss. Tap A to clear it and let the planner resume next step.
+        if (new_state.player_x, new_state.player_y) == before and not new_state.in_battle:
+            self._nav_stuck_steps += 1
+            if self._nav_stuck_steps >= 4:
+                self.emulator.press(
+                    "a",
+                    hold_frames=self.config.emulator.action_hold_frames,
+                    release_frames=self.config.emulator.action_release_frames,
+                )
+                self.emulator.step(24)
+                self._nav_stuck_steps = 0
+                new_state = self.state_reader.read()
+        else:
+            self._nav_stuck_steps = 0
+
+        return new_state
+
     def _execute_task_step(self, state: GameState):
         """Execute one step of the current task."""
         task = self.current_task
@@ -469,31 +562,45 @@ class Harness:
         if self._handle_battle(state):
             state = self.state_reader.read()
 
-        # Get action from policy network
-        action = self.policy.select_action(
-            state, task, self.epsilon, exclude=self._excluded_actions
-        )
-
-        # Store experience (before action)
-        state_enc = self.policy.encode_state(state)
-        task_enc = self.policy.encode_task(task)
-
-        # Execute action. This used to call press() bare, ignoring the
-        # configured frame counts - at the 8-frame default a direction change
-        # only turns the character, so LLM navigate tasks burned their whole
-        # budget without the player moving.
-        if action != "none":
-            self.emulator.press(
-                action,
-                hold_frames=self.config.emulator.action_hold_frames,
-                release_frames=self.config.emulator.action_release_frames,
-                frame_skip=self.config.emulator.frame_skip,
-            )
+        # NAVIGATE tasks whose target resolves to a known map are driven by
+        # the frontier planner, not the RL policy - see _navigate_step. No
+        # experience is stored for these steps: the action was not sampled
+        # from the policy's own distribution, so training on it would bias
+        # REINFORCE off-policy. Every other task type (catch/train/battle/buy/
+        # use_item/talk), and any navigate target the planner can't resolve
+        # (a room name, a vague phrase), still runs through the policy exactly
+        # as before.
+        nav_target = (self._resolve_task_map(task)
+                     if task.type == TaskType.NAVIGATE else None)
+        if nav_target is not None:
+            new_state = self._navigate_step(state, nav_target)
+            action = "none"       # only used for the `moved` log line below
+            state_enc = task_enc = None
         else:
-            self.emulator.step(self.config.emulator.frame_skip or 4)
+            # Get action from policy network
+            action = self.policy.select_action(
+                state, task, self.epsilon, exclude=self._excluded_actions
+            )
 
-        # Get new state and compute reward
-        new_state = self.state_reader.read()
+            # Store experience (before action)
+            state_enc = self.policy.encode_state(state)
+            task_enc = self.policy.encode_task(task)
+
+            # Execute action. This used to call press() bare, ignoring the
+            # configured frame counts - at the 8-frame default a direction
+            # change only turns the character, so navigate tasks burned their
+            # whole budget without the player moving.
+            if action != "none":
+                self.emulator.press(
+                    action,
+                    hold_frames=self.config.emulator.action_hold_frames,
+                    release_frames=self.config.emulator.action_release_frames,
+                    frame_skip=self.config.emulator.frame_skip,
+                )
+            else:
+                self.emulator.step(self.config.emulator.frame_skip or 4)
+            new_state = self.state_reader.read()
+
         breakdown, fired = None, []
         reward = 0.0
         # Honour reward_mode here too; previously this path only ever applied
@@ -504,17 +611,18 @@ class Harness:
         if self.config.reward_mode in ("shaping", "mixed"):
             reward += self._compute_reward(reward_prev, new_state, task)
 
-        # Store experience
-        new_state_enc = self.policy.encode_state(new_state)
-        exp = Experience(
-            state_encoding=state_enc,
-            task_encoding=task_enc,
-            action=ACTION_TO_IDX[action],
-            reward=reward,
-            next_state_encoding=new_state_enc,
-            done=False,
-        )
-        self.policy.store_experience(exp)
+        # Store experience - policy-chosen actions only (see above).
+        if state_enc is not None:
+            new_state_enc = self.policy.encode_state(new_state)
+            exp = Experience(
+                state_encoding=state_enc,
+                task_encoding=task_enc,
+                action=ACTION_TO_IDX[action],
+                reward=reward,
+                next_state_encoding=new_state_enc,
+                done=False,
+            )
+            self.policy.store_experience(exp)
 
         task.steps_taken += 1
         self.total_steps += 1

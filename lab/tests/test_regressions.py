@@ -27,6 +27,7 @@ from tesserack.config import UnitTestRewardsConfig, CHECKPOINTS
 from tesserack.harness import Harness
 from tesserack.policy import Experience, PolicyNetwork
 from tesserack.state import GameState, Pokemon, MAP_NAMES
+from tesserack.tasks import Task, TaskType, TaskChecker
 from tesserack.unit_tests import (
     LOCATION_ALIASES,
     LOCATION_CLASSES,
@@ -880,6 +881,78 @@ def test_frontier_planner_falls_back_to_tile_exploration():
     reader = _FakePlanReader(walk, warps=[])
     st = _state(x=1, y=0, bank=route2[0], num=route2[1])
     assert p.act(st, reader) in ("left", "right")
+
+
+def test_frontier_planner_explicit_target_overrides_checkpoint_forward():
+    """set_target is how the guide bridge points the planner at an LLM-issued
+    navigate task's destination, which need not be the next checkpoint map."""
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    route2 = p._name_to_map["ROUTE 2"]
+    cerulean = p._name_to_map["CERULEAN CITY"]     # far past the next checkpoint
+    p.set_target(*cerulean)
+    assert p._forward_target() == cerulean
+    walk = {(x, 0) for x in range(4)}
+    reader = _FakePlanReader(walk, warps=[(cerulean[0], cerulean[1], 3, 0)])
+    st = _state(x=0, y=0, bank=route2[0], num=route2[1])
+    assert p.act(st, reader) == "right"
+
+
+def test_frontier_planner_clears_explicit_target_on_arrival():
+    """Once the player stands on the explicit target's map, it clears - the
+    planner reverts to forward-checkpoint exploration rather than staying
+    pinned to a task that is already done."""
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    forest = p._name_to_map["VIRIDIAN FOREST"]
+    p.set_target(*forest)
+    reader = _FakePlanReader({(0, 0)}, warps=[])
+    st = _state(x=0, y=0, bank=forest[0], num=forest[1])
+    p.act(st, reader)
+    assert p._explicit_target is None
+
+
+def test_frontier_planner_clear_target_reverts_to_checkpoint_forward():
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    cerulean = p._name_to_map["CERULEAN CITY"]
+    p.set_target(*cerulean)
+    p.clear_target()
+    assert p._forward_target() == p._name_to_map["VIRIDIAN CITY"]  # first checkpoint
+
+
+# --------------------------------------------------------------------------
+# harness.py - the guide bridge: LLM navigate tasks resolved to the planner
+# --------------------------------------------------------------------------
+
+def _bare_harness_with_checker():
+    """A Harness with only task_checker wired - what _resolve_task_map touches.
+    No emulator, no policy, no LLM."""
+    h = Harness.__new__(Harness)
+    h.task_checker = TaskChecker()
+    return h
+
+
+def test_resolve_task_map_finds_a_known_location():
+    h = _bare_harness_with_checker()
+    task = Task(type=TaskType.NAVIGATE, target="Pewter City")
+    bank, num = h._resolve_task_map(task)
+    assert MAP_NAMES[(bank, num)] == "PEWTER CITY"
+
+
+def test_resolve_task_map_is_case_insensitive():
+    h = _bare_harness_with_checker()
+    task = Task(type=TaskType.NAVIGATE, target="pewter city")
+    assert h._resolve_task_map(task) is not None
+
+
+def test_resolve_task_map_none_for_unknown_target():
+    """The planner falls back to the RL policy when the LLM names something not
+    in the verified 425-map table (a vague phrase, a room the guide didn't
+    name) - this is what selects that fallback."""
+    h = _bare_harness_with_checker()
+    task = Task(type=TaskType.NAVIGATE, target="the tall grass")
+    assert h._resolve_task_map(task) is None
 
 
 if __name__ == "__main__":
