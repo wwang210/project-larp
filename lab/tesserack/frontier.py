@@ -1,27 +1,40 @@
 """Frontier-based exploration planner (the poke.AI idea) over the RAM collision
-grid.
+grid, with a REGION-aware, exit-LEARNING map graph.
 
 Unlike the RL policy - which optimises a local-novelty reward and, measured
 across seeds, does not out-navigate random weights - this PLANS. Each step it
 reads the whole current-map walkability grid from VMap and BFS-paths toward a
-goal, then takes the first step of that path. The goal, in priority order:
+goal tile, then takes the first step of that path.
 
-  1. GOAL-DIRECTED: if the accumulated map graph knows a route to the next
-     forward progression map, head to the first hop's warp tile / border.
-  2. EXPLORE GATES: else head to the nearest warp tile leading to a map not yet
-     seen - warps are where map progress happens, so this discovers new maps
-     (and their warps, growing the graph) far faster than tile wandering.
-  3. EXPLORE TILES: else head to the nearest tile frontier (a walkable tile
-     adjacent to somewhere not yet stepped on) to uncover more of this map.
+The hard case is a SPLIT map: Route 2 is one map id but Viridian Forest cuts it
+into two disconnected halves - the south half borders Viridian City, the north
+half borders Pewter - and a map-level graph cannot tell them apart, so a naive
+planner loops between the forest and whichever half it re-enters. So the graph
+node is (map, REGION), where region is the connected walkable component the
+player is standing in (tesserack.frontier.connected_components). Two halves of
+Route 2 are two different nodes even though they share a map id.
 
-The map graph fills in as maps are entered, so a multi-hop gate (Route 2 -> gate
-building -> Viridian Forest) chains automatically: entering the gate reveals its
-warp to the forest, which then satisfies rule 1.
+The planner LEARNS where each exit leads, since it cannot know which region an
+exit lands in until it takes it: `_exit_dest` records `(node, exit_id) -> dest
+node` the moment a crossing is detected. That learning window is deliberately
+NARROW - "pending" is only set on the single button press that actually crosses
+the exit (standing on the warp tile pressing into the door, or stepping off a
+connection's edge), not during the many steps spent walking toward it - because
+an earlier attempt at this (see the project's own notes) set "pending" too
+early, during the whole approach, and a battle or a blocked step interrupting
+that multi-step window corrupted the learned edge into a wrong destination.
+Narrowing it to one press removes that failure mode.
 
-Navigation without hoping the policy learns it from reward. The whole map grid,
-the warp table, and the connection table all come straight from RAM (see
-StateReader.read_walkable_grid / read_warps / read_connections), so no vision or
-SLAM is needed - the advantage of a RAM-based agent over a pixel-based one.
+Exit choice, in order: an exit whose RAM-declared destination map (no learning
+needed) IS the forward target; an untried exit to a brand-new map; any other
+untried exit (to learn it); a LEARNED route whose first hop leads toward a node
+in the target map; a route back to a node that still has untried exits
+(systematic exploration); the current region's own tile frontier; and only as a
+last resort, an exit already known to lead somewhere already seen.
+
+The whole map grid, the warp table, and the connection table come straight from
+RAM (StateReader.read_walkable_grid / read_warps / read_connections), so no
+vision or SLAM is needed - the advantage of a RAM-based agent over a pixel one.
 """
 from collections import deque
 
@@ -75,135 +88,251 @@ def tile_frontier(walkable, visited_here):
     return front
 
 
+def connected_components(walkable):
+    """Map every walkable tile to a region id (the min tile of its 4-connected
+    component). Two tiles share a region iff a walkable path joins them - which
+    is exactly what distinguishes the two halves of a split map."""
+    comp = {}
+    for start in walkable:
+        if start in comp:
+            continue
+        cells = []
+        stack = [start]
+        comp[start] = start
+        while stack:
+            c = stack.pop()
+            cells.append(c)
+            for dx, dy in DIRS.values():
+                nb = (c[0] + dx, c[1] + dy)
+                if nb in walkable and nb not in comp:
+                    comp[nb] = start
+                    stack.append(nb)
+        cid = min(cells)
+        for c in cells:
+            comp[c] = cid
+    return comp
+
+
+def edge_tiles(full_walkable, region_tiles, d):
+    """Tiles in `region_tiles` that sit on the TRUE boundary of the whole map in
+    direction `d`, for a connection exit. Deliberately computed from the WHOLE
+    map's walkable set, not the region's own local extreme: a region that is
+    disconnected from the map's real edge (like Route 2's south half, which
+    never reaches the northern border Viridian Forest sits behind) must not be
+    offered a connection exit it cannot actually reach - taking the region's own
+    min/max would wrongly treat its local edge as if it were the map boundary.
+    """
+    if not full_walkable or not region_tiles or not d:
+        return set()
+    dx, dy = d
+    if dx > 0:
+        m = max(x for x, y in full_walkable)
+        return {(x, y) for x, y in region_tiles if x == m}
+    if dx < 0:
+        m = min(x for x, y in full_walkable)
+        return {(x, y) for x, y in region_tiles if x == m}
+    if dy > 0:
+        m = max(y for x, y in full_walkable)
+        return {(x, y) for x, y in region_tiles if y == m}
+    m = min(y for x, y in full_walkable)
+    return {(x, y) for x, y in region_tiles if y == m}
+
+
 class FrontierPlanner:
-    """Stateful planner: accumulates the map-connectivity graph and per-map
+    """Stateful planner: accumulates a (map, region) exit graph and per-map
     walkability, and picks an action each step. One per run (like a Harness)."""
 
     def __init__(self):
         self._name_to_map = {name: bn for bn, name in MAP_NAMES.items()}
-        self._graph = {}                 # map -> {neighbour_map: (kind, info)}
         self._grid_cache = {}            # map -> frozenset of walkable (x, y)
+        self._comp_cache = {}            # map -> {tile: region_id}
         self._visited = set()            # (bank, num, x, y) stepped on
-        self._maps_seen = set()          # (bank, num) entered
-        self._prev_xy = None             # last tile seen
-        self._last_dir = None            # last actual move dir, to walk through a door
+        self._nodes_seen = set()         # (bank, num, region) entered
+        self._node_exits = {}            # node -> set of exit_ids seen there
+        self._exit_dest = {}             # (node, exit_id) -> dest node  LEARNED
+        self._adj = {}                   # node -> {dest node: exit_id}  LEARNED
+        self._pending = None             # (node, exit_id) - set ONLY on the
+                                          # single press that crosses it
+        self._cur_node = None
+        # movement bookkeeping
+        self._prev_xy = None
+        self._last_dir = None            # last actual move dir, to walk a doorway
         self._blocked = set()            # (bank,num,x,y,action) moves that failed
-        self._prev = None                # (map, xy, action, was_stepthrough) last step
-        self._stall_key = None           # (map,x,y,action) currently stalling on
-        self._stall_count = 0            # consecutive no-move presses of it
-        self._explicit_target = None     # (bank, num) override, e.g. an LLM navigate task
+        self._prev = None                # (map, xy, action, was_stepthrough)
+        self._stall_key = None
+        self._stall_count = 0
+        self._explicit_target = None     # (bank, num) override, e.g. an LLM task
 
     def set_target(self, bank: int, num: int):
         """Override the checkpoint-derived forward target with an explicit
         destination map - e.g. an LLM-issued `navigate` task names a place, not
-        "whatever's forward on the checkpoint ladder". Persists across steps
-        until the map is reached or a new target is set; `act()` clears it once
-        that map is entered, so the planner reverts to forward-checkpoint
-        exploration afterward unless the caller sets a new one."""
+        "whatever's forward on the checkpoint ladder"."""
         self._explicit_target = (bank, num)
 
     def clear_target(self):
         self._explicit_target = None
 
+    # ---- progression target ---------------------------------------------
+    def _seen_maps(self):
+        return {(n[0], n[1]) for n in self._nodes_seen}
+
     def _forward_target(self):
         """(bank, num) of the current goal: an explicit override if set, else
-        the next progression map after the furthest reached - the same
-        forward-aware rule the goal-bearing uses."""
+        the next progression map after the furthest reached."""
         if self._explicit_target is not None:
             return self._explicit_target
+        seen = self._seen_maps()
         map_cps = [(i, self._name_to_map.get(cp["map_visited"]))
                    for i, cp in enumerate(CHECKPOINTS) if cp.get("map_visited")]
         frontier = -1
         for i, bn in map_cps:
-            if bn is not None and bn in self._maps_seen:
+            if bn is not None and bn in seen:
                 frontier = i
         for i, bn in map_cps:
-            if i > frontier and bn is not None and bn not in self._maps_seen:
+            if i > frontier and bn is not None and bn not in seen:
                 return bn
         return None
 
-    def _first_hop(self, cur, target):
-        """BFS the map graph for the route cur -> target; return (child_map,
-        (kind, info)) for the first hop, or None if no route is known yet."""
-        if target is None or cur == target:
-            return None
-        prev = {cur: None}
-        q = deque([cur])
+    # ---- regions & exits ------------------------------------------------
+    def _region(self, cmap, px, py):
+        comps = self._comp_cache.get(cmap)
+        return comps.get((px, py)) if comps else None
+
+    def _reachable_exits(self, region_tiles, walkable, warps, conns):
+        """Exits leaving the CURRENT region: (exit_id, goal_tiles, dest_map). A
+        warp exit is keyed by its DESTINATION map and its goal is every warp
+        tile in this region that reaches it - a gate is often a row of
+        interchangeable warp tiles, and committing to one specific tile can
+        land on a corner that will not open. A connection exit is keyed by its
+        compass direction and reached at the region's tiles on the map's TRUE
+        boundary that way (see edge_tiles)."""
+        exits = []
+        warp_dests = {}
+        for b, n, wx, wy in warps:
+            if (wx, wy) in region_tiles:
+                warp_dests.setdefault((b, n), set()).add((wx, wy))
+        for dmap, tiles in warp_dests.items():
+            exits.append((("W", dmap), tiles, dmap))
+        for d, b, n in conns:
+            edge = edge_tiles(walkable, region_tiles, Addresses.CONNECTION_DIR.get(d))
+            if edge:
+                exits.append((("C", d), edge, (b, n)))
+        return exits
+
+    def _has_untried(self, node):
+        return any((node, eid) not in self._exit_dest
+                   for eid in self._node_exits.get(node, ()))
+
+    def _route_to_untried(self, node):
+        """First-hop exit_id toward the nearest KNOWN node that still has an
+        untried exit, over the LEARNED node graph - turns local exploration
+        into systematic exploration: once a region's own exits are all tried,
+        go back (re-taking tried exits) to somewhere new to try."""
+        prev = {node: None}
+        q = deque([node])
+        found = None
         while q:
             nd = q.popleft()
-            if nd == target:
+            if nd != node and self._has_untried(nd):
+                found = nd
                 break
-            for nb, hop in self._graph.get(nd, {}).items():
-                if nb not in prev:
-                    prev[nb] = (nd, hop)
-                    q.append(nb)
-        if target not in prev:
+            for dest, eid in self._adj.get(nd, {}).items():
+                if dest not in prev:
+                    prev[dest] = (nd, eid)
+                    q.append(dest)
+        if found is None:
             return None
-        nd, child, hop = target, None, None
+        nd, first = found, None
         while prev[nd] is not None:
-            parent, h = prev[nd]
-            child, hop = nd, h
-            nd = parent
-        return child, hop
+            nd, first = prev[nd]
+        return first
 
-    def _goal_candidates(self, cur, walkable, warps, px, py):
-        """Goal-tile sets to try this step, best first (see the module
-        docstring). Returned as a LIST so the caller can fall to the next when a
-        route is fully blocked, rather than freezing."""
-        cands = []
+    def _route_toward_target_map(self, node, target_map):
+        """First-hop exit_id over the LEARNED graph toward any KNOWN node whose
+        map is `target_map`. Multi-hop forward progress once enough of the
+        graph has been learned (the direct-hop case in _choose_goals covers
+        the single-hop, no-learning-needed case)."""
+        if target_map is None:
+            return None
+        prev = {node: None}
+        q = deque([node])
+        found = None
+        while q:
+            nd = q.popleft()
+            if nd != node and (nd[0], nd[1]) == target_map:
+                found = nd
+                break
+            for dest, eid in self._adj.get(nd, {}).items():
+                if dest not in prev:
+                    prev[dest] = (nd, eid)
+                    q.append(dest)
+        if found is None:
+            return None
+        nd, first = found, None
+        while prev[nd] is not None:
+            nd, first = prev[nd]
+        return first
 
-        # 1. goal-directed, but only trust it for a FORWARD hop. A route to an
-        #    unseen target necessarily ends by entering it, so the useful case is
-        #    when the first hop IS the target (we border it) or leads to a map we
-        #    have not seen. If the first hop backtracks into an already-seen map,
-        #    the graph is routing us the wrong way - a single map node hides
-        #    internal splits (Route 2 is one node but the forest cuts it in two,
-        #    so "forest -> gate -> Route 2 -> Pewter" is a graph path no tile path
-        #    can follow). Fall through to exploration instead.
-        hop = self._first_hop(cur, self._forward_target())
-        if hop is not None:
-            child, (kind, info) = hop
-            if child == self._forward_target() or child not in self._maps_seen:
-                if kind == "warp":
-                    t = {(wx, wy) for b, n, wx, wy in warps
-                         if (b, n) == child and (wx, wy) in walkable}
-                else:
-                    t = self._edge_tiles(walkable,
-                                         Addresses.CONNECTION_DIR.get(info))
-                if t:
-                    cands.append(t)
+    def _choose_goals(self, node, exits, walkable, region_tiles):
+        """Ordered (exit_id | None, goal_tiles) candidates, best first (see the
+        module docstring for the priority order)."""
+        target = self._forward_target()
+        by_id = {eid: tiles for eid, tiles, _ in exits}
+        scored = []
+        for eid, tiles, dmap in exits:
+            tried = (node, eid) in self._exit_dest
+            if dmap == target:
+                pr = 0                              # direct hop to the goal
+            elif not tried:
+                pr = 1 if dmap not in self._seen_maps() else 2   # fresh ground
+            else:
+                pr = 7                              # tried, revisit only if desperate
+            scored.append((pr, eid, tiles))
 
-        # 2. explore gates: warp tiles to maps not yet seen.
-        gate = {(wx, wy) for b, n, wx, wy in warps
-                if (b, n) not in self._maps_seen and (wx, wy) in walkable}
-        if gate:
-            cands.append(gate)
+        multi = self._route_toward_target_map(node, target)
+        if multi is not None and multi in by_id:
+            scored.append((3, multi, by_id[multi]))
 
-        # 3. explore tiles: the tile frontier of this map.
-        here = {(x, y) for (b, n, x, y) in self._visited if (b, n) == cur}
+        route = self._route_to_untried(node)
+        if route is not None and route in by_id:
+            scored.append((4, route, by_id[route]))
+
+        here = {(x, y) for (b, n, x, y) in self._visited if (b, n) == node[:2]}
         front = tile_frontier(walkable, here)
         if front:
-            cands.append(front)
-        return cands
+            scored.append((5, None, front))
 
-    @staticmethod
-    def _edge_tiles(walkable, d):
-        if not walkable or not d:
-            return set()
-        dx, dy = d
-        if dx > 0:
-            m = max(x for x, y in walkable); return {(x, y) for x, y in walkable if x == m}
-        if dx < 0:
-            m = min(x for x, y in walkable); return {(x, y) for x, y in walkable if x == m}
-        if dy > 0:
-            m = max(y for x, y in walkable); return {(x, y) for x, y in walkable if y == m}
-        m = min(y for x, y in walkable); return {(x, y) for x, y in walkable if y == m}
+        scored.sort(key=lambda s: s[0])
+        return [(eid, tiles) for _, eid, tiles in scored]
 
+    def _exit_step_dir(self, exit_id, px, py, walkable):
+        """The button that actually crosses an exit we have arrived on: for a
+        connection, its compass direction (walk off the edge); for a warp, the
+        door - a neighbour off the walkable map - since walking sideways across
+        a row of warp tiles never triggers the warp."""
+        if exit_id is not None and exit_id[0] == "C":
+            d = Addresses.CONNECTION_DIR.get(exit_id[1])
+            for name, step in DIRS.items():
+                if step == d:
+                    return name
+            return None
+        door = None
+        for name, (dx, dy) in DIRS.items():
+            if (px + dx, py + dy) not in walkable:
+                door = name
+                if self._last_dir == (dx, dy):
+                    break                    # prefer the door we are facing
+        if door is None and self._last_dir:
+            for name, step in DIRS.items():
+                if step == self._last_dir:
+                    door = name
+                    break
+        return door
+
+    # ---- main step ------------------------------------------------------
     def act(self, state, state_reader):
-        """Choose an action name (or None) for the current state."""
         cur = (state.map_bank, state.map_num)
         px, py = state.player_x, state.player_y
-        self._maps_seen.add(cur)
         self._visited.add((cur[0], cur[1], px, py))
         # An explicit target is reached once we stand on its map; clear it so a
         # stale target doesn't linger and pull the planner back after the
@@ -211,21 +340,16 @@ class FrontierPlanner:
         # resumes automatically since _forward_target falls through when unset).
         if self._explicit_target is not None and cur == self._explicit_target:
             self._explicit_target = None
-        # Remember the last direction we actually moved, so we can keep walking
-        # into a doorway even on the second press where the tile does not change.
+
         if self._prev_xy is not None and self._prev_xy != (px, py):
             self._last_dir = ((px > self._prev_xy[0]) - (px < self._prev_xy[0]),
                               (py > self._prev_xy[1]) - (py < self._prev_xy[1]))
-        # Learn a blocked transition from failed moves. A single no-move is not
-        # enough: pressing a NEW direction in Gen 3 only turns the character
-        # (no step), so the first press routinely does not move even on open
-        # ground. Require TWO consecutive no-move presses of the same edge before
-        # calling it blocked - by the second press we are already facing that way,
-        # so a still-failed move is a real wall/ledge/object, not a turn.
+        # Learn a blocked transition from failed moves (two consecutive no-move
+        # presses of the same edge - the first press only turns the character).
         if self._prev is not None:
             pmap, pxy, paction, pstep = self._prev
             if paction in DIRS and pmap == cur and not pstep:
-                if pxy == (px, py):                       # did not move
+                if pxy == (px, py):
                     key = (cur, px, py, paction)
                     if key == self._stall_key:
                         self._stall_count += 1
@@ -236,65 +360,90 @@ class FrontierPlanner:
                 else:
                     self._stall_key, self._stall_count = None, 0
 
+        warps = state_reader.read_warps()
         if cur not in self._grid_cache:
             g = state_reader.read_walkable_grid()
-            self._grid_cache[cur] = frozenset(g[0]) if g else frozenset()
+            wk = frozenset(g[0]) if g else frozenset()
+            # A warp's own tile can carry a collision bit even though it is
+            # plainly steppable - that is how you trigger it. VERIFIED: a
+            # forest entrance tile the player was observed standing on read
+            # collision-blocked from read_walkable_grid, but only on warps
+            # leading back the way the player already came (the door's
+            # "already open / behind you" side likely uses a different
+            # metatile with its own, unrelated collision flag). Force every
+            # warp tile walkable regardless, so BFS can path onto it and the
+            # region it belongs to is computed correctly; this adds ONLY the
+            # warp tile's own coordinate, never anything past it, so the
+            # off-map tile beyond the door - what _exit_step_dir's "which
+            # neighbour is not walkable" door-finding depends on - is untouched.
+            wk = wk | {(wx, wy) for _, _, wx, wy in warps}
+            self._grid_cache[cur] = wk
+            self._comp_cache[cur] = connected_components(wk)
         walkable = self._grid_cache[cur]
 
-        warps = state_reader.read_warps()
-        node = self._graph.setdefault(cur, {})
-        for d, b, n in state_reader.read_connections():
-            node[(b, n)] = ("conn", d)
-        for b, n, wx, wy in warps:
-            node.setdefault((b, n), ("warp", None))
+        region = self._region(cur, px, py)
+        node = (cur[0], cur[1], region)
+        # Right after crossing an exit the arrival tile can be off the walkable
+        # grid for a frame or two (mid-transition), giving region=None. Do NOT
+        # learn or persist a degenerate (map, None) node - an earlier attempt
+        # at this let that happen and it corrupted the whole graph with
+        # dead-end nodes. Defer everything node-related until the region
+        # resolves; _pending simply stays set an extra step in that case.
+        if region is not None:
+            if self._pending is not None:
+                # Resolve the pending crossing ONLY if we actually left its
+                # source node - if we are still standing in it (the crossing
+                # press did not register as a transition, e.g. a blocked
+                # attempt or interrupted by a battle), abandon it rather than
+                # attribute a destination that may arrive many steps later
+                # from an unrelated transition. This narrow, single-press
+                # pending window is what makes the learning reliable.
+                if node != self._pending[0]:
+                    self._exit_dest[self._pending] = node
+                    self._adj.setdefault(self._pending[0], {})[node] = self._pending[1]
+                self._pending = None
+            self._nodes_seen.add(node)
+            self._cur_node = node
 
+        conns = state_reader.read_connections()
+        region_tiles = ({t for t, c in self._comp_cache[cur].items() if c == region}
+                        if region is not None else set())
+        exits = self._reachable_exits(region_tiles, walkable, warps, conns)
+        if region is not None:
+            self._node_exits[node] = {e[0] for e in exits}
         warp_tiles = {(wx, wy) for _, _, wx, wy in warps}
         blocked_here = {(x, y, a) for (b, n, x, y, a) in self._blocked
                         if (b, n) == cur}
 
         action, step_through = None, False
-        for goals in self._goal_candidates(cur, walkable, warps, px, py):
-            # Path over walkable ground, but treat non-goal warp tiles as walls
-            # so a route never steps through an unwanted door en route elsewhere.
-            nav = walkable - (warp_tiles - goals)
-            action = bfs_first_step(nav, (px, py), goals, blocked_here)
-            if action is not None:
-                break
-            # Step THROUGH a goal warp we have arrived on. A warp does not
-            # teleport until you press INTO the door, and the door leads off the
-            # walkable map (a building edge / map boundary), so press toward a
-            # neighbour that is not walkable. Repeating the approach direction is
-            # wrong when we arrived along a ROW of warp tiles (e.g. the forest
-            # south gate spans 3 tiles): walking sideways across them never
-            # triggers the warp - you must step down into the gate.
-            if (px, py) in goals and (px, py) in warp_tiles:
-                door = None
-                for name, (dx, dy) in DIRS.items():
-                    if (px + dx, py + dy) not in walkable:
-                        door = name
-                        if self._last_dir == (dx, dy):
-                            break            # prefer the door we're facing
-                if door is None and self._last_dir:
-                    for name, step in DIRS.items():
-                        if step == self._last_dir:
-                            door = name
-                            break
-                if door is not None:
-                    action, step_through = door, True
+        if region is not None:
+            for exit_id, goals in self._choose_goals(node, exits, walkable, region_tiles):
+                nav = walkable - (warp_tiles - goals)
+                a = bfs_first_step(nav, (px, py), goals, blocked_here)
+                if a is not None:
+                    action = a
                     break
+                # Arrived on a goal tile: cross it. This is the ONLY place
+                # _pending is set - a single press, not the whole approach.
+                if (px, py) in goals:
+                    d = self._exit_step_dir(exit_id, px, py, walkable)
+                    if d is not None:
+                        action, step_through = d, True
+                        if exit_id is not None:
+                            self._pending = (node, exit_id)
+                        break
 
-        # Last resort: no goal is reachable (boxed in by one-way ledges the
-        # collision grid does not model, or a fully-explored pocket). Take any
-        # not-known-blocked step onto walkable ground, preferring a tile not yet
-        # stood on, so the planner keeps moving and marking blocks instead of
-        # freezing. It may not escape a true ledge trap, but it never hangs.
+        # Last resort: nothing reachable (region unresolved, or boxed in).
+        # Take any not-known-blocked step onto walkable ground (not a door),
+        # preferring an unvisited tile, so the planner keeps moving and
+        # marking blocks instead of freezing.
         if action is None:
             opts = []
             for name, (dx, dy) in DIRS.items():
                 if (px, py, name) in blocked_here:
                     continue
                 nb = (px + dx, py + dy)
-                if nb in walkable and nb not in warp_tiles:   # don't wander into a door
+                if nb in walkable and nb not in warp_tiles:
                     unvisited = (cur[0], cur[1], nb[0], nb[1]) not in self._visited
                     opts.append((0 if unvisited else 1, name))
             if opts:

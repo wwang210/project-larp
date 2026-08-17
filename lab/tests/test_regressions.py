@@ -921,6 +921,165 @@ def test_frontier_planner_clear_target_reverts_to_checkpoint_forward():
     assert p._forward_target() == p._name_to_map["VIRIDIAN CITY"]  # first checkpoint
 
 
+def test_edge_tiles_rejects_a_region_disconnected_from_the_true_boundary():
+    """The bug that made the split-map problem worse than it needed to be: a
+    region's own local min/max is NOT the same as the map's true edge. Route
+    2's south half never reaches the map's real northern row (Viridian Forest
+    sits in between); edge_tiles must return empty for it, not the region's
+    own (wrong) local extreme."""
+    from tesserack.frontier import edge_tiles
+    south = {(x, y) for x in range(4) for y in range(20, 24)}   # y 20-23
+    north = {(x, y) for x in range(4) for y in range(4)}        # y 0-3
+    full = south | north
+    # North (dy=-1): true boundary is min-y=0, only the north region touches it.
+    assert edge_tiles(full, south, (0, -1)) == set()
+    assert edge_tiles(full, north, (0, -1)) == {(x, 0) for x in range(4)}
+
+
+# --------------------------------------------------------------------------
+# frontier.py - region-aware routing through a split map (the Route-2 /
+# Viridian Forest problem: one map id, two disconnected halves)
+# --------------------------------------------------------------------------
+
+class _FakeWorld:
+    """A tiny multi-map fake StateReader + driver, faithful to the mechanics
+    the real planner depends on: a warp tile must be walked ONTO first, then
+    crossed with a second press into the door (the tile beyond it is off the
+    map's own grid); a connection crosses at the map's true edge. Lets the
+    routing logic be verified in milliseconds, deterministically, instead of
+    against the real (slow, noisy) emulator - the process gap that let the
+    previous region-aware attempt regress without being caught early.
+    """
+    def __init__(self):
+        self.grids = {}        # map -> set of walkable (x, y)
+        self.warps = {}        # map -> [(dest_map, x, y)]
+        self.conns = {}        # map -> [(dir, dest_map)]
+        self.cur = None        # (map, x, y)
+
+    def add_map(self, m, tiles, warps=(), conns=()):
+        self.grids[m] = set(tiles)
+        self.warps[m] = list(warps)
+        self.conns[m] = list(conns)
+
+    # ---- StateReader-like interface, scoped to self.cur's map ----
+    def read_walkable_grid(self):
+        g = self.grids[self.cur[0]]
+        xs = max(x for x, y in g) + 1
+        ys = max(y for x, y in g) + 1
+        return (g, xs, ys)
+
+    def read_warps(self):
+        m = self.cur[0]
+        return [(dm[0], dm[1], x, y) for dm, x, y in self.warps[m]]
+
+    def read_connections(self):
+        m = self.cur[0]
+        return [(d, dm[0], dm[1]) for d, dm in self.conns[m]]
+
+    # ---- driver ----
+    def state(self):
+        (bank, num), x, y = self.cur[0], self.cur[1], self.cur[2]
+        return _state(x=x, y=y, bank=bank, num=num)
+
+    def step(self, action):
+        """Apply one planner action, including warp/connection crossings."""
+        from tesserack.frontier import DIRS
+        m, x, y = self.cur
+        dx, dy = DIRS[action]
+        nx, ny = x + dx, y + dy
+        if (nx, ny) in self.grids[m]:
+            self.cur = (m, nx, ny)
+            return
+        # Off this map's own grid: a warp (from the tile we are ON) or a
+        # connection (from the map's true edge) triggers.
+        for dm, wx, wy in self.warps[m]:
+            if (x, y) == (wx, wy):
+                dest = self.grids[dm]
+                # Land at an arbitrary tile of the destination region - real
+                # warps land at a fixed door tile; any walkable tile works for
+                # this test since the exact landing spot is not being tested.
+                self.cur = (dm, *next(iter(dest)))
+                return
+        for d, dm in self.conns[m]:
+            from tesserack.state import Addresses
+            if Addresses.CONNECTION_DIR.get(d) == (dx, dy):
+                self.cur = (dm, *next(iter(self.grids[dm])))
+                return
+        # Blocked (should not happen if the planner only targets real exits).
+
+
+def _route2_forest_world():
+    """The real topology, generic map ids: Route (split into a south half
+    bordering Viridian and a north half bordering Pewter) <-> a south gate
+    <-> Viridian Forest (one contiguous region) <-> a north gate <-> the
+    route's north half -> Pewter."""
+    ROUTE, GATE_S, FOREST, GATE_N, PEWTER = (3, 20), (15, 0), (1, 0), (15, 3), (3, 2)
+    w = _FakeWorld()
+    south = {(x, y) for x in range(4) for y in range(20, 24)}
+    north = {(x, y) for x in range(4) for y in range(4)}
+    w.add_map(ROUTE, south | north,
+             warps=[(GATE_S, 0, 20), (GATE_N, 0, 0)],
+             conns=[(2, PEWTER)])              # dir 2 = N; only north half reaches it
+    w.add_map(GATE_S, [(0, 0), (0, 1), (0, 2)],
+             warps=[(ROUTE, 0, 0), (FOREST, 0, 2)])
+    w.add_map(FOREST, {(x, y) for x in range(6) for y in range(11)},
+             warps=[(GATE_S, 2, 10), (GATE_N, 2, 0)])
+    w.add_map(GATE_N, [(0, 0), (0, 1), (0, 2)],
+             warps=[(FOREST, 0, 0), (ROUTE, 0, 2)])
+    w.add_map(PEWTER, [(0, 0)])
+    w.cur = (ROUTE, 0, 20)   # start in the SOUTH half, like the real game
+    return w, PEWTER
+
+
+def test_planner_crosses_a_split_map_via_the_forest_to_reach_the_target():
+    """The actual bug this session: the planner used to loop between the
+    forest and the south half of Route 2 forever, never discovering that the
+    NORTH half (reached via the forest's OTHER gate) is what borders the
+    target. With region-aware exit learning it should get there."""
+    from tesserack.frontier import FrontierPlanner
+    w, pewter = _route2_forest_world()
+    p = FrontierPlanner()
+    p.set_target(*pewter)
+
+    for _ in range(400):
+        st = w.state()
+        if (st.map_bank, st.map_num) == pewter:
+            return  # success
+        a = p.act(st, w)
+        if a:
+            w.step(a)
+    raise AssertionError("planner never reached the target map within budget")
+
+
+def test_planner_does_not_ping_pong_between_forest_and_the_wrong_half():
+    """A tighter version of the same scenario: after reaching the forest and
+    exiting back into the south half once, the planner must not re-enter the
+    south half a second time (the ping-pong the earlier bug produced) - it
+    should recognise the south half is already explored and go back through
+    the forest toward the north half instead."""
+    from tesserack.frontier import FrontierPlanner
+    ROUTE = (3, 20)
+    w, pewter = _route2_forest_world()
+    p = FrontierPlanner()
+    p.set_target(*pewter)
+
+    south_region_visits = 0
+    last_map = None
+    for _ in range(400):
+        st = w.state()
+        if (st.map_bank, st.map_num) == pewter:
+            break
+        if (st.map_bank, st.map_num) == ROUTE and st.player_y >= 20 and last_map != ROUTE:
+            south_region_visits += 1
+        last_map = (st.map_bank, st.map_num)
+        a = p.act(st, w)
+        if a:
+            w.step(a)
+    assert (w.cur[0]) == pewter, "did not reach the target"
+    assert south_region_visits <= 1, (
+        f"re-entered the south half {south_region_visits} times - ping-ponging")
+
+
 # --------------------------------------------------------------------------
 # harness.py - the guide bridge: LLM navigate tasks resolved to the planner
 # --------------------------------------------------------------------------
