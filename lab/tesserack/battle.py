@@ -74,6 +74,36 @@ def type_effectiveness(attack_type: str, defender_types: tuple) -> float:
     return mult
 
 
+# ------------------------------------------------------------ gym leader typing
+# Kanto's 8 Gym Leaders and their team's primary type - hand-transcribed public
+# game knowledge (same category as SPECIES_TYPES/MOVE_DATA below: well-known
+# Gen 1-3 facts, not read from ROM and not the guide's own walkthrough prose;
+# the guide's `battles` field only ever names WHO the leader is, never their
+# type). Keyed on the plain leader name as it appears in the guide after
+# stripping the "Leader "/"Gym Leader " prefix - see
+# llm.Planner._get_strategy_hint.
+GYM_LEADER_TYPES = {
+    "Brock": "rock",
+    "Misty": "water",
+    "Lt. Surge": "electric",
+    "Erika": "grass",
+    "Koga": "poison",
+    "Sabrina": "psychic",
+    "Blaine": "fire",
+    "Giovanni": "ground",
+}
+
+
+def types_effective_against(defender_type: str) -> list:
+    """Attacker types that hit `defender_type` for a 2x multiplier - i.e. what
+    a player would want on their team BEFORE walking into a gym of that type.
+    Derived straight from TYPE_CHART (the same table choose_move_index scores
+    moves against turn-by-turn), so a leader's suggested counters can never
+    drift out of sync with the reactive in-battle logic - this is a view onto
+    the existing chart, not a second hand-maintained table."""
+    return sorted(t for t, row in TYPE_CHART.items() if row.get(defender_type) == 2)
+
+
 # ------------------------------------------------------------- species types
 # National Dex #1-151 (= Gen 3 internal species id for Kanto). Types as of
 # Gen 3 - a few species later gained a second type or Fairy in later
@@ -303,21 +333,27 @@ def choose_move_index(attacker_moves: tuple, attacker_types: tuple,
     """Index (0-3) of the move to use from `attacker_moves` (a tuple of
     (move_id, pp) as Pokemon.moves stores it) against `defender_types`.
 
-    Two optional depth layers activate only when their context is supplied, so
-    the historical three-argument call (types only) behaves EXACTLY as before -
-    strongest scoring move, graceful fallback:
+    Two depth layers sit on top of the baseline "strongest scoring move"
+    selection:
 
-    1. KO securing (needs `attacker_level` and the defender's `defender_hp`):
-       if any move's coarse damage estimate can knock the target out this turn,
-       take the most RELIABLE such move (highest accuracy, then most PP).
-       Ending the battle a turn sooner is damage the party never takes back -
-       the most direct lever on the whiteout risk the naive "strongest move"
-       heuristic ignores. Prefers e.g. a reliable 85-power finisher over a
-       90%-accurate Hyper Beam that also KOs but can miss (and recharges).
+    1. KO securing (needs `attacker_level` and the defender's `defender_hp` -
+       skipped entirely when either is missing, so a bare 3-arg call never
+       claims a KO): if any move's coarse damage estimate can knock the
+       target out this turn, take the most RELIABLE such move (highest
+       accuracy, then most PP). Ending the battle a turn sooner is damage the
+       party never takes back - the most direct lever on the whiteout risk
+       the naive "strongest move" heuristic ignores. Prefers e.g. a reliable
+       85-power finisher over a 90%-accurate Hyper Beam that also KOs but can
+       miss (and recharges).
 
     2. PP conservation: among moves within COMPARABLE_SCORE_RATIO of the best,
-       if the best is down to LOW_PP, hand off to a comparably strong move with
-       healthier PP (see LOW_PP).
+       if the best is down to LOW_PP, hand off to a comparably strong move
+       with healthier PP (see LOW_PP). Unlike Layer 1 this is NOT gated on
+       `attacker_level`/`defender_hp` - it only needs the PP counts the 3-arg
+       signature always carried, so a bare 3-arg call gets this safety too.
+       That means a contextless call CAN differ from the pre-this-session
+       baseline, but only in that one documented way (see
+       test_choose_move_index_fuzz, which pins exactly this contract).
 
     Falls back gracefully rather than raising when nothing scores: any move with
     PP remaining, else slot 0 (the game handles an empty-PP press as Struggle on

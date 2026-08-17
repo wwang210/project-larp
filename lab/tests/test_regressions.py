@@ -1322,6 +1322,41 @@ def test_species_types_known_and_unknown():
     assert species_types(999) == ()                      # outside coverage
 
 
+def test_types_effective_against_matches_the_type_chart():
+    """types_effective_against is a VIEW onto TYPE_CHART (not a second
+    hand-maintained table) - so it must agree exactly with what
+    type_effectiveness itself reports for each type it names, and must name
+    only types that hit for exactly 2x, not any partial resistance/weakness
+    a raw comparison could be sloppy about."""
+    from tesserack.battle import types_effective_against, type_effectiveness
+
+    # Brock's Rock-type: Water/Grass/Fighting/Ground/Steel all hit for 2x.
+    rock_counters = types_effective_against("rock")
+    assert rock_counters == ["fighting", "grass", "ground", "steel", "water"]
+    for t in rock_counters:
+        assert type_effectiveness(t, ("rock",)) == 2.0
+
+    # Lt. Surge's Electric-type: only Ground is super effective (classic
+    # Gen 1-era chart - no Electric/Electric or other double-weakness here).
+    assert types_effective_against("electric") == ["ground"]
+
+    # An unrecognized type (e.g. a typo, or Fairy - not in Gen 3) resolves to
+    # an empty list rather than raising, matching TYPE_CHART's own
+    # graceful-fallback convention for anything not listed.
+    assert types_effective_against("fairy") == []
+
+
+def test_gym_leader_types_cover_all_eight_kanto_leaders():
+    """Every Kanto Gym Leader name that appears in the guide's `battles`
+    field (verified against data/firered_guide.json this session) must have
+    a type entry - a silent KeyError-style miss would just make the hint
+    fall back to the untyped sentence, which is easy to overlook."""
+    from tesserack.battle import GYM_LEADER_TYPES
+    for name in ("Brock", "Misty", "Lt. Surge", "Erika", "Koga", "Sabrina",
+                 "Blaine", "Giovanni"):
+        assert name in GYM_LEADER_TYPES
+
+
 def test_choose_move_avoids_resisted_stab_for_a_neutral_option():
     """The exact matchup verified live this session: Mankey (Fighting) with
     Scratch/Leer/Low Kick/Karate Chop against a wild Caterpie (Bug). Fighting
@@ -1414,6 +1449,142 @@ def test_choose_move_conserves_a_low_pp_best_move():
     assert choose_move_index(healthy, ("normal",), ()) == 0  # no need to conserve
 
 
+def test_choose_move_index_fuzz():
+    """Property-based stress test over choose_move_index (plus the estimate_
+    damage/_score helpers it calls) across thousands of randomized movesets,
+    types, and level/HP contexts - including movesets no live battle would
+    ever hand it (all-status, all-0-PP, single real move padded with (0,0)
+    empty slots, move ids outside MOVE_DATA's coverage, species outside the
+    1-151 SPECIES_TYPES table represented as an empty type tuple).
+
+    Verifies, every trial:
+      (a) never raises.
+      (b)/(c) the returned index (0-3) has PP > 0 whenever ANY of the (up to)
+          4 moves has PP > 0 - equivalently, it never hands back a 0-PP move
+          when a PP > 0 alternative exists.
+      (d) a level=None/hp=None call ("the historical 3-arg call") reproduces
+          the PRE-this-session baseline (legacy_choose_move_index below, a
+          frozen copy of choose_move_index as it existed before commit
+          1ca6803 added the KO-securing/PP-conservation depth) with exactly
+          one documented exception: PP conservation (Layer 2 in
+          choose_move_index's docstring) is intentionally NOT gated on
+          attacker_level/defender_hp, since it only needs the PP counts the
+          3-arg signature always carried. So a contextless call CAN still
+          differ from the legacy baseline - but only via that one path, which
+          this test verifies explicitly on every observed divergence (the
+          legacy pick must be at LOW_PP or below, and the new pick must have
+          strictly more PP at a comparable score) rather than accepting any
+          unexplained drift. KO securing (Layer 1) is structurally impossible
+          on a level=None/hp=None call (its own guard requires both), so any
+          divergence here can only come from Layer 2.
+    """
+    from tesserack.battle import (
+        choose_move_index, _score, MOVE_DATA, TYPE_CHART,
+        LOW_PP, COMPARABLE_SCORE_RATIO,
+    )
+
+    def legacy_choose_move_index(attacker_moves, attacker_types, defender_types):
+        """Frozen copy of choose_move_index's body from before this session's
+        depth layers (commit 1ca6803) - pure strongest-score, no KO/PP-depth."""
+        best_idx, best_score = None, -1.0
+        for i, (move_id, pp) in enumerate(attacker_moves[:4]):
+            s = _score(move_id, pp, attacker_types, defender_types)
+            if s > best_score:
+                best_score, best_idx = s, i
+        if best_idx is not None:
+            return best_idx
+        for i, (move_id, pp) in enumerate(attacker_moves[:4]):
+            if pp > 0:
+                return i
+        return 0
+
+    rng = random.Random(20260817)
+    real_move_ids = list(MOVE_DATA.keys())
+    status_move_ids = [mid for mid, (_t, p, _a) in MOVE_DATA.items() if p <= 0]
+    unknown_move_ids = [0, 9999, -1, 500, 12345]  # outside MOVE_DATA's coverage
+    type_pool = list(TYPE_CHART.keys())
+
+    def random_pp(edge_heavy):
+        if edge_heavy and rng.random() < 0.4:
+            return rng.choice([0, 0, 1])
+        return rng.choice([0, 1, 2, 3, 5, 8, 10, 15, 20, 35, 40])
+
+    def random_moveset():
+        kind = rng.choice([
+            "normal", "normal", "normal", "all_status", "single_move",
+            "all_empty_slots", "mixed_zero_pp", "unknown_ids",
+        ])
+        if kind == "all_empty_slots":
+            return tuple((0, 0) for _ in range(4))
+        if kind == "single_move":
+            real = (rng.choice(real_move_ids), rng.choice([1, 5, 10, 35]))
+            return (real,) + tuple((0, 0) for _ in range(3))
+        if kind == "all_status":
+            return tuple((rng.choice(status_move_ids), random_pp(True)) for _ in range(4))
+        if kind == "mixed_zero_pp":
+            return tuple((rng.choice(real_move_ids), 0) for _ in range(4))
+        if kind == "unknown_ids":
+            return tuple(
+                (rng.choice(real_move_ids + unknown_move_ids), random_pp(True))
+                for _ in range(4)
+            )
+        return tuple((rng.choice(real_move_ids), random_pp(False)) for _ in range(4))
+
+    def random_types():
+        # 0 types = a species outside SPECIES_TYPES's #1-151 coverage.
+        n = rng.choice([0, 0, 1, 1, 1, 2])
+        return tuple(rng.sample(type_pool, n))
+
+    TRIALS = 20000
+    layer2_divergences = 0
+    for _ in range(TRIALS):
+        moves = random_moveset()
+        atk_t = random_types()
+        def_t = random_types()
+        level = rng.choice([None, 1, 5, 12, 25, 50, 75, 100])
+        hp = rng.choice([None, 0, 1, 5, 10, 50, 120, 400])
+
+        # (a) never raises.
+        idx = choose_move_index(moves, atk_t, def_t, attacker_level=level, defender_hp=hp)
+        assert 0 <= idx <= 3, f"index out of range: {idx} for {moves}"
+
+        # (b)/(c) never a 0-PP move when a PP>0 alternative exists.
+        any_pp = any(pp > 0 for _mid, pp in moves[:4])
+        chosen_pp = moves[idx][1]
+        if any_pp:
+            assert chosen_pp > 0, (
+                f"chose a 0-PP move (slot {idx}) despite an available "
+                f"alternative: moves={moves} atk={atk_t} def={def_t} "
+                f"level={level} hp={hp}"
+            )
+
+        # (d) level=None/hp=None reproduces the legacy baseline, with any
+        # divergence explained exactly by the documented PP-conservation
+        # exception (never by KO-securing, which cannot fire without context).
+        legacy_idx = legacy_choose_move_index(moves, atk_t, def_t)
+        contextless_idx = choose_move_index(moves, atk_t, def_t)
+        if contextless_idx != legacy_idx:
+            layer2_divergences += 1
+            legacy_pp = moves[legacy_idx][1]
+            new_pp = moves[contextless_idx][1]
+            legacy_score = _score(moves[legacy_idx][0], legacy_pp, atk_t, def_t)
+            new_score = _score(moves[contextless_idx][0], new_pp, atk_t, def_t)
+            assert legacy_pp <= LOW_PP, (
+                f"contextless call diverged from the legacy baseline without "
+                f"the PP-conservation trigger (unexplained drift): "
+                f"moves={moves} atk={atk_t} def={def_t} "
+                f"legacy_idx={legacy_idx} new_idx={contextless_idx}"
+            )
+            assert new_pp > legacy_pp
+            assert new_score >= legacy_score * COMPARABLE_SCORE_RATIO - 1e-9
+
+    # The fuzzer must actually exercise the one documented divergence path,
+    # or this test would silently stop proving anything about it.
+    assert layer2_divergences > 0, (
+        "fuzz never triggered the documented PP-conservation divergence path"
+    )
+
+
 def test_strategy_hint_surfaces_a_gym_leader_the_objectives_omit():
     """The guide's structural `battles` list names gym leaders that the derived
     objectives inconsistently drop (Vermilion's Lt. Surge is missing from its
@@ -1437,6 +1608,58 @@ def test_strategy_hint_surfaces_a_gym_leader_the_objectives_omit():
     assert "Lt. Surge" in vermilion and "Gym Leader" in vermilion
     pewter = pl._get_strategy_hint(_S("PEWTER CITY"), "obj")
     assert pewter.count("Brock") == 1  # already in the objective; not repeated
+
+
+def test_strategy_hint_adds_a_type_matchup_hint_for_an_omitted_leader():
+    """Lever #1: beyond just naming the omitted leader, the hint should
+    surface their team's TYPE and suggested counter types, so the LLM can
+    reason about matchups before walking into the gym (pairs with
+    battle.choose_move_index's purely reactive in-battle type scoring)."""
+    from tesserack.llm import Planner
+
+    class _B:
+        def generate(self, prompt):
+            return ""
+
+    class _S:
+        def __init__(self, name):
+            self.map_name = name
+            self.party = []
+            self.badge_count = 0
+
+    pl = Planner(_B())
+    vermilion = pl._get_strategy_hint(_S("VERMILION CITY"), "obj")
+    assert "Lt. Surge" in vermilion
+    assert "(Electric-type)" in vermilion
+    assert "Consider Ground-type moves or counters." in vermilion
+
+    celadon = pl._get_strategy_hint(_S("CELADON CITY"), "obj")
+    assert "Erika" in celadon and "(Grass-type)" in celadon
+    assert "Bug/Fire/Flying/Ice/Poison-type moves or counters" in celadon
+
+
+def test_strategy_hint_type_matchup_handles_the_gym_leader_prefix_variant():
+    """The guide's own data is inconsistent about the prefix: Misty is
+    "Gym Leader Misty" while everyone else is "Leader <name>" (verified
+    against data/firered_guide.json this session). Both must strip down to
+    the plain name for the GYM_LEADER_TYPES lookup to hit."""
+    from tesserack.llm import Planner
+
+    class _B:
+        def generate(self, prompt):
+            return ""
+
+    class _S:
+        def __init__(self, name):
+            self.map_name = name
+            self.party = []
+            self.badge_count = 0
+
+    pl = Planner(_B())
+    cerulean = pl._get_strategy_hint(_S("CERULEAN CITY"), "obj")
+    assert "Misty" in cerulean
+    assert "(Water-type)" in cerulean
+    assert "Consider Electric/Grass-type moves or counters." in cerulean
 
 
 def test_active_slot_first_alive_and_whiteout():

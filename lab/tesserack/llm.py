@@ -9,6 +9,7 @@ import json
 from .state import GameState
 from .tasks import Task
 from .bundles import build_index, resolve
+from .battle import GYM_LEADER_TYPES, types_effective_against
 
 
 @dataclass
@@ -348,12 +349,38 @@ class Planner:
             for b in (entry.get("battles") or []):
                 if not (b.startswith("Leader") or b.startswith("Gym Leader")):
                     continue
-                who = b.split(" ", 1)[-1]  # "Leader Lt. Surge" -> "Lt. Surge"
+                if b.startswith("Gym Leader "):
+                    who = b[len("Gym Leader "):]
+                else:
+                    who = b[len("Leader "):]
                 if who not in obj_text:
-                    parts.append(
+                    hint = (
                         f"A Gym Leader battle is here: {b} - win the badge "
                         f"before continuing."
                     )
+                    # Surface the leader's team TYPE too (independent public
+                    # game data, same category as the guide's own leader
+                    # names - see GYM_LEADER_TYPES) so the LLM can reason
+                    # about matchups BEFORE walking into the gym, not just
+                    # react turn-by-turn once battle.choose_move_index takes
+                    # over.
+                    leader_type = GYM_LEADER_TYPES.get(who)
+                    if leader_type:
+                        counters = types_effective_against(leader_type)
+                        hint = (
+                            f"A Gym Leader battle is here: {b} "
+                            f"({leader_type.capitalize()}-type) - win the "
+                            f"badge before continuing."
+                        )
+                        if counters:
+                            counters_str = "/".join(
+                                c.capitalize() for c in counters
+                            )
+                            hint += (
+                                f" Consider {counters_str}-type moves or "
+                                f"counters."
+                            )
+                    parts.append(hint)
             nxt = entry.get("next")
             # The last objective is already "Continue to <next>"; only add the
             # route line when it would say something new.
