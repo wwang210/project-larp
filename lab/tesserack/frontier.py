@@ -26,11 +26,15 @@ that multi-step window corrupted the learned edge into a wrong destination.
 Narrowing it to one press removes that failure mode.
 
 Exit choice, in order: an exit whose RAM-declared destination map (no learning
-needed) IS the forward target; an untried exit to a brand-new map; any other
-untried exit (to learn it); a LEARNED route whose first hop leads toward a node
+needed) IS the forward target; any untried exit (fresh or already-seen alike -
+ties within this tier go to the CLOSER candidate, not an arbitrary discovery
+order, see bfs_distance); a LEARNED route whose first hop leads toward a node
 in the target map; a route back to a node that still has untried exits
-(systematic exploration); the current region's own tile frontier; and only as a
-last resort, an exit already known to lead somewhere already seen.
+(systematic exploration); the current region's own tile frontier; an untried
+exit to a map that is ALSO a checkpoint the story has already moved past (see
+_choose_goals - this is what stops the planner wandering into an already-
+superseded city instead of retrying a known lead); and only as a last resort,
+an exit already known to lead somewhere already seen.
 
 The whole map grid, the warp table, and the connection table come straight from
 RAM (StateReader.read_walkable_grid / read_warps / read_connections), so no
@@ -75,6 +79,39 @@ def bfs_first_step(walkable, start, goals, blocked=None):
     return None
 
 
+def bfs_distance(walkable, start, goals, blocked=None):
+    """Shortest-path distance in tile-steps from `start` to the nearest cell in
+    `goals`, or None if none is reachable. 0 if already on a goal.
+
+    Used only to break ties between exit candidates that land in the SAME
+    priority tier (see _choose_goals) by actual proximity, instead of an
+    arbitrary discovery order - found live this session: standing just inside
+    a forest having entered through its north gate, the south gate (equally
+    "untried") sorted first purely by iteration order and the planner walked
+    the ENTIRE forest to it instead of backing out the gate one step away.
+    """
+    if not goals:
+        return None
+    if start in goals:
+        return 0
+    blocked = blocked or set()
+    dist = {start: 0}
+    q = deque([start])
+    while q:
+        cur = q.popleft()
+        for name, (dx, dy) in DIRS.items():
+            if (cur[0], cur[1], name) in blocked:
+                continue
+            nb = (cur[0] + dx, cur[1] + dy)
+            if nb in dist or nb not in walkable:
+                continue
+            dist[nb] = dist[cur] + 1
+            if nb in goals:
+                return dist[nb]
+            q.append(nb)
+    return None
+
+
 def tile_frontier(walkable, visited_here):
     """Unvisited walkable cells adjacent to a visited walkable cell - the
     boundary of where the agent has already stepped, i.e. the classic frontier
@@ -111,6 +148,41 @@ def connected_components(walkable):
         for c in cells:
             comp[c] = cid
     return comp
+
+
+def _cluster_tiles(tiles):
+    """Partition `tiles` into 4-connected clusters.
+
+    Used to split warp tiles that share a destination MAP id into the
+    genuinely separate GATES they may actually be. A destination map id alone
+    is not a reliable "same exit" signal: Viridian Forest's south and north
+    warps both declare their destination as ROUTE 2 (re-entering Route 2 from
+    either side lands on the same map id, just a different door - the exact
+    thing a real WarpEvent's warpId disambiguates and read_warps() does not
+    expose), yet they are two physically separate gates leading to Route 2's
+    two DISCONNECTED regions. A single real gate's tiles (a 2-3 wide doorway)
+    are always spatially contiguous, so clustering by adjacency keeps a true
+    interchangeable row merged while splitting apart coincidental same-map-id
+    collisions between unrelated gates. See _reachable_exits.
+    """
+    tiles = set(tiles)
+    seen = set()
+    clusters = []
+    for start in tiles:
+        if start in seen:
+            continue
+        seen.add(start)
+        stack, cluster = [start], set()
+        while stack:
+            c = stack.pop()
+            cluster.add(c)
+            for dx, dy in DIRS.values():
+                nb = (c[0] + dx, c[1] + dy)
+                if nb in tiles and nb not in seen:
+                    seen.add(nb)
+                    stack.append(nb)
+        clusters.append(cluster)
+    return clusters
 
 
 def edge_tiles(full_walkable, region_tiles, d):
@@ -200,19 +272,28 @@ class FrontierPlanner:
 
     def _reachable_exits(self, region_tiles, walkable, warps, conns):
         """Exits leaving the CURRENT region: (exit_id, goal_tiles, dest_map). A
-        warp exit is keyed by its DESTINATION map and its goal is every warp
-        tile in this region that reaches it - a gate is often a row of
+        warp exit is keyed by its DESTINATION map AND a spatial cluster of warp
+        tiles reaching it (see _cluster_tiles) - a gate is often a row of
         interchangeable warp tiles, and committing to one specific tile can
-        land on a corner that will not open. A connection exit is keyed by its
-        compass direction and reached at the region's tiles on the map's TRUE
-        boundary that way (see edge_tiles)."""
+        land on a corner that will not open, so contiguous tiles to the same
+        destination stay merged into one exit. Clustering (rather than
+        grouping by destination map alone) matters because two PHYSICALLY
+        SEPARATE gates can coincidentally declare the same destination map id
+        (Viridian Forest's south and north warps both say "Route 2", since
+        re-entering it from either side is the same map, just a different
+        door) - merging those would treat them as one interchangeable choice
+        and let BFS bounce back through whichever is nearest, never trying the
+        other. A connection exit is keyed by its compass direction and reached
+        at the region's tiles on the map's TRUE boundary that way (see
+        edge_tiles)."""
         exits = []
         warp_dests = {}
         for b, n, wx, wy in warps:
             if (wx, wy) in region_tiles:
                 warp_dests.setdefault((b, n), set()).add((wx, wy))
         for dmap, tiles in warp_dests.items():
-            exits.append((("W", dmap), tiles, dmap))
+            for cluster in _cluster_tiles(tiles):
+                exits.append((("W", dmap, min(cluster)), cluster, dmap))
         for d, b, n in conns:
             edge = edge_tiles(walkable, region_tiles, Addresses.CONNECTION_DIR.get(d))
             if edge:
@@ -273,18 +354,80 @@ class FrontierPlanner:
             nd, first = prev[nd]
         return first
 
-    def _choose_goals(self, node, exits, walkable, region_tiles):
+    def _checkpoint_frontier_idx(self) -> int:
+        """Index (position in CHECKPOINTS) of the furthest-along checkpoint map
+        the agent has stood on somewhere this run. -1 if none.
+
+        Used only to recognise a checkpoint map that is BEHIND this frontier -
+        see _choose_goals. Deliberately mirrors _forward_target's own frontier
+        computation rather than sharing it: that method needs the checkpoint
+        just past the frontier; this needs the frontier index itself."""
+        seen = self._seen_maps()
+        frontier = -1
+        for i, cp in enumerate(CHECKPOINTS):
+            bn = self._name_to_map.get(cp.get("map_visited"))
+            if bn is not None and bn in seen:
+                frontier = i
+        return frontier
+
+    def _choose_goals(self, node, exits, walkable, region_tiles, player_pos):
         """Ordered (exit_id | None, goal_tiles) candidates, best first (see the
-        module docstring for the priority order)."""
+        module docstring for the priority order).
+
+        A never-yet-seen exit whose destination is a CHECKPOINT map already
+        behind the progress frontier is demoted near the bottom, not treated
+        as ordinary "fresh ground" - found live this session: after bouncing
+        out of a dead-end branch of a split map (Route 2's south region,
+        having just learned its only local exit loops back to a forest region
+        that still has an unexplored OTHER exit toward Pewter), an untried
+        exit south into VIRIDIAN CITY - a checkpoint already satisfied earlier
+        in the run - ranked as ordinary "fresh ground" and outranked going
+        back through the (now "tried") forest exit toward the target, so the
+        planner wandered off into an unrelated, already-superseded area for
+        its whole task budget instead of returning to the forest.
+
+        The check is restricted to exits whose destination MAP has not been
+        seen AT ALL this run (dmap not in _seen_maps()): Route 2 itself is
+        ALSO a checkpoint map behind the frontier once Viridian Forest has
+        been reached, but its own map id is already partially seen (the south
+        half) - demoting it by map id alone would wrongly suppress the
+        forest's forward exit into Route 2's UNSEEN north half, which is
+        exactly the split-map case this planner exists to solve. Region-level
+        "behind-ness" cannot be known in advance (that is what the split-map
+        problem IS), so this only ever fires for a map that is a total
+        stranger to this run so far.
+
+        "Fresh, unseen" and "untried, already-seen" exits share ONE tier
+        (rather than fresh always beating seen): a THIRD live bug found this
+        session was entering a forest through its north gate and, needing to
+        leave again, choosing the south gate over the north one it had just
+        used - the south gate's destination map happened to be unseen and so
+        outranked the (already-seen) north gate regardless of the fact that
+        the north gate was one step away and the south gate was the entire
+        forest's length away. Within a tier, `bfs_distance` breaks the tie by
+        actual proximity, so retracing a one-step-away known door beats
+        trekking to a nominally "fresher" one - novelty is not a reliable
+        proxy for correctness once there IS a concrete distance to compare.
+        """
         target = self._forward_target()
+        cp_idx = {}
+        for i, cp in enumerate(CHECKPOINTS):
+            bn = self._name_to_map.get(cp.get("map_visited"))
+            if bn is not None:
+                cp_idx[bn] = i
+        frontier_idx = self._checkpoint_frontier_idx()
         by_id = {eid: tiles for eid, tiles, _ in exits}
         scored = []
         for eid, tiles, dmap in exits:
             tried = (node, eid) in self._exit_dest
+            unseen = dmap not in self._seen_maps()
+            behind = unseen and dmap in cp_idx and cp_idx[dmap] <= frontier_idx
             if dmap == target:
                 pr = 0                              # direct hop to the goal
+            elif behind:
+                pr = 6                              # fresh, but a superseded checkpoint map
             elif not tried:
-                pr = 1 if dmap not in self._seen_maps() else 2   # fresh ground
+                pr = 1                              # untried (fresh or already-seen alike)
             else:
                 pr = 7                              # tried, revisit only if desperate
             scored.append((pr, eid, tiles))
@@ -302,7 +445,14 @@ class FrontierPlanner:
         if front:
             scored.append((5, None, front))
 
-        scored.sort(key=lambda s: s[0])
+        def dist_key(item):
+            pr, eid, tiles = item
+            if tiles is None:
+                return (pr, 0)
+            d = bfs_distance(walkable, player_pos, tiles)
+            return (pr, d if d is not None else float("inf"))
+
+        scored.sort(key=dist_key)
         return [(eid, tiles) for _, eid, tiles in scored]
 
     def _exit_step_dir(self, exit_id, px, py, walkable):
@@ -417,7 +567,7 @@ class FrontierPlanner:
 
         action, step_through = None, False
         if region is not None:
-            for exit_id, goals in self._choose_goals(node, exits, walkable, region_tiles):
+            for exit_id, goals in self._choose_goals(node, exits, walkable, region_tiles, (px, py)):
                 nav = walkable - (warp_tiles - goals)
                 a = bfs_first_step(nav, (px, py), goals, blocked_here)
                 if a is not None:

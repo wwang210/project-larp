@@ -957,6 +957,13 @@ class _FakeWorld:
         self.cur = None        # (map, x, y)
 
     def add_map(self, m, tiles, warps=(), conns=()):
+        """`warps` entries are (dest_map, x, y) - the SOURCE tile on `m` - or
+        the 5-tuple (dest_map, x, y, dest_x, dest_y) when the test needs a
+        PRECISE landing tile rather than "arbitrary tile of the destination
+        map" (see step()). Precision matters when the destination map has more
+        than one disconnected region, e.g. reproducing the real Route 2 /
+        Viridian Forest topology below, where landing in the wrong region
+        would silently mask the bug being tested."""
         self.grids[m] = set(tiles)
         self.warps[m] = list(warps)
         self.conns[m] = list(conns)
@@ -970,7 +977,7 @@ class _FakeWorld:
 
     def read_warps(self):
         m = self.cur[0]
-        return [(dm[0], dm[1], x, y) for dm, x, y in self.warps[m]]
+        return [(w[0][0], w[0][1], w[1], w[2]) for w in self.warps[m]]
 
     def read_connections(self):
         m = self.cur[0]
@@ -992,13 +999,16 @@ class _FakeWorld:
             return
         # Off this map's own grid: a warp (from the tile we are ON) or a
         # connection (from the map's true edge) triggers.
-        for dm, wx, wy in self.warps[m]:
+        for w in self.warps[m]:
+            dm, wx, wy = w[0], w[1], w[2]
             if (x, y) == (wx, wy):
-                dest = self.grids[dm]
-                # Land at an arbitrary tile of the destination region - real
-                # warps land at a fixed door tile; any walkable tile works for
-                # this test since the exact landing spot is not being tested.
-                self.cur = (dm, *next(iter(dest)))
+                if len(w) == 5:
+                    self.cur = (dm, w[3], w[4])   # precise landing tile
+                else:
+                    # Land at an arbitrary tile of the destination region -
+                    # fine when the destination map is one region, but NOT
+                    # when it has several (see add_map's docstring).
+                    self.cur = (dm, *next(iter(self.grids[dm])))
                 return
         for d, dm in self.conns[m]:
             from tesserack.state import Addresses
@@ -1078,6 +1088,176 @@ def test_planner_does_not_ping_pong_between_forest_and_the_wrong_half():
     assert (w.cur[0]) == pewter, "did not reach the target"
     assert south_region_visits <= 1, (
         f"re-entered the south half {south_region_visits} times - ping-ponging")
+
+
+def _forest_with_same_dest_map_gates():
+    """The topology `_route2_forest_world` does NOT model: the real Viridian
+    Forest's two gates are not separate gate-house maps (unlike the earlier
+    helper's GATE_S/GATE_N) - both are plain warps FROM Viridian Forest BACK
+    to Route 2 itself, since re-entering Route 2 from either side lands on the
+    very same map id (bank, num), just at a different door tile (this is what
+    a real WarpEvent encodes: a destination map + a warpId picking the
+    landing spot on it - state.py's read_warps() drops the warpId, exposing
+    only the destination map, so the planner cannot tell these apart except by
+    tile position - see _reachable_exits). So Viridian Forest's warp table has
+    TWO entries whose destination (bank, num) is IDENTICAL, at physically
+    opposite ends of the forest, landing in Route 2's disconnected south and
+    north halves respectively."""
+    ROUTE, FOREST, PEWTER = (3, 20), (1, 0), (3, 2)
+    w = _FakeWorld()
+    south = {(x, y) for x in range(4) for y in range(20, 24)}
+    north = {(x, y) for x in range(4) for y in range(5)}    # y 0-4: leaves the true
+    forest = {(x, y) for x in range(3) for y in range(6)}   # edge (y=0) one tile past
+    # the forest door (y=1), like a real gate that isn't flush with the map's
+    # own boundary - keeps the warp-door tile and the connection's edge tile
+    # distinct, matching real geography instead of a synthetic coincidence.
+    w.add_map(ROUTE, south | north,
+             warps=[(FOREST, 0, 20, 0, 5), (FOREST, 0, 1, 0, 0)],
+             conns=[(2, PEWTER)])                          # dir 2 = N; only north half reaches it
+    w.add_map(FOREST, forest,
+             # Both destinations are the SAME map id (ROUTE) - the collision.
+             warps=[(ROUTE, 0, 5, 0, 20), (ROUTE, 0, 0, 0, 1)])
+    w.add_map(PEWTER, [(0, 0)])
+    w.cur = (ROUTE, 0, 20)   # start in the SOUTH half, like the real game
+    return w, PEWTER
+
+
+def _forest_with_viridian_distractor():
+    """`_forest_with_same_dest_map_gates` plus a real distractor exit: Route
+    2's south region also connects to VIRIDIAN CITY - a checkpoint the run has
+    already satisfied earlier - directly south. Real (bank, num) ids matter
+    here (not arbitrary test ints): the checkpoint-behind demotion in
+    _choose_goals keys off CHECKPOINTS' actual map names, so this must use the
+    real identifiers for the check to engage at all."""
+    from tesserack.state import MAP_NAMES
+    name_to_map = {v: k for k, v in MAP_NAMES.items()}
+    ROUTE, FOREST = name_to_map["ROUTE 2"], name_to_map["VIRIDIAN FOREST"]
+    PEWTER, VIRIDIAN = name_to_map["PEWTER CITY"], name_to_map["VIRIDIAN CITY"]
+    w = _FakeWorld()
+    south = {(x, y) for x in range(4) for y in range(20, 24)}
+    north = {(x, y) for x in range(4) for y in range(5)}
+    forest = {(x, y) for x in range(3) for y in range(6)}
+    w.add_map(ROUTE, south | north,
+             warps=[(FOREST, 0, 20, 0, 5), (FOREST, 0, 1, 0, 0), (VIRIDIAN, 0, 23, 0, 0)],
+             conns=[(2, PEWTER)])
+    w.add_map(FOREST, forest,
+             warps=[(ROUTE, 0, 5, 0, 20), (ROUTE, 0, 0, 0, 1)])
+    w.add_map(VIRIDIAN, [(0, 0)])
+    w.add_map(PEWTER, [(0, 0)])
+    w.cur = (ROUTE, 0, 20)
+    return w, PEWTER, VIRIDIAN
+
+
+def test_planner_does_not_chase_an_already_superseded_checkpoint_city():
+    """The SECOND bug uncovered live, on top of the gate-merging one: after
+    bouncing out of the forest via its (now correctly separate, see the test
+    above) south exit, that exit is "tried" - so the only LOCAL untried option
+    left at Route 2's south region was, in the live run, an exit toward
+    VIRIDIAN CITY. Since Viridian City had not been visited yet THIS RUN (a
+    fresh save-state start on Route 2), it scored as ordinary "fresh ground"
+    and beat going back through the forest toward its own still-untried exit -
+    so the agent spent its whole task budget wandering an already-superseded
+    city instead of retrying the known lead. It never even reaches the forest
+    a second time within budget without the fix."""
+    from tesserack.frontier import FrontierPlanner
+    w, pewter, viridian = _forest_with_viridian_distractor()
+    p = FrontierPlanner()
+    p.set_target(*pewter)
+
+    for _ in range(200):
+        st = w.state()
+        if (st.map_bank, st.map_num) == pewter:
+            return  # success
+        assert (st.map_bank, st.map_num) != viridian, (
+            "chased the already-superseded Viridian City exit instead of "
+            "retrying the known forest lead")
+        a = p.act(st, w)
+        if a:
+            w.step(a)
+    raise AssertionError("planner never reached the target within budget")
+
+
+def test_planner_backs_out_the_near_gate_instead_of_trekking_to_a_far_fresh_one():
+    """The THIRD bug uncovered live, distinct from the other two: entering a
+    long forest through its NORTH gate (having just come from the, now
+    "already seen", north-side room) and needing to leave again toward the
+    target, the OLD code preferred the SOUTH gate purely because its
+    destination room had never been visited this run - even though it was the
+    entire forest's length away and the north gate (one step back) was right
+    there. The fix makes "fresh" and "already seen" share one tier and breaks
+    ties by actual BFS distance, so retracing the near, known door wins."""
+    from tesserack.frontier import FrontierPlanner
+    FOREST, NORTH_ROOM, SOUTH_ROOM, ROUTE_N = (1, 0), (15, 3), (15, 0), (3, 21)
+    w = _FakeWorld()
+    forest = {(0, y) for y in range(20)}   # a 20-tile straight corridor
+    w.add_map(FOREST, forest,
+             warps=[(NORTH_ROOM, 0, 0, 0, 1), (SOUTH_ROOM, 0, 19, 0, 0)])
+    # Two tiles, like a real gate room, on OPPOSITE ends: (0,0) is the true
+    # north edge (so edge_tiles's own boundary computation - min y across the
+    # whole map - correctly resolves the connection there, not wherever the
+    # warp happens to sit), (0,1) is the door back to the forest. Landing on
+    # the warp's own source tile would let the mock world's "warp checked
+    # before connection, regardless of press direction" retrigger it on any
+    # off-grid press, masking the connection entirely.
+    w.add_map(NORTH_ROOM, [(0, 0), (0, 1)], warps=[(FOREST, 0, 1, 0, 0)],
+             conns=[(2, ROUTE_N)])
+    w.add_map(SOUTH_ROOM, [(0, 0)])
+    w.add_map(ROUTE_N, [(0, 0)])
+
+    p = FrontierPlanner()
+    p.set_target(*ROUTE_N)
+    # Prime the planner's bookkeeping to the exact live precondition - NORTH_ROOM
+    # already seen (this run just came from it) - without depending on the
+    # mock's own warp-triggering order during setup; only the actual test loop
+    # below needs that. The action from this priming call is discarded.
+    w.cur = (NORTH_ROOM, 0, 1)
+    p.act(w.state(), w)
+    assert NORTH_ROOM in p._seen_maps(), "test setup did not register NORTH_ROOM as seen"
+    # Now place the agent where the live sequence actually left it: one tile
+    # into the forest, having just walked out of the north room's door.
+    w.cur = (FOREST, 0, 1)
+
+    for _ in range(100):
+        st = w.state()
+        if st.map_bank == 3:   # reached ROUTE_N
+            return  # success - backed out the near gate
+        assert (st.map_bank, st.map_num) != SOUTH_ROOM, (
+            "trekked to the far, merely-fresh south gate instead of backing "
+            "out the near, already-seen north gate")
+        a = p.act(st, w)
+        if a:
+            w.step(a)
+    raise AssertionError("planner never made it back out of the forest")
+
+
+def test_planner_does_not_merge_separate_gates_that_share_a_destination_map():
+    """Root cause of the measured guide-bridge regression (2026-08-16/17 e2e
+    baseline): with two forest warps whose destination MAP is identical (see
+    _forest_with_same_dest_map_gates), _reachable_exits used to key a warp
+    exit by destination map ALONE and union every region-local warp tile
+    sharing it into one goal set - so the two gates, despite leading to
+    opposite ROUTE halves, were treated as ONE interchangeable exit. BFS then
+    always paths to whichever tile of that merged set is NEAREST, which right
+    after entering the forest through the south gate is the south gate itself
+    - so the planner immediately turns back around, forever, and never
+    reaches the north gate. This is exactly the observed live-run failure:
+    `navigate: Pewter City` walked the agent backward into Viridian City
+    instead of onward to Pewter."""
+    from tesserack.frontier import FrontierPlanner
+    w, pewter = _forest_with_same_dest_map_gates()
+    p = FrontierPlanner()
+    p.set_target(*pewter)
+
+    for _ in range(400):
+        st = w.state()
+        if (st.map_bank, st.map_num) == pewter:
+            return  # success
+        a = p.act(st, w)
+        if a:
+            w.step(a)
+    raise AssertionError(
+        "planner never reached the target - merged same-destination-map "
+        "gates into one exit and bounced back through the nearest one")
 
 
 # --------------------------------------------------------------------------
@@ -1181,6 +1361,82 @@ def test_choose_move_falls_back_to_any_pp_when_nothing_scores():
     moves = ((43, 0), (39, 5), (0, 0), (0, 0))  # Leer(no PP), Tail Whip(status,PP), --, --
     idx = choose_move_index(moves, (), ())
     assert idx == 1
+
+
+def test_estimate_damage_orders_by_power_and_effectiveness():
+    """The coarse estimate must move the right way: more power hits harder,
+    super-effective beats neutral beats resisted, and an immunity is 0. Exact
+    numbers are not asserted (the A/D==1 assumption makes them approximate)."""
+    from tesserack.battle import estimate_damage
+    # id 34 = Normal 85 power, id 1 = Normal 40 power; both neutral vs () target.
+    assert estimate_damage(34, 20, ("normal",), ()) > estimate_damage(1, 20, ("normal",), ())
+    # Water (id 55, 40 power) vs Fire (2x) beats the same move vs a neutral target.
+    assert estimate_damage(55, 20, ("water",), ("fire",)) > estimate_damage(55, 20, ("water",), ("normal",))
+    # Electric vs Ground = immune = 0. Status/unknown moves = 0.
+    assert estimate_damage(9, 20, ("electric",), ("ground",)) == 0.0
+    assert estimate_damage(43, 20, (), ()) == 0.0        # Leer (status)
+
+
+def test_choose_move_secures_ko_with_the_reliable_finisher():
+    """Two moves both estimate to KO the low-HP target: a 150-power, 90%-accuracy
+    Hyper Beam (highest raw score) and an 85-power, 100%-accuracy hit. With the
+    level+HP context, KO securing must take the RELIABLE finisher (never miss the
+    kill / no recharge turn), NOT the flashier move that also KOs. Without the
+    context, the old behaviour stands and the higher-scoring move wins."""
+    from tesserack.battle import choose_move_index
+    moves = ((63, 5), (34, 10), (0, 0), (0, 0))  # Hyper Beam / Body-Slam-ish
+    # Contextless: strongest score = Hyper Beam (slot 0).
+    assert choose_move_index(moves, ("normal",), ()) == 0
+    # With a 10-HP target both KO -> take the accurate finisher (slot 1).
+    assert choose_move_index(moves, ("normal",), (), attacker_level=30, defender_hp=10) == 1
+
+
+def test_choose_move_does_not_claim_a_ko_it_cannot_reach():
+    """When no move's estimate reaches the target's HP, KO securing stays out of
+    the way and the strongest scoring move is used (here the higher-power one)."""
+    from tesserack.battle import choose_move_index
+    moves = ((1, 20), (34, 20), (0, 0), (0, 0))  # Pound(40) / Body-Slam-ish(85)
+    # A big HP pool no single hit can clear at low level -> fall through to best.
+    idx = choose_move_index(moves, ("normal",), (), attacker_level=5, defender_hp=999)
+    assert idx == 1  # the 85-power move outscores the 40-power one
+
+
+def test_choose_move_conserves_a_low_pp_best_move():
+    """The strongest move is down to its last few PP and a comparably strong
+    move has plenty left: prefer the healthy one so a long battle chain doesn't
+    drain the best move to Struggle. When the best move's PP is healthy, it is
+    used directly."""
+    from tesserack.battle import choose_move_index
+    # id 34 (85 power) scores highest; id 36 (90 power, 85% acc) is within 15%.
+    drained = ((34, 3), (36, 20), (0, 0), (0, 0))
+    assert choose_move_index(drained, ("normal",), ()) == 1  # conserve slot 0
+    healthy = ((34, 30), (36, 20), (0, 0), (0, 0))
+    assert choose_move_index(healthy, ("normal",), ()) == 0  # no need to conserve
+
+
+def test_strategy_hint_surfaces_a_gym_leader_the_objectives_omit():
+    """The guide's structural `battles` list names gym leaders that the derived
+    objectives inconsistently drop (Vermilion's Lt. Surge is missing from its
+    objective, unlike Pewter's Brock). The hint must surface the omitted leader
+    so the planner knows a gate is here - and must NOT name a leader twice when
+    the objective already did."""
+    from tesserack.llm import Planner
+
+    class _B:
+        def generate(self, prompt):
+            return ""
+
+    class _S:  # minimal stand-in: the guide branch only reads map_name
+        def __init__(self, name):
+            self.map_name = name
+            self.party = []
+            self.badge_count = 0
+
+    pl = Planner(_B())
+    vermilion = pl._get_strategy_hint(_S("VERMILION CITY"), "obj")
+    assert "Lt. Surge" in vermilion and "Gym Leader" in vermilion
+    pewter = pl._get_strategy_hint(_S("PEWTER CITY"), "obj")
+    assert pewter.count("Brock") == 1  # already in the objective; not repeated
 
 
 def test_active_slot_first_alive_and_whiteout():

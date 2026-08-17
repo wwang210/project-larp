@@ -19,6 +19,8 @@ decrypted as species 10, level 5, 20/20 HP, moves [(33, Tackle, 35pp),
 TYPE/NORMAL" readout for Scratch, matched this table exactly.
 """
 
+from typing import Optional
+
 # ---------------------------------------------------------------- type chart
 # attacker type -> {defender type: multiplier}. Any pair not listed is 1.0
 # (neutral). No Fairy type in Gen 3 (added Gen 6); Dark/Steel exist since
@@ -232,6 +234,34 @@ MOVE_DATA = {
 STRUGGLE_ID = 165
 
 
+def estimate_damage(move_id: int, attacker_level: int,
+                    attacker_types: tuple, defender_types: tuple) -> float:
+    """A COARSE Gen-3 damage estimate, in raw HP points, for one hit.
+
+    The real formula is ((2*L/5 + 2) * Power * A/D) / 50 + 2, then multiplied
+    by STAB and type effectiveness. We do not read Attack/Defense stats (no
+    verified address, and reading both sides' full stat blocks every turn is
+    not worth it), so this assumes A/D == 1 - i.e. attacker and defender of
+    comparable bulk. That biases the estimate LOW when the agent is
+    over-levelled (its Attack exceeds the foe's Defense), which is the common
+    case after any grinding, so the KO check it feeds errs toward NOT claiming
+    a KO it cannot back up rather than the reverse. Status/unknown moves and
+    immunities return 0.0 (no damage). Used only to RANK options and spot a
+    likely KO; never presented as an exact number.
+    """
+    if move_id not in MOVE_DATA:
+        return 0.0
+    mtype, power, _accuracy = MOVE_DATA[move_id]
+    if power <= 0:
+        return 0.0
+    eff = type_effectiveness(mtype, defender_types)
+    if eff <= 0.0:
+        return 0.0
+    stab = 1.5 if mtype in attacker_types else 1.0
+    base = ((2.0 * attacker_level / 5.0 + 2.0) * power / 50.0) + 2.0
+    return base * stab * eff
+
+
 def _score(move_id: int, pp: int, attacker_types: tuple, defender_types: tuple) -> float:
     """A relative "how good is this move" heuristic, NOT exact battle damage:
     power * type effectiveness * STAB * (accuracy / 100). Skips exact damage
@@ -254,26 +284,75 @@ def _score(move_id: int, pp: int, attacker_types: tuple, defender_types: tuple) 
     return power * eff * stab * (accuracy / 100.0)
 
 
+# A move at or below this PP is "running out": if a comparably strong option
+# has healthier PP, use that instead so a long unbroken battle chain (a cave
+# crawl, a gym's back-to-back trainers) doesn't drain the one move to zero.
+# Empty PP forces Struggle, whose recoil can faint the mon - an avoidable
+# whiteout. Kept conservative: we only deviate from the strongest move when it
+# is actually about to run dry.
+LOW_PP = 5
+# How close in score a move must be to the best to count as an acceptable
+# substitute for PP conservation. 0.85 = give up at most ~15% of the ranking
+# score to preserve a scarce move; a small, bounded sacrifice.
+COMPARABLE_SCORE_RATIO = 0.85
+
+
 def choose_move_index(attacker_moves: tuple, attacker_types: tuple,
-                      defender_types: tuple) -> int:
-    """Index (0-3) of the best move in `attacker_moves` (a tuple of
+                      defender_types: tuple, attacker_level: Optional[int] = None,
+                      defender_hp: Optional[int] = None) -> int:
+    """Index (0-3) of the move to use from `attacker_moves` (a tuple of
     (move_id, pp) as Pokemon.moves stores it) against `defender_types`.
 
-    Falls back gracefully rather than raising when nothing scores: any move
-    with PP remaining, else slot 0 (the game handles an empty-PP press as
-    Struggle on its own - this executor does not need to special-case it).
+    Two optional depth layers activate only when their context is supplied, so
+    the historical three-argument call (types only) behaves EXACTLY as before -
+    strongest scoring move, graceful fallback:
+
+    1. KO securing (needs `attacker_level` and the defender's `defender_hp`):
+       if any move's coarse damage estimate can knock the target out this turn,
+       take the most RELIABLE such move (highest accuracy, then most PP).
+       Ending the battle a turn sooner is damage the party never takes back -
+       the most direct lever on the whiteout risk the naive "strongest move"
+       heuristic ignores. Prefers e.g. a reliable 85-power finisher over a
+       90%-accurate Hyper Beam that also KOs but can miss (and recharges).
+
+    2. PP conservation: among moves within COMPARABLE_SCORE_RATIO of the best,
+       if the best is down to LOW_PP, hand off to a comparably strong move with
+       healthier PP (see LOW_PP).
+
+    Falls back gracefully rather than raising when nothing scores: any move with
+    PP remaining, else slot 0 (the game handles an empty-PP press as Struggle on
+    its own - this executor does not need to special-case it).
     """
-    best_idx, best_score = None, -1.0
+    scored = []  # (slot, move_id, pp, score)
     for i, (move_id, pp) in enumerate(attacker_moves[:4]):
-        s = _score(move_id, pp, attacker_types, defender_types)
-        if s > best_score:
-            best_score, best_idx = s, i
-    if best_idx is not None:
-        return best_idx
-    for i, (move_id, pp) in enumerate(attacker_moves[:4]):
-        if pp > 0:
-            return i
-    return 0
+        scored.append((i, move_id, pp, _score(move_id, pp, attacker_types, defender_types)))
+    usable = [t for t in scored if t[3] > 0.0]
+
+    if not usable:
+        for i, (move_id, pp) in enumerate(attacker_moves[:4]):
+            if pp > 0:
+                return i
+        return 0
+
+    # Layer 1: secure a likely KO with the most reliable move that gets it.
+    if attacker_level is not None and defender_hp is not None and defender_hp > 0:
+        ko = [(MOVE_DATA[mid][2], pp, i) for i, mid, pp, _s in usable
+              if estimate_damage(mid, attacker_level, attacker_types,
+                                 defender_types) >= defender_hp]
+        if ko:
+            ko.sort(reverse=True)  # highest accuracy, then most PP, then last slot
+            return ko[0][2]
+
+    # Baseline: the strongest scoring move (first one wins ties -> lowest slot).
+    best = max(usable, key=lambda t: t[3])
+
+    # Layer 2: conserve the best move if it is running out of PP.
+    if best[2] <= LOW_PP:
+        alts = [t for t in usable
+                if t[3] >= best[3] * COMPARABLE_SCORE_RATIO and t[2] > best[2]]
+        if alts:
+            return max(alts, key=lambda t: (t[2], t[3]))[0]
+    return best[0]
 
 
 def active_slot(party) -> int:

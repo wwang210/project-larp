@@ -335,6 +335,25 @@ class Planner:
             objectives = entry.get("objectives") or []
             if objectives:
                 parts.append("Here: " + "; ".join(objectives) + ".")
+            # Gym leaders are the real progression gates (a badge unlocks the
+            # next HM/area), but the DERIVED objectives name them only
+            # inconsistently - Brock made it into Pewter's objective, yet
+            # Lt. Surge (Vermilion) and Erika (Celadon) live only in the
+            # structural `battles` list and never reached the planner. Surface
+            # any Leader from that list when the objectives have not already, so
+            # the LLM knows to stop and win the badge before moving on. These are
+            # names already in the guide file (no walkthrough prose is added -
+            # see the guide _meta), and they pair with the battle executor.
+            obj_text = " ".join(objectives)
+            for b in (entry.get("battles") or []):
+                if not (b.startswith("Leader") or b.startswith("Gym Leader")):
+                    continue
+                who = b.split(" ", 1)[-1]  # "Leader Lt. Surge" -> "Lt. Surge"
+                if who not in obj_text:
+                    parts.append(
+                        f"A Gym Leader battle is here: {b} - win the badge "
+                        f"before continuing."
+                    )
             nxt = entry.get("next")
             # The last objective is already "Continue to <next>"; only add the
             # route line when it would say something new.
