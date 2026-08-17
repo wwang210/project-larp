@@ -81,19 +81,14 @@ def _episode(seed, steps, config, q):
             s = h.state_reader.read()
         return s
 
-    def tap_a():
-        """Advance a battle turn or a dialog box, then let it animate."""
-        h.emulator.press("a", hold_frames=cfg.emulator.action_hold_frames,
-                         release_frames=cfg.emulator.action_release_frames)
-        h.emulator.step(24)
-        return h.state_reader.read()
-
     seen = set()
     prev = h.state_reader.read()
     stuck = 0
     for i in range(steps):
         if h._handle_battle(prev):          # wild battles: auto-flee
             prev = h.state_reader.read()
+            q.put(("heartbeat", seed, i))   # a flee retry loop can itself take
+                                             # a while - see the note below.
         # Trainer battles cannot be fled (bug catchers fill the forest) and end
         # in dialogs ("X fainted") the planner's directions-only act() cannot
         # get past - _handle_trainer_battle fights for real (type-effective
@@ -101,19 +96,29 @@ def _episode(seed, steps, config, q):
         if prev.in_battle:
             prev = h._handle_trainer_battle(prev)
             stuck = 0
+            # A real battle - selecting a move, sitting through the animation,
+            # possibly retrying the menu sequence - can itself take well past
+            # the watchdog's silence budget even though nothing is stuck; the
+            # old A-mash never had this problem because it was instant. Emit a
+            # heartbeat right after every one so a legitimately slow battle
+            # cannot look identical to a hang between the ordinary once-per-
+            # HEARTBEAT_EVERY beats below.
+            q.put(("heartbeat", seed, i))
             continue
         if prev.map_name not in seen:
             seen.add(prev.map_name)
             q.put(("map", seed, i, prev.map_name))
         action = planner.act(prev, h.state_reader)
         nxt = act_and_settle(action or "up")
-        # If frozen in place for a while off-battle, a dialog (sign, post-battle
-        # text, trainer exclamation) is probably up - tap A to dismiss it.
+        # If frozen in place for a while off-battle, a dialog (a sign, or
+        # battle-aftermath text a single A press did not fully clear - see
+        # Harness._clear_stuck_dialog) is almost certainly up.
         if (nxt.player_x, nxt.player_y) == (prev.player_x, prev.player_y):
             stuck += 1
-            if stuck >= 4:
-                nxt = tap_a()
+            if stuck >= 3:
+                nxt = h._clear_stuck_dialog(nxt)
                 stuck = 0
+                q.put(("heartbeat", seed, i))   # same reasoning as above
         else:
             stuck = 0
         prev = nxt

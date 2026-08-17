@@ -457,6 +457,33 @@ class Harness:
         )
         return self.state_reader.read()
 
+    def _clear_stuck_dialog(self, state: GameState) -> GameState:
+        """Get past a stuck-off-battle dialog (a sign, or battle-aftermath
+        text) that no direction press can dismiss.
+
+        Found this session: after a Pokemon faints mid-battle, the RAM probes
+        that drive `in_battle` can clear to False WHILE "X fainted..." text
+        (and possibly a queued follow-up message) is still on screen -
+        fight_with_move's own outcome-clearing (20 B presses inside the
+        battle) can still leave one message showing right at that boundary.
+        The old recovery here (a SINGLE A press) was not always enough to
+        clear a multi-message queue and the planner would sit stuck
+        indefinitely, since resuming direction presses does nothing to text.
+        Verified fix: repeated A presses reliably clear it and the game
+        returns full control - a direct test needed up to ~10 to fully drain
+        the queue at the worst point observed, so this presses well past
+        that. A is safe here in every case: it never moves the player, and on
+        open ground with nothing to interact with it is simply a no-op.
+        """
+        for _ in range(12):
+            self.emulator.press(
+                "a",
+                hold_frames=self.config.emulator.action_hold_frames,
+                release_frames=self.config.emulator.action_release_frames,
+            )
+            self.emulator.step(16)
+        return self.state_reader.read()
+
     def _navigate_step(self, state: GameState, target: tuple) -> GameState:
         """One step of RAM-grounded, planner-driven navigation toward `target`.
 
@@ -507,19 +534,13 @@ class Harness:
             new_state = self.state_reader.read()
 
         # Stuck off-battle for several steps running is almost certainly a
-        # dialog (a sign, "X fainted" post-battle text) that no direction press
-        # can dismiss. Tap A to clear it and let the planner resume next step.
+        # dialog or forced-switch prompt that no direction press can dismiss -
+        # see _clear_stuck_dialog.
         if (new_state.player_x, new_state.player_y) == before and not new_state.in_battle:
             self._nav_stuck_steps += 1
-            if self._nav_stuck_steps >= 4:
-                self.emulator.press(
-                    "a",
-                    hold_frames=self.config.emulator.action_hold_frames,
-                    release_frames=self.config.emulator.action_release_frames,
-                )
-                self.emulator.step(24)
+            if self._nav_stuck_steps >= 3:
+                new_state = self._clear_stuck_dialog(new_state)
                 self._nav_stuck_steps = 0
-                new_state = self.state_reader.read()
         else:
             self._nav_stuck_steps = 0
 
