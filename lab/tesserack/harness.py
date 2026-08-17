@@ -13,6 +13,7 @@ from .emulator import Emulator
 from .state import StateReader, GameState, MAP_NAMES, Addresses
 from .tasks import Task, TaskType, TaskStatus, TaskChecker, parse_task
 from .frontier import FrontierPlanner
+from . import battle
 from .llm import Planner, OllamaBackend, OpenAIBackend, LlamaCppBackend, LLMConfig
 from .policy import PolicyNetwork, Experience, ACTION_TO_IDX
 from .metrics import MetricsLogger
@@ -416,6 +417,46 @@ class Harness:
             return None
         return (val >> 8, val & 0xFF)
 
+    def _handle_trainer_battle(self, state: GameState) -> GameState:
+        """Fight one turn of a trainer/Safari battle for real - type
+        effectiveness + STAB move choice (tesserack.battle), not the old
+        A-mash. `_handle_battle` already covers wild encounters (flee/catch);
+        this is the sibling for the ones that cannot be fled.
+
+        Active battler on each side is "first party slot with HP > 0"
+        (battle.active_slot) - correct as long as this executor is the only
+        thing choosing switches, since it always sends out the first healthy
+        slot on a faint (fight_with_move -> send_out_healthy), matching the
+        assumption. A voluntary switch is not implemented, so it never
+        desyncs that invariant. If either side's active mon cannot be
+        determined (e.g. enemy_party didn't populate this read), falls back to
+        a bare A press rather than raising - keeps a battle moving instead of
+        crashing on an edge case.
+        """
+        p_idx = battle.active_slot(state.party)
+        e_idx = battle.active_slot(state.enemy_party)
+        if p_idx is None or e_idx is None:
+            self.emulator.press(
+                "a",
+                hold_frames=self.config.emulator.action_hold_frames,
+                release_frames=self.config.emulator.action_release_frames,
+            )
+            self.emulator.step(24)
+            return self.state_reader.read()
+
+        player_mon, enemy_mon = state.party[p_idx], state.enemy_party[e_idx]
+        move_idx = battle.choose_move_index(
+            player_mon.moves,
+            battle.species_types(player_mon.species_id),
+            battle.species_types(enemy_mon.species_id),
+        )
+        self.emulator.fight_with_move(
+            move_idx,
+            is_in_battle=lambda: self.state_reader.read().in_battle,
+            party_hp=lambda: [p.current_hp for p in self.state_reader.read().party],
+        )
+        return self.state_reader.read()
+
     def _navigate_step(self, state: GameState, target: tuple) -> GameState:
         """One step of RAM-grounded, planner-driven navigation toward `target`.
 
@@ -426,8 +467,9 @@ class Harness:
 
         Trainer battles and dialogs are the two things a directions-only
         planner cannot get past on its own (found traversing Viridian Forest
-        this session - a battle ending in "X fainted...(A)" froze it), so both
-        are handled here by mashing A instead of pathing.
+        this session - a battle ending in "X fainted...(A)" froze it). Dialogs
+        are cleared below by tapping A when stuck; battles are fought for real
+        via _handle_trainer_battle.
         """
         if self._nav_planner is None:
             self._nav_planner = FrontierPlanner()
@@ -436,15 +478,9 @@ class Harness:
         if state.in_battle:
             # Wild encounters are already fled/caught by the caller's
             # _handle_battle before this runs; in-battle here means a trainer
-            # (or Safari) battle that cannot be fled - fight it out.
-            self.emulator.press(
-                "a",
-                hold_frames=self.config.emulator.action_hold_frames,
-                release_frames=self.config.emulator.action_release_frames,
-            )
-            self.emulator.step(24)
+            # (or Safari) battle that cannot be fled.
             self._nav_stuck_steps = 0
-            return self.state_reader.read()
+            return self._handle_trainer_battle(state)
 
         action = self._nav_planner.act(state, self.state_reader)
         before = (state.player_x, state.player_y)

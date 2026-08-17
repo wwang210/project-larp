@@ -955,6 +955,84 @@ def test_resolve_task_map_none_for_unknown_target():
     assert h._resolve_task_map(task) is None
 
 
+# --------------------------------------------------------------------------
+# battle.py - the real battle executor's move-scoring
+# --------------------------------------------------------------------------
+
+def test_type_effectiveness_basic_matchups():
+    from tesserack.battle import type_effectiveness
+    assert type_effectiveness("fire", ("grass",)) == 2.0
+    assert type_effectiveness("water", ("fire",)) == 2.0
+    assert type_effectiveness("electric", ("ground",)) == 0.0
+    assert type_effectiveness("normal", ("ghost",)) == 0.0
+    assert type_effectiveness("fighting", ("ghost",)) == 0.0
+
+
+def test_type_effectiveness_dual_type_stacks_both():
+    from tesserack.battle import type_effectiveness
+    # Water vs Fire/Rock (e.g. a hypothetical): 2x * 2x = 4x
+    assert type_effectiveness("water", ("fire", "rock")) == 4.0
+    # Electric vs Water/Ground: 2x * 0x = 0 (Ground immunity wins)
+    assert type_effectiveness("electric", ("water", "ground")) == 0.0
+
+
+def test_species_types_known_and_unknown():
+    from tesserack.battle import species_types
+    assert species_types(6) == ("fire", "flying")       # Charizard
+    assert species_types(1) == ("grass", "poison")       # Bulbasaur
+    assert species_types(999) == ()                      # outside coverage
+
+
+def test_choose_move_avoids_resisted_stab_for_a_neutral_option():
+    """The exact matchup verified live this session: Mankey (Fighting) with
+    Scratch/Leer/Low Kick/Karate Chop against a wild Caterpie (Bug). Fighting
+    is resisted by Bug (0.5x), so Mankey's own STAB moves score WORSE than its
+    plain Normal-type Scratch (1x, no resistance) - the executor should pick
+    Scratch, not reflexively reach for its strongest-looking move."""
+    from tesserack.battle import choose_move_index, species_types
+    mankey_moves = ((10, 35), (43, 30), (67, 19), (2, 23))  # Scratch/Leer/LowKick/KarateChop
+    idx = choose_move_index(mankey_moves, species_types(56), species_types(10))
+    assert idx == 0  # Scratch
+
+
+def test_choose_move_prefers_stab_when_not_resisted():
+    """Same Mankey moveset against a Normal-type target (no resistance to
+    Fighting): a STAB Fighting move (Low Kick or Karate Chop - tied here since
+    Low Kick's real weight-based power is simplified to a flat value) should
+    beat Scratch (Normal, no STAB, weaker even before the type multiplier)."""
+    from tesserack.battle import choose_move_index, species_types
+    mankey_moves = ((10, 35), (43, 30), (67, 19), (2, 23))
+    idx = choose_move_index(mankey_moves, species_types(56), species_types(19))  # Rattata
+    assert idx in (2, 3)  # Low Kick or Karate Chop, not Scratch
+
+
+def test_choose_move_skips_status_moves_and_empty_pp():
+    """Leer (status, 0 power) and an empty slot must never be chosen over a
+    damaging move with PP left."""
+    from tesserack.battle import choose_move_index
+    moves = ((43, 30), (0, 0), (10, 0), (1, 10))  # Leer, empty, Scratch(no PP), Pound
+    idx = choose_move_index(moves, (), ())
+    assert idx == 3  # Pound - the only damaging move with PP
+
+
+def test_choose_move_falls_back_to_any_pp_when_nothing_scores():
+    """All status/unknown moves: still returns a move with PP rather than
+    freezing (the game's own Struggle-on-empty-PP handles the true dead end)."""
+    from tesserack.battle import choose_move_index
+    moves = ((43, 0), (39, 5), (0, 0), (0, 0))  # Leer(no PP), Tail Whip(status,PP), --, --
+    idx = choose_move_index(moves, (), ())
+    assert idx == 1
+
+
+def test_active_slot_first_alive_and_whiteout():
+    from tesserack.battle import active_slot
+    fainted = Pokemon(species_id=4, level=10, current_hp=0, max_hp=20)
+    alive = Pokemon(species_id=7, level=10, current_hp=5, max_hp=20)
+    assert active_slot([fainted, alive]) == 1
+    assert active_slot([fainted, fainted]) is None
+    assert active_slot([]) is None
+
+
 if __name__ == "__main__":
     fns = [(n, f) for n, f in sorted(globals().items())
            if n.startswith("test_") and callable(f)]

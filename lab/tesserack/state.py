@@ -88,6 +88,18 @@ class Addresses:
     PARTY_START = 0x02024284
     MON_SIZE = 100
 
+    # gEnemyParty - the opposing side's roster during a battle, same 100-byte
+    # struct and layout as PARTY_START (slot N is unused iff personality == 0,
+    # same test _read_pokemon already uses; no separate count register is
+    # needed). Community RAM map lists PARTY_START as "Party Pokemon 1" at this
+    # same address, cross-checking this table, and this entry (0x0202402C,
+    # "Enemy Pokemon 1") at the same 100-byte stride. VERIFIED live: triggered
+    # a Route 2 wild encounter and decrypted species=10/level=5/hp=20/20 here,
+    # matching a screenshot reading "CATERPIE Lv5" at full HP exactly, while
+    # the existing PARTY_START read gave species=56 (Mankey) matching "Go!
+    # MANKEY!" in the same frame.
+    ENEMY_PARTY_START = 0x0202402C
+
     # Party Pokemon. Species/moves/exp live in the encrypted substructures at
     # +0x20..+0x4F; the tail fields below are plaintext, which is why level and
     # HP work without decryption.
@@ -178,6 +190,10 @@ class Pokemon:
     current_hp: int
     max_hp: int
     nickname: str = ""
+    # (move_id, current_pp) x up to 4, in the FIGHT menu's slot order. Empty
+    # slots are (0, 0). Decrypted from the Attacks substructure the same way
+    # species comes from Growth - see StateReader._read_moves.
+    moves: tuple = ()
 
     @property
     def hp_fraction(self) -> float:
@@ -228,6 +244,13 @@ class GameState:
     # gBattleTypeFlags. Only meaningful while in_battle is True - the register
     # is not cleared on battle end, so outside a battle it is stale.
     battle_type: int = 0
+    # The opposing party (1 mon for a wild battle, up to 6 for a trainer),
+    # decrypted the same way as `party`. Only populated while in_battle - see
+    # StateReader.read - so this is stale/empty outside a battle, like
+    # battle_type. Which slot is CURRENTLY sent out is not tracked by a
+    # separate RAM read (unverified address); callers determine it themselves,
+    # e.g. "first slot with current_hp > 0" (see tesserack.battle).
+    enemy_party: list[Pokemon] = field(default_factory=list)
 
     player_name: str = ""
 
@@ -456,6 +479,7 @@ class StateReader:
 
         bank = self.emu.read_memory(sb1 + Addresses.SB1_MAP_BANK)
         num = self.emu.read_memory(sb1 + Addresses.SB1_MAP_NUM)
+        in_battle = self._read_in_battle()
 
         return GameState(
             map_id=(bank << 8) | num,
@@ -467,8 +491,12 @@ class StateReader:
             badges=self._read_badges(sb1),
             money=self._read_money(sb1, sb2),
             items=self._read_items(sb1, sb2),
-            in_battle=self._read_in_battle(),
+            in_battle=in_battle,
             battle_type=self.emu.read_u32(Addresses.BATTLE_TYPE_FLAGS),
+            # Only decoded in-battle: outside one this address holds whatever
+            # the last battle left there, and decoding 6 more encrypted slots
+            # every idle step is wasted work training/navigation never uses.
+            enemy_party=self._read_enemy_party() if in_battle else [],
             enemy_hp=None,
             player_name=decode_text(
                 self.emu.read_memory_range(sb2 + Addresses.SB2_PLAYER_NAME, 8)
@@ -663,7 +691,19 @@ class StateReader:
         count = self.emu.read_memory(Addresses.PARTY_COUNT)
         party = []
         for i in range(min(count, 6)):
-            pokemon = self._read_pokemon(i)
+            pokemon = self._read_pokemon(Addresses.PARTY_START, i)
+            if pokemon:
+                party.append(pokemon)
+        return party
+
+    def _read_enemy_party(self) -> list[Pokemon]:
+        """The opposing side's roster during a battle - see
+        Addresses.ENEMY_PARTY_START. No count register is used (none is
+        verified); an empty slot is personality == 0, same test the player
+        side already relies on via _read_pokemon returning None."""
+        party = []
+        for i in range(6):
+            pokemon = self._read_pokemon(Addresses.ENEMY_PARTY_START, i)
             if pokemon:
                 party.append(pokemon)
         return party
@@ -705,9 +745,31 @@ class StateReader:
             return cached[1]
         return 0
 
-    def _read_pokemon(self, slot: int) -> Optional[Pokemon]:
-        """Read Pokemon data from party slot (0-5)."""
-        base = Addresses.PARTY_START + (slot * Addresses.MON_SIZE)
+    def _read_moves(self, base: int, personality: int, ot_id: int) -> tuple:
+        """Decrypt the Attacks substructure: 4x (move_id u16, pp u8), the same
+        way _read_species decrypts Growth - same key, same permutation table,
+        just the "A" substructure instead of "G". VERIFIED live against a
+        battle screenshot: a full-PP Scratch decoded here as (10, 35) matched
+        the move-select screen reading "SCRATCH ... PP 35/35 TYPE/NORMAL"
+        exactly, alongside Leer/Low Kick/Karate Chop at plausible partly-used
+        PP for a Pokemon mid-playthrough, and a level-5 Caterpie's Tackle/
+        String Shot with two trailing empty (0, 0) slots.
+        """
+        key = personality ^ ot_id
+        order = _SUBSTRUCT_ORDERS[personality % 24]
+        ai = order.index("A")
+        addr = base + Addresses.MON_SUBSTRUCTS + ai * 12
+        w0 = self.emu.read_u32(addr) ^ key
+        w1 = self.emu.read_u32(addr + 4) ^ key
+        w2 = self.emu.read_u32(addr + 8) ^ key
+        move_ids = (w0 & 0xFFFF, (w0 >> 16) & 0xFFFF, w1 & 0xFFFF, (w1 >> 16) & 0xFFFF)
+        pps = (w2 & 0xFF, (w2 >> 8) & 0xFF, (w2 >> 16) & 0xFF, (w2 >> 24) & 0xFF)
+        return tuple(zip(move_ids, pps))
+
+    def _read_pokemon(self, party_base: int, slot: int) -> Optional[Pokemon]:
+        """Read Pokemon data from a party slot (0-5), for either side -
+        `party_base` is Addresses.PARTY_START or ENEMY_PARTY_START."""
+        base = party_base + (slot * Addresses.MON_SIZE)
 
         personality = self.emu.read_u32(base + Addresses.MON_PERSONALITY)
         if personality == 0:
@@ -722,6 +784,7 @@ class StateReader:
             nickname=decode_text(
                 self.emu.read_memory_range(base + Addresses.MON_NICKNAME, 10)
             ),
+            moves=self._read_moves(base, personality, ot_id),
         )
 
     def _read_items(self, sb1: int, sb2: int) -> dict[int, int]:

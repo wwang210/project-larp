@@ -526,6 +526,84 @@ class Emulator:
 
         return party_size() > start_party
 
+    def fight_with_move(self, move_slot: int, is_in_battle, party_hp=None,
+                        max_attempts: int = 6) -> bool:
+        """Select and use the FIGHT menu's move at `move_slot` (0-3): a real
+        attack, not the A-mash every trainer/Safari battle used before this.
+
+        Same 2x2 grid as escape_battle/attempt_catch for the main menu
+        (FIGHT/BAG/POKEMON/RUN, cursor on FIGHT after priming). The move-select
+        screen FIGHT opens is laid out the same way - VERIFIED live via
+        screenshot ("SCRATCH / LEER" top row, "LOW KICK / KARATE CHOP" bottom
+        row, cursor starting on slot 0):
+
+            slot0     slot1
+            slot2     slot3
+
+        so reaching slot i takes RIGHT if i is odd, DOWN if i >= 2, then A.
+
+        One call plays roughly one turn: select the move, sit through the
+        animation and outcome text (damage, "It's super effective!", the
+        opponent's turn), and - if the active Pokemon fainted - send out the
+        next healthy one via send_out_healthy, the same forced-switch handler
+        escape_battle relies on. Returns True if it acted (the caller should
+        re-read state), False if the battle was already over.
+
+        Not yet stress-tested across many real battles the way escape_battle's
+        retry count was tuned - `max_attempts` gives the same safety net for a
+        menu that was not ready yet (a longer intro, mid-animation), but the
+        retry could in principle re-navigate into a different menu state than
+        intended. Acceptable for a first version; tighten if that is ever
+        observed to fire.
+        """
+        if not is_in_battle():
+            return False
+        for attempt in range(max_attempts):
+            if not is_in_battle():
+                return True
+
+            primes = (self.BATTLE_MENU_PRIMING_PRESSES if attempt == 0
+                      else self.BATTLE_MENU_RETRY_PRESSES)
+            for _ in range(primes):
+                self.press("b", hold_frames=6, release_frames=5)
+            self.step(20)
+            if not is_in_battle():
+                return True
+
+            # Open FIGHT (cursor is already there after priming).
+            self.press("a", hold_frames=8, release_frames=6)
+            self.step(20)
+
+            # Navigate to the chosen move slot.
+            if move_slot in (1, 3):
+                self.press("right", hold_frames=8, release_frames=6)
+                self.step(6)
+            if move_slot in (2, 3):
+                self.press("down", hold_frames=8, release_frames=6)
+                self.step(6)
+            self.press("a", hold_frames=8, release_frames=6)
+            self.step(40)
+
+            # Clear the outcome text with B, never A - same reasoning as
+            # escape_battle/attempt_catch: A would confirm whatever the cursor
+            # happens to be on in a menu state we have not verified.
+            for _ in range(20):
+                self.press("b", hold_frames=6, release_frames=5)
+            self.step(10)
+
+            # A faint forces the "choose a POKEMON" prompt, which nothing
+            # above can dismiss.
+            if party_hp is not None and is_in_battle():
+                hps = list(party_hp() or ())
+                if any(hp == 0 for hp in hps) and any(hp > 0 for hp in hps):
+                    self.send_out_healthy(party_hp)
+                    self.step(10)
+
+            if not is_in_battle():
+                return True
+
+        return not is_in_battle()
+
     def close(self) -> None:
         """Clean up emulator."""
         self.core = None

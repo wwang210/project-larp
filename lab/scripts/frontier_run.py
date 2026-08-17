@@ -94,13 +94,12 @@ def _episode(seed, steps, config, q):
     for i in range(steps):
         if h._handle_battle(prev):          # wild battles: auto-flee
             prev = h.state_reader.read()
-        # Trainer battles cannot be fled (bug catchers fill the forest); mash A
-        # to fight with the lead's first move - enough to beat weak trainers -
-        # and to clear the "X fainted / defeated" dialogs that follow. Without
-        # this the planner freezes on the first dialog, since it only ever
-        # presses directions. This, not the walkability, is the forest wall.
+        # Trainer battles cannot be fled (bug catchers fill the forest) and end
+        # in dialogs ("X fainted") the planner's directions-only act() cannot
+        # get past - _handle_trainer_battle fights for real (type-effective
+        # move choice, not a coin flip) and clears the outcome text itself.
         if prev.in_battle:
-            prev = tap_a()
+            prev = h._handle_trainer_battle(prev)
             stuck = 0
             continue
         if prev.map_name not in seen:
