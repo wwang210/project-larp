@@ -224,29 +224,46 @@ def _cluster_tiles(tiles):
     return clusters
 
 
-def edge_tiles(full_walkable, region_tiles, d):
+def edge_tiles(full_walkable, region_tiles, d, bounds=None):
     """Tiles in `region_tiles` that sit on the TRUE boundary of the whole map in
     direction `d`, for a connection exit. Deliberately computed from the WHOLE
-    map's walkable set, not the region's own local extreme: a region that is
+    map's extent, not the region's own local extreme: a region that is
     disconnected from the map's real edge (like Route 2's south half, which
     never reaches the northern border Viridian Forest sits behind) must not be
     offered a connection exit it cannot actually reach - taking the region's own
     min/max would wrongly treat its local edge as if it were the map boundary.
+
+    `bounds` is the REAL playable rectangle (min_x, min_y, max_x, max_y). Pass
+    it whenever it is known: the VMap grid `full_walkable` comes from carries a
+    MAP_OFFSET-wide border of out-of-bounds padding on every side, so its own
+    min/max is 7 tiles PAST the real edge in each direction. Deriving the
+    boundary from the padded grid was a real, live-diagnosed bug: the planner
+    aimed at a goal tile 7 tiles outside the map, so it never "arrived" on the
+    edge to cross deliberately - it crossed incidentally, mid-approach, on an
+    ordinary walking step. That left the crossing unlearned (see act's pending
+    window), so the exit stayed forever "untried" and, being the nearest exit,
+    was re-chosen every step: the agent ping-ponged between Route 2 and
+    Viridian City for its entire task budget instead of walking to the
+    Viridian Forest gate. Falls back to the padded extent when bounds is None
+    so callers that have no dimensions (synthetic grids in tests) still work.
     """
     if not full_walkable or not region_tiles or not d:
         return set()
     dx, dy = d
+    if bounds is not None:
+        min_x, min_y, max_x, max_y = bounds
+    else:
+        min_x = min(x for x, _ in full_walkable)
+        max_x = max(x for x, _ in full_walkable)
+        min_y = min(y for _, y in full_walkable)
+        max_y = max(y for _, y in full_walkable)
     if dx > 0:
-        m = max(x for x, y in full_walkable)
-        return {(x, y) for x, y in region_tiles if x == m}
+        return {(x, y) for x, y in region_tiles if x == max_x}
     if dx < 0:
-        m = min(x for x, y in full_walkable)
-        return {(x, y) for x, y in region_tiles if x == m}
+        return {(x, y) for x, y in region_tiles if x == min_x}
     if dy > 0:
-        m = max(y for x, y in full_walkable)
-        return {(x, y) for x, y in region_tiles if y == m}
-    m = min(y for x, y in full_walkable)
-    return {(x, y) for x, y in region_tiles if y == m}
+        return {(x, y) for x, y in region_tiles if y == max_y}
+    return {(x, y) for x, y in region_tiles if y == min_y}
 
 
 class FrontierPlanner:
@@ -256,11 +273,13 @@ class FrontierPlanner:
     def __init__(self):
         self._name_to_map = {name: bn for bn, name in MAP_NAMES.items()}
         self._grid_cache = {}            # map -> frozenset of walkable (x, y)
+        self._bounds_cache = {}          # map -> real (min_x,min_y,max_x,max_y)
         self._comp_cache = {}            # map -> {tile: region_id}
         self._visited = set()            # (bank, num, x, y) stepped on
         self._nodes_seen = set()         # (bank, num, region) entered
         self._node_exits = {}            # node -> set of exit_ids seen there
         self._exit_dest = {}             # (node, exit_id) -> dest node  LEARNED
+        self._exit_dmap = {}             # (node, exit_id) -> RAM-declared dest map
         self._adj = {}                   # node -> {dest node: exit_id}  LEARNED
         self._pending = None             # (node, exit_id) - set ONLY on the
                                           # single press that crosses it
@@ -298,6 +317,13 @@ class FrontierPlanner:
             "comp_cache": {
                 json.dumps(m): {json.dumps(tile): region for tile, region in comps.items()}
                 for m, comps in self._comp_cache.items()
+            },
+            # Must be persisted alongside grid_cache: a cached map never
+            # re-reads the grid, so without this the real map bounds would be
+            # unknown on a cache hit and edge_tiles would silently fall back to
+            # the padded extent (see its docstring).
+            "bounds_cache": {
+                json.dumps(m): list(b) for m, b in self._bounds_cache.items()
             },
             "node_exits": {
                 json.dumps(node): sorted(exits) for node, exits in self._node_exits.items()
@@ -340,6 +366,10 @@ class FrontierPlanner:
                 _tuplify(json.loads(tile)): _tuplify(region) for tile, region in comps.items()
             }
             for m, comps in data.get("comp_cache", {}).items()
+        }
+        self._bounds_cache = {
+            _tuplify(json.loads(m)): tuple(b)
+            for m, b in data.get("bounds_cache", {}).items()
         }
         self._node_exits = {
             _tuplify(json.loads(node)): {_tuplify(eid) for eid in exits}
@@ -426,7 +456,7 @@ class FrontierPlanner:
         comps = self._comp_cache.get(cmap)
         return comps.get((px, py)) if comps else None
 
-    def _reachable_exits(self, region_tiles, walkable, warps, conns):
+    def _reachable_exits(self, region_tiles, walkable, warps, conns, bounds=None):
         """Exits leaving the CURRENT region: (exit_id, goal_tiles, dest_map). A
         warp exit is keyed by its DESTINATION map AND a spatial cluster of warp
         tiles reaching it (see _cluster_tiles) - a gate is often a row of
@@ -451,7 +481,8 @@ class FrontierPlanner:
             for cluster in _cluster_tiles(tiles):
                 exits.append((("W", dmap, min(cluster)), cluster, dmap))
         for d, b, n in conns:
-            edge = edge_tiles(walkable, region_tiles, Addresses.CONNECTION_DIR.get(d))
+            edge = edge_tiles(walkable, region_tiles,
+                              Addresses.CONNECTION_DIR.get(d), bounds)
             if edge:
                 exits.append((("C", d), edge, (b, n)))
         return exits
@@ -577,7 +608,26 @@ class FrontierPlanner:
         for eid, tiles, dmap in exits:
             tried = (node, eid) in self._exit_dest
             unseen = dmap not in self._seen_maps()
-            behind = unseen and dmap in cp_idx and cp_idx[dmap] <= frontier_idx
+            on_ladder = dmap in cp_idx
+            # A CONNECTION back to an already-seen checkpoint map STRICTLY
+            # behind the frontier is backward travel, and is demoted too. The
+            # unseen-only rule above could not catch this, which is why it took
+            # the natural save to expose: starting from a hand-built Route 2
+            # state, Viridian City was a stranger and the unseen rule
+            # suppressed it, but a real playthrough walks THROUGH Viridian City
+            # to reach Route 2, leaving it seen - so the demotion went silent
+            # and the nearest exit (the connection straight back down into it)
+            # won every step.
+            #
+            # Restricted to connections on purpose: the split-map reasoning
+            # above is about WARPS whose destination map is only PARTIALLY seen
+            # (Viridian Forest's gates lead back to "Route 2", whose unseen
+            # north half is the whole point of this planner), and demoting
+            # those by map id would re-break exactly that case. A strict `<`
+            # likewise leaves a connection into the frontier map itself alone.
+            behind = ((unseen and on_ladder and cp_idx[dmap] <= frontier_idx)
+                      or (not unseen and eid[0] == "C" and on_ladder
+                          and cp_idx[dmap] < frontier_idx))
             if dmap == target:
                 pr = 0                              # direct hop to the goal
             elif behind:
@@ -685,6 +735,18 @@ class FrontierPlanner:
             wk = wk | {(wx, wy) for _, _, wx, wy in warps}
             self._grid_cache[cur] = wk
             self._comp_cache[cur] = connected_components(wk)
+            # The REAL playable rectangle, for edge_tiles. read_walkable_grid
+            # returns the VMap's own (xsize, ysize), which include a
+            # MAP_OFFSET-wide border on EACH side, and reports tiles shifted
+            # into player map coordinates - so real map coords run 0 ..
+            # size - 2*MAP_OFFSET - 1. Recorded here (and persisted) rather
+            # than recomputed later because a cache hit skips this RAM read
+            # entirely, and falling back to the padded extent is exactly the
+            # bug edge_tiles documents.
+            if g:
+                off = Addresses.MAP_OFFSET
+                self._bounds_cache[cur] = (0, 0, g[1] - 2 * off - 1,
+                                           g[2] - 2 * off - 1)
         walkable = self._grid_cache[cur]
 
         region = self._region(cur, px, py)
@@ -708,15 +770,53 @@ class FrontierPlanner:
                     self._exit_dest[self._pending] = node
                     self._adj.setdefault(self._pending[0], {})[node] = self._pending[1]
                 self._pending = None
+            elif (self._cur_node is not None and node != self._cur_node
+                  and self._prev is not None):
+                # INCIDENTAL crossing: the map changed without a deliberate
+                # step-through press, so _pending was never set and the edge
+                # would otherwise never be learned - leaving the exit forever
+                # "untried" and, if it is also the nearest one, re-chosen every
+                # single step (the live Route 2 <-> Viridian City ping-pong).
+                #
+                # Attribution is kept deliberately strict, because widening the
+                # learning window is exactly what corrupted the graph in this
+                # planner's first attempt: CONNECTIONS ONLY (warps need the
+                # narrow pending window - they are entered by pressing into a
+                # door, and multi-frame warp transitions are hard to attribute),
+                # the pressed direction must equal the connection's own compass
+                # direction, its RAM-declared destination must be the map we
+                # actually landed on, and it must be the ONLY exit matching all
+                # of that. A battle, a blocked step, or a sideways walk can
+                # therefore never be mistaken for a crossing.
+                pmap, _pxy, paction, _pstep = self._prev
+                if pmap != cur and paction in DIRS:
+                    src = self._cur_node
+                    step = DIRS[paction]
+                    matches = [
+                        eid for eid in self._node_exits.get(src, ())
+                        if eid[0] == "C"
+                        and Addresses.CONNECTION_DIR.get(eid[1]) == step
+                        and self._exit_dmap.get((src, eid)) == cur
+                    ]
+                    if len(matches) == 1:
+                        self._exit_dest[(src, matches[0])] = node
+                        self._adj.setdefault(src, {})[node] = matches[0]
             self._nodes_seen.add(node)
             self._cur_node = node
 
         conns = state_reader.read_connections()
         region_tiles = ({t for t, c in self._comp_cache[cur].items() if c == region}
                         if region is not None else set())
-        exits = self._reachable_exits(region_tiles, walkable, warps, conns)
+        exits = self._reachable_exits(region_tiles, walkable, warps, conns,
+                                      self._bounds_cache.get(cur))
         if region is not None:
             self._node_exits[node] = {e[0] for e in exits}
+            # Remember each exit's RAM-DECLARED destination map (not the
+            # learned destination NODE) so a crossing can still be attributed
+            # after the fact from the map we land on - see act's incidental-
+            # crossing learning.
+            for eid, _tiles, dmap in exits:
+                self._exit_dmap[(node, eid)] = dmap
         warp_tiles = {(wx, wy) for _, _, wx, wy in warps}
         blocked_here = {(x, y, a) for (b, n, x, y, a) in self._blocked
                         if (b, n) == cur}

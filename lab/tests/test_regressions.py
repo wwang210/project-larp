@@ -952,6 +952,35 @@ def test_edge_tiles_rejects_a_region_disconnected_from_the_true_boundary():
     assert edge_tiles(full, north, (0, -1)) == {(x, 0) for x in range(4)}
 
 
+def test_edge_tiles_uses_the_real_map_bounds_not_the_padded_grid():
+    """The live Route 2 <-> Viridian City ping-pong, at its root. The walkable
+    set from read_walkable_grid carries a MAP_OFFSET(=7)-wide border of
+    out-of-bounds padding on every side, so taking its own min/max puts the
+    "map edge" 7 tiles OUTSIDE the real map. The planner then aimed at a goal
+    tile it could never stand on, crossed the boundary incidentally while
+    walking toward it (so the crossing was never learned, never marked tried),
+    and - the connection being the nearest exit - chose it again every step.
+
+    Measured live: Route 2's grid spans y -7..86 while the real map is y 0..79,
+    and the player stood on y=79, the true south edge, reading as 7 tiles away
+    from the "boundary". With real bounds the player's own tile IS the goal.
+    """
+    from tesserack.frontier import edge_tiles
+    real_w, real_h = 4, 80
+    real = {(x, y) for x in range(real_w) for y in range(real_h)}
+    pad = ({(x, y) for x in range(-7, real_w + 7) for y in range(-7, 0)}
+           | {(x, y) for x in range(-7, real_w + 7) for y in range(real_h, real_h + 7)})
+    full = real | pad
+    bounds = (0, 0, real_w - 1, real_h - 1)
+    south_edge = {(x, real_h - 1) for x in range(real_w)}
+    # Without bounds the "south edge" lands out in the padding (y = 86).
+    assert edge_tiles(full, full, (0, 1)) == {(x, real_h + 6)
+                                              for x in range(-7, real_w + 7)}
+    # With the real bounds it is the last real row - the one the player is on.
+    assert edge_tiles(full, real, (0, 1), bounds) == south_edge
+    assert edge_tiles(full, real, (0, -1), bounds) == {(x, 0) for x in range(real_w)}
+
+
 # --------------------------------------------------------------------------
 # frontier.py - region-aware routing through a split map (the Route-2 /
 # Viridian Forest problem: one map id, two disconnected halves)
@@ -968,11 +997,12 @@ class _FakeWorld:
     """
     def __init__(self):
         self.grids = {}        # map -> set of walkable (x, y)
+        self.dims = {}         # map -> REAL (width, height), excluding padding
         self.warps = {}        # map -> [(dest_map, x, y)]
         self.conns = {}        # map -> [(dir, dest_map)]
         self.cur = None        # (map, x, y)
 
-    def add_map(self, m, tiles, warps=(), conns=()):
+    def add_map(self, m, tiles, warps=(), conns=(), dims=None):
         """`warps` entries are (dest_map, x, y) - the SOURCE tile on `m` - or
         the 5-tuple (dest_map, x, y, dest_x, dest_y) when the test needs a
         PRECISE landing tile rather than "arbitrary tile of the destination
@@ -981,15 +1011,25 @@ class _FakeWorld:
         Viridian Forest topology below, where landing in the wrong region
         would silently mask the bug being tested."""
         self.grids[m] = set(tiles)
+        # The REAL playable size. `tiles` may extend PAST it, standing in for
+        # the VMap border the real read_walkable_grid returns (see
+        # read_walkable_grid below) - pass `dims` explicitly to model that.
+        self.dims[m] = dims or (max(x for x, y in tiles) + 1,
+                                max(y for x, y in tiles) + 1)
         self.warps[m] = list(warps)
         self.conns[m] = list(conns)
 
     # ---- StateReader-like interface, scoped to self.cur's map ----
     def read_walkable_grid(self):
-        g = self.grids[self.cur[0]]
-        xs = max(x for x, y in g) + 1
-        ys = max(y for x, y in g) + 1
-        return (g, xs, ys)
+        """Mirrors the real reader's contract, border included: the returned
+        (xsize, ysize) are the VMap's own, which count a MAP_OFFSET-wide
+        padding on EACH side, while the tiles themselves are in player map
+        coordinates. Reporting the bare tile extent here instead would quietly
+        hide the padded-boundary bug this fake exists to catch."""
+        from tesserack.state import Addresses
+        off = Addresses.MAP_OFFSET
+        w, h = self.dims[self.cur[0]]
+        return (self.grids[self.cur[0]], w + 2 * off, h + 2 * off)
 
     def read_warps(self):
         m = self.cur[0]
@@ -997,7 +1037,7 @@ class _FakeWorld:
 
     def read_connections(self):
         m = self.cur[0]
-        return [(d, dm[0], dm[1]) for d, dm in self.conns[m]]
+        return [(c[0], c[1][0], c[1][1]) for c in self.conns[m]]
 
     # ---- driver ----
     def state(self):
@@ -1010,11 +1050,17 @@ class _FakeWorld:
         m, x, y = self.cur
         dx, dy = DIRS[action]
         nx, ny = x + dx, y + dy
-        if (nx, ny) in self.grids[m]:
+        w, h = self.dims[m]
+        # Leaving the REAL map rectangle crosses, even when the destination
+        # tile is still "walkable" in the padded grid - that is precisely how
+        # the live ping-pong happened: the planner aimed at a goal tile out in
+        # the border padding and crossed the boundary incidentally on the way.
+        inside = 0 <= nx < w and 0 <= ny < h
+        if inside and (nx, ny) in self.grids[m]:
             self.cur = (m, nx, ny)
             return
-        # Off this map's own grid: a warp (from the tile we are ON) or a
-        # connection (from the map's true edge) triggers.
+        # Off the real map: a warp (from the tile we are ON) or a connection
+        # (from the map's true edge) triggers.
         for w in self.warps[m]:
             dm, wx, wy = w[0], w[1], w[2]
             if (x, y) == (wx, wy):
@@ -1026,10 +1072,18 @@ class _FakeWorld:
                     # when it has several (see add_map's docstring).
                     self.cur = (dm, *next(iter(self.grids[dm])))
                 return
-        for d, dm in self.conns[m]:
+        for c in self.conns[m]:
             from tesserack.state import Addresses
+            d, dm = c[0], c[1]
             if Addresses.CONNECTION_DIR.get(d) == (dx, dy):
-                self.cur = (dm, *next(iter(self.grids[dm])))
+                # A 3rd element pins the LANDING tile. Real connections land
+                # you just across the border - i.e. on the destination map's
+                # own true edge, facing back the way you came - which is
+                # exactly the geometry the border ping-pong depends on;
+                # dropping the player on an arbitrary tile instead silently
+                # hides it.
+                self.cur = ((dm, *c[2]) if len(c) > 2
+                            else (dm, *next(iter(self.grids[dm]))))
                 return
         # Blocked (should not happen if the planner only targets real exits).
 
@@ -1104,6 +1158,133 @@ def test_planner_does_not_ping_pong_between_forest_and_the_wrong_half():
     assert (w.cur[0]) == pewter, "did not reach the target"
     assert south_region_visits <= 1, (
         f"re-entered the south half {south_region_visits} times - ping-ponging")
+
+
+def _padded_border_world():
+    """The live topology that ping-ponged, WITH the VMap border modelled: the
+    player stands on Route 2's true south edge, a connection there leads back
+    to the already-visited Viridian City, and the way forward is a gate warp at
+    the far north of the same region. Both maps carry padding past their real
+    bounds, exactly as read_walkable_grid returns it.
+
+    The forest is deliberately reached through an intermediate GATE building
+    rather than directly: that is the real geography (the warp on Route 2
+    declares "ROUTE 2 VIRIDIAN FOREST SOUTH ENTRANCE", not the forest), and it
+    is load-bearing for this reproduction - a warp declaring the TARGET map
+    outright would score priority 0 and be taken immediately, hiding the bug.
+    With a gate in between, every exit sits in the same "untried" tier and the
+    choice comes down to distance, which is what the padded boundary corrupted.
+    """
+    from tesserack.state import MAP_NAMES
+    name_to_map = {v: k for k, v in MAP_NAMES.items()}
+    ROUTE, FOREST = name_to_map["ROUTE 2"], name_to_map["VIRIDIAN FOREST"]
+    VIRIDIAN = name_to_map["VIRIDIAN CITY"]
+    GATE = name_to_map["ROUTE 2 VIRIDIAN FOREST SOUTH ENTRANCE"]
+    w = _FakeWorld()
+
+    def padded(width, height):
+        real = {(x, y) for x in range(width) for y in range(height)}
+        pad = ({(x, y) for x in range(-7, width + 7) for y in range(-7, 0)}
+               | {(x, y) for x in range(-7, width + 7)
+                  for y in range(height, height + 7)})
+        return real | pad
+
+    # Route 2's south half: 24 tall, forest gate at the top, Viridian below.
+    # Each connection lands on the far map's own true edge, so the exit back
+    # is always the nearest one there - the live geometry that looped.
+    w.add_map(ROUTE, padded(4, 24), dims=(4, 24),
+              warps=[(GATE, 0, 0, 0, 1)],           # gate door, far north
+              conns=[(1, VIRIDIAN, (0, 0))])        # dir 1 = S
+    w.add_map(GATE, [(0, 0), (0, 1)],
+              warps=[(ROUTE, 0, 1, 0, 0), (FOREST, 0, 0, 0, 0)])
+    w.add_map(VIRIDIAN, padded(4, 8), dims=(4, 8),
+              conns=[(2, ROUTE, (0, 23))])          # dir 2 = N, back we came
+    w.add_map(FOREST, padded(3, 6), dims=(3, 6))
+    return w, ROUTE, FOREST, VIRIDIAN
+
+
+def test_planner_does_not_ping_pong_across_a_map_border_connection():
+    """The live failure this reproduces: on the natural (manually-played) save
+    the agent approached Route 2 from the SOUTH for the first time - every
+    earlier test dropped it INSIDE Route 2 from a hand-built save state - and
+    then bounced Route 2 <-> Viridian City once per step for its entire
+    150-step task budget, twice in a row, never reaching Viridian Forest.
+
+    Two compounding defects, both fixed: edge_tiles derived the map boundary
+    from the padded grid (so the connection's goal tile sat 7 tiles outside the
+    map and was crossed incidentally, mid-approach, rather than deliberately),
+    and an incidental crossing was never recorded in _exit_dest - so the exit
+    stayed "untried" forever and, being by far the nearest, won every step.
+    """
+    from tesserack.frontier import FrontierPlanner
+    w, ROUTE, FOREST, VIRIDIAN = _padded_border_world()
+    p = FrontierPlanner()
+    p.set_target(*FOREST)
+
+    # Viridian City must already be SEEN this run - the precondition that made
+    # this reachable only from the natural save. The "already-superseded
+    # checkpoint city" demotion (see the test above) fires only for a map that
+    # is a total stranger to the run, so on the old hand-built Route-2 save
+    # state it suppressed this exit and hid the bug entirely. Walking up from
+    # Pallet Town through Viridian City, as a real playthrough does, leaves it
+    # seen - and the demotion silent.
+    w.cur = (VIRIDIAN, 0, 4)    # an interior tile: registers the node, no crossing
+    p.act(w.state(), w)
+    p._pending = None
+    assert VIRIDIAN in p._seen_maps(), "setup failed to mark Viridian City seen"
+
+    w.cur = (ROUTE, 0, 23)      # standing ON the true south edge
+
+    crossings = 0
+    last = ROUTE
+    for _ in range(300):
+        st = w.state()
+        cur = (st.map_bank, st.map_num)
+        if cur == FOREST:
+            break
+        if cur != last:
+            crossings += 1
+            last = cur
+        a = p.act(st, w)
+        if a:
+            w.step(a)
+    assert w.cur[0] == FOREST, (
+        f"never reached the forest - ended on {w.cur[0]} after {crossings} "
+        f"map changes (the ping-pong)")
+    assert crossings <= 5, (
+        f"crossed the map border {crossings} times - still ping-ponging")
+
+
+def test_planner_does_not_walk_back_into_an_already_seen_earlier_city():
+    """The second half of the same live failure. With the border fixed the
+    agent stopped ping-ponging, but it still stepped down into Viridian City
+    and spent its budget touring the buildings there, because the
+    "already-superseded checkpoint" demotion only ever fired for a map unseen
+    THIS RUN - and a real playthrough reaches Route 2 by walking THROUGH
+    Viridian City, so it was seen. A connection leading back down the
+    checkpoint ladder must be demoted below the untried forward exits, even
+    when the map on the far side is familiar."""
+    from tesserack.frontier import FrontierPlanner
+    w, ROUTE, FOREST, VIRIDIAN = _padded_border_world()
+    p = FrontierPlanner()
+    p.set_target(*FOREST)
+    w.cur = (VIRIDIAN, 0, 4)
+    p.act(w.state(), w)
+    p._pending = None
+    w.cur = (ROUTE, 0, 23)
+
+    for _ in range(300):
+        st = w.state()
+        cur = (st.map_bank, st.map_num)
+        if cur == FOREST:
+            return  # success
+        assert cur != VIRIDIAN, (
+            "walked back down into the already-visited earlier city instead "
+            "of heading for the forest gate")
+        a = p.act(st, w)
+        if a:
+            w.step(a)
+    raise AssertionError("never reached the forest within budget")
 
 
 def _forest_with_same_dest_map_gates():
