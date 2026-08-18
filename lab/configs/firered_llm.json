@@ -11,7 +11,7 @@
     "rom_path": "roms/Pokemon - FireRed.gba",
     "headless": true,
     "speed": 0,
-    "save_state_path": "data/firered_start.state",
+    "save_state_path": "data/firered_start_natural.state",
     "frame_skip": 4,
     "action_hold_frames": 16,
     "action_release_frames": 6

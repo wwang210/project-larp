@@ -508,6 +508,22 @@ def test_config_round_trips():
     assert again.auto_escape_battles is False and again.seed == 7
 
 
+def test_continue_from_save_defaults_false_and_round_trips():
+    """continue_from_save (Emulator.continue_from_title's config flag - see
+    Harness._init_emulator's three-way boot priority) defaults off, so
+    existing configs that never mention it keep booting exactly as before,
+    and survives an explicit set through from_dict/to_dict same as the other
+    top-level emulator flags."""
+    from tesserack.config import ExperimentConfig
+    default = ExperimentConfig.from_dict({})
+    assert default.emulator.continue_from_save is False
+
+    c = ExperimentConfig.from_dict({"emulator": {"continue_from_save": True}})
+    assert c.emulator.continue_from_save is True
+    again = ExperimentConfig.from_dict(c.to_dict())
+    assert again.emulator.continue_from_save is True
+
+
 def _state_with_grid(grid=None, visited=None, bearing=None):
     return GameState(map_id=0x0300, player_x=5, player_y=6, map_bank=3, map_num=0,
                      local_obstacles=grid, local_visited=visited, bearing=bearing)

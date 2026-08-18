@@ -11,7 +11,13 @@ class EmulatorConfig:
     rom_path: str = "pokemon_red.gb"
     headless: bool = True
     speed: int = 0  # 0 = uncapped
-    save_state_path: Optional[str] = None  # Start from save state
+    save_state_path: Optional[str] = None  # Start from a raw core-state dump
+    # Start from the .sav next to the ROM via the title screen's CONTINUE,
+    # instead of a raw state dump - for a save produced by playing manually
+    # in a standalone mGBA session (see Emulator.continue_from_title). Takes
+    # priority over save_state_path if both are set, since a real save file
+    # existing implies that's what's actually meant to be used.
+    continue_from_save: bool = False
     frame_skip: int = 4  # Frames per action (pure RL loop)
     action_hold_frames: int = 8
     action_release_frames: int = 4

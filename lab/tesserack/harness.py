@@ -140,8 +140,18 @@ class Harness:
         )
         self.state_reader = StateReader(self.emulator)
 
-        # Load save state if specified, otherwise boot through intro
-        if self.config.emulator.save_state_path:
+        # Three ways to start, checked in priority order:
+        # 1. continue_from_save: title screen -> CONTINUE, loading the real
+        #    .sav next to the ROM (autoload_save() already read it on
+        #    construction) - for a save produced by playing manually. Takes
+        #    priority over save_state_path since it implies that's the
+        #    actually-intended state.
+        # 2. save_state_path: a raw core-state dump (Emulator.save_state),
+        #    e.g. one of this project's own generated checkpoints.
+        # 3. neither: boot a brand new game through the full intro.
+        if self.config.emulator.continue_from_save:
+            self.emulator.continue_from_title(state_reader=self.state_reader)
+        elif self.config.emulator.save_state_path:
             self.emulator.load_state(self.config.emulator.save_state_path)
             # Warm up a few frames for stable RAM reads
             self.emulator.step(60)

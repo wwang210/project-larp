@@ -212,66 +212,70 @@ class Emulator:
 
     # ---------- boot ----------
 
+    _SAVEBLOCK1_PTR = 0x03005008
+    _OPPOSITE_DIR = {"down": "up", "up": "down", "left": "right", "right": "left"}
+
+    def _player_coords(self):
+        """Raw (x, y) straight from SaveBlock1, or None pre-boot (pointer not
+        yet allocated). Re-reads the pointer every call - it relocates every
+        frame, see state.py's own DMA-protection note."""
+        sb1 = self.read_pointer(self._SAVEBLOCK1_PTR)
+        if not sb1:
+            return None
+        return (self.read_u16(sb1 + 0x00), self.read_u16(sb1 + 0x02))
+
+    def _walk_step(self, direction: str) -> None:
+        # First press only turns the character; the second one steps.
+        self.press(direction, hold_frames=20, release_frames=8)
+        self.press(direction, hold_frames=20, release_frames=8)
+
+    def _confirm_overworld_control(self) -> bool:
+        """The only trustworthy 'we have control' signal during a boot
+        sequence: a round trip. Shared by boot_to_game and continue_from_title
+        - both land here via an unpredictable number of intro/dialog presses.
+
+        Naive checks all give false positives here:
+          - State reads: continuing a save populates SaveBlock while still
+            on the title screen.
+          - One-way movement: the "Previously on your quest..." recap
+            cutscene walks the player around on its own, so coordinates
+            change while input is still being ignored.
+
+        Moving one tile and then stepping back proves the game is obeying
+        us - a cutscene will not reverse on command.
+        """
+        before = self._player_coords()
+        if before is None:
+            return False
+        for d, back in self._OPPOSITE_DIR.items():
+            self._walk_step(d)
+            if self._player_coords() == before:
+                continue  # blocked, or no control - try another direction
+            self._walk_step(back)
+            if self._player_coords() == before:
+                return True
+        return False
+
     def boot_to_game(self, state_reader=None, max_presses: int = 3000) -> bool:
         """
-        Boot past the title screen and intro to a controllable overworld state.
+        Boot past the title screen and intro to a controllable overworld state,
+        starting a BRAND NEW game (New Game, not Continue - see
+        continue_from_title for loading an existing save).
 
         FireRed's intro differs from Pokemon Red's: it has a New Game menu, a
         long Oak monologue, gender selection, and name entry. Mashing A through
         name entry yields a default-ish name ("AAAA") rather than stalling.
 
-        Completion is detected via the player name in SaveBlock2 becoming set.
-        The SaveBlock pointers are NOT a usable signal - they are already
-        non-zero on the title screen. Party contents are not usable either:
-        obtaining a starter needs real navigation that random input will not
-        reliably achieve, so this lands the player in the overworld, not
-        past the starter.
+        Party contents are not a usable completion signal: obtaining a starter
+        needs real navigation that random input will not reliably achieve, so
+        this lands the player in the overworld, not past the starter.
 
         Returns True if the game reached the overworld, else False.
         """
-        SAVEBLOCK1_PTR = 0x03005008
         # Start is only safe on the title screen; afterwards it opens the menu.
         TITLE_SCREEN_PRESSES = 60
 
-        def coords():
-            sb1 = self.read_pointer(SAVEBLOCK1_PTR)  # re-read: it shifts per frame
-            if not sb1:
-                return None
-            return (self.read_u16(sb1 + 0x00), self.read_u16(sb1 + 0x02))
-
-        OPPOSITE = {"down": "up", "up": "down", "left": "right", "right": "left"}
-
-        def _walk(direction: str) -> None:
-            # First press only turns the character; the second one steps.
-            self.press(direction, hold_frames=20, release_frames=8)
-            self.press(direction, hold_frames=20, release_frames=8)
-
-        def can_move() -> bool:
-            """The only trustworthy 'we have control' signal: a round trip.
-
-            Naive checks all give false positives here:
-              - State reads: continuing a save populates SaveBlock while still
-                on the title screen.
-              - One-way movement: the "Previously on your quest..." recap
-                cutscene walks the player around on its own, so coordinates
-                change while input is still being ignored.
-
-            Moving one tile and then stepping back proves the game is obeying
-            us - a cutscene will not reverse on command.
-            """
-            before = coords()
-            if before is None:
-                return False
-            for d, back in OPPOSITE.items():
-                _walk(d)
-                if coords() == before:
-                    continue  # blocked, or no control - try another direction
-                _walk(back)
-                if coords() == before:
-                    return True
-            return False
-
-        print("Booting FireRed...")
+        print("Booting FireRed (new game)...")
         self.step(60)
 
         presses = 0
@@ -283,7 +287,7 @@ class Emulator:
                     self.press("a", hold_frames=5, release_frames=5)
                 presses += 1
 
-            if can_move():
+            if self._confirm_overworld_control():
                 print(f"  Overworld control after ~{presses} presses.")
                 self.step(30)
                 return True
@@ -292,6 +296,108 @@ class Emulator:
                 print(f"  ... {presses} presses")
 
         print(f"  Boot sequence timed out after {max_presses} presses.")
+        return False
+
+    def continue_from_title(self, state_reader=None, max_presses: int = 5000) -> bool:
+        """
+        Boot to the title screen and select CONTINUE (not New Game), for a
+        save file that already has real progress - e.g. one produced by
+        playing manually in a standalone mGBA session and doing an in-game
+        SAVE (the Start-menu SAVE option), not an emulator quicksave.
+
+        That distinction matters: mGBA's own "Save State" feature (the
+        F1-F10 quicksave slots) writes a PNG-embedded format that is NOT
+        what Emulator.save_state/load_state (core.save_raw_state/
+        load_raw_state) expect - verified directly: loading a real .ss1 file
+        through load_state raises "mGBA rejected the save state (size
+        mismatch?)". The in-game SAVE instead writes the plain, standard
+        Game Boy cartridge .sav format, which __init__'s
+        core.autoload_save() already reads automatically on construction (if
+        load_save=True, the default) - so a manually-played save just needs
+        the title screen navigated to CONTINUE, nothing state-file-specific
+        at all. This is the ONLY reliable way to bring in progress from an
+        independent mGBA session.
+
+        The title screen only shows CONTINUE (as its first, already-
+        highlighted option) when a non-empty save exists next to the ROM -
+        a blank/new .sav shows NEW GAME instead and this will hang pressing
+        A into nothing useful. Don't call this without a real save in place.
+
+        Returns True once overworld control is confirmed (see
+        _confirm_overworld_control - a naive state read gives false
+        positives here, same as boot_to_game).
+        """
+        TITLE_SCREEN_PRESSES = 60
+
+        print("Continuing FireRed from an existing save...")
+        self.step(60)
+
+        presses = 0
+        while presses < TITLE_SCREEN_PRESSES:
+            self.press("start", hold_frames=5, release_frames=5)
+            presses += 1
+        # CONTINUE is the first, already-highlighted menu item - one A press
+        # selects it.
+        self.press("a", hold_frames=5, release_frames=5)
+        presses += 1
+
+        # Continuing a save plays a "Previously on your quest..." recap
+        # cutscene AND (verified live via screenshot this session) can land
+        # the player inside a building with a MULTI-MESSAGE NPC dialogue
+        # chain already open (verified: a save made in the Cable Club showed
+        # "Welcome to the POKeMON CABLE CLUB." still on screen after 900
+        # presses of mostly-A mashing, and needed ~1400 of mostly-B mashing to
+        # fully clear) - neither the recap nor any dialog is something
+        # boot_to_game's New Game path ever encounters (a fresh game has no
+        # recap and starts in an empty bedroom with nobody to talk to).
+        # VERIFIED LIVE: sending _confirm_overworld_control's own directional
+        # round-trip presses while a dialog box is still actively rendering
+        # text reliably native-crashes the emulator core (a real segfault,
+        # not a Python exception). Two fixes from what was tried and measured
+        # live, both real: (1) B, not A, is what actually clears a multi-
+        # message NPC dialogue chain here - matches this project's own
+        # established lesson elsewhere (escape_battle/_clear_stuck_dialog):
+        # A can select into a submenu or confirm something unintended, B only
+        # ever dismisses. (2) the settle budget needs to be large enough for
+        # a WHOLE dialogue chain, not just a short recap - measured at ~1400
+        # presses to fully clear the Cable Club case; RECAP_SETTLE_PRESSES is
+        # kept comfortably past that, since the cost of settling too long is
+        # nothing (a few more harmless B presses) but the cost of settling
+        # too little is a native crash, not a graceful failure.
+        RECAP_SETTLE_PRESSES = 1800
+        while presses < RECAP_SETTLE_PRESSES:
+            self.press("b", hold_frames=5, release_frames=5)
+            presses += 1
+            if presses % 200 < 8 and presses > 8:
+                print(f"  ... {presses} presses (settling the recap/dialogue)")
+
+        # An extra plain settle (no button held) between the recap-mashing
+        # above and the first directional round-trip check below. Every
+        # manual reproduction of the crash that inserted ANY extra frames
+        # here (a print+flush's I/O latency in an earlier debug script,
+        # this step() call) did not crash across many attempts; every one
+        # that went straight from the last "a"/"b" press into the
+        # directional check did, 13/13. Root cause not confirmed (no gdb/
+        # core-dump tooling in this environment - see the module docstring
+        # on this method and scripts/continue_from_save_to_state.py for the
+        # full investigation trail), but this is cheap, safe, and empirically
+        # closes the gap that reproduced it.
+        self.step(120)
+
+        while presses < max_presses:
+            for _ in range(8):
+                self.press("a", hold_frames=5, release_frames=5)
+                presses += 1
+
+            if self._confirm_overworld_control():
+                print(f"  Overworld control after ~{presses} presses.")
+                self.step(30)
+                return True
+
+            if presses % 200 < 8 and presses > 8:
+                print(f"  ... {presses} presses")
+
+        print(f"  Continue sequence timed out after {max_presses} presses.")
         return False
 
     def send_out_healthy(self, party_hp) -> bool:
