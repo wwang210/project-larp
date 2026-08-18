@@ -7,6 +7,10 @@ runs/*.gif
 runs/*.log
 !runs/.gitkeep
 
+# Generated at runtime, not source data (unlike the other data/*.json files,
+# which are committed) - see frontier.FrontierPlanner.save_cache/load_cache.
+data/planner_graph_cache.json
+
 # Virtual environment
 venv/
 

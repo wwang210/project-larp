@@ -377,7 +377,14 @@ class Harness:
             prompt_preview = f"State: {state.location}, Party: {len(state.party)} Pokemon"
             self.server.send_llm_request(prompt_preview, objective)
 
-        response = self.planner.get_next_task(state, objective, failure_context)
+        # What the frontier planner has already confirmed this run (or loaded
+        # from a prior one - see save_cache/load_cache) about how maps
+        # connect, so the LLM has SOME visibility into what's already been
+        # explored instead of none. None on the very first task, before any
+        # navigate task has created self._nav_planner.
+        map_knowledge = self._nav_planner.graph_digest() if self._nav_planner else None
+
+        response = self.planner.get_next_task(state, objective, failure_context, map_knowledge)
         print(f"[LLM] Response: {response[:100]}...")
 
         task = parse_task(response)
@@ -502,6 +509,11 @@ class Harness:
         """
         if self._nav_planner is None:
             self._nav_planner = FrontierPlanner()
+            # Pure ROM map topology, never playthrough-dependent - safe to
+            # reuse across runs (see frontier._graph_cache_version). A
+            # missing/version-mismatched cache just leaves a fresh planner,
+            # exactly as before this existed.
+            self._nav_planner.load_cache()
         self._nav_planner.set_target(*target)
 
         if state.in_battle:
@@ -1214,3 +1226,9 @@ class Harness:
         weights_path = Path(self.config.runs_dir) / f"{self.metrics.run_id}_policy.npz"
         self.policy.save(str(weights_path))
         print(f"Saved policy weights: {weights_path}")
+
+        # Persist the frontier planner's learned map graph, if any navigate
+        # task ever created one this run - see frontier.FrontierPlanner's
+        # save_cache/load_cache and _graph_cache_version.
+        if self._nav_planner is not None:
+            self._nav_planner.save_cache()

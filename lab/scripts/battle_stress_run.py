@@ -125,6 +125,7 @@ def _episode(seed, steps, config, q, log_path, fight_wild):
     random.seed(seed); np.random.seed(seed)
     h = Harness(cfg, enable_server=False)
     planner = FrontierPlanner()
+    planner.load_cache()   # pure map topology - safe to reuse across seeds/runs
     q.put(("start", seed))
 
     def act_and_settle(action):
@@ -241,6 +242,7 @@ def _episode(seed, steps, config, q, log_path, fight_wild):
         "whiteouts": whiteouts, "hangs": hangs_in_battle,
         "choose_move_calls": call_count[0], "zero_pp_bugs": zero_pp_bugs[0],
     }))
+    planner.save_cache()
     h.emulator.close()
 
 

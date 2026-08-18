@@ -1261,6 +1261,157 @@ def test_planner_does_not_merge_separate_gates_that_share_a_destination_map():
 
 
 # --------------------------------------------------------------------------
+# frontier.py - graph persistence across runs + LLM-facing digest (Phase 5)
+# --------------------------------------------------------------------------
+
+def _planner_with_learned_edges():
+    """A FrontierPlanner that has actually learned something, via the real
+    act() loop over the existing split-map fake world - not hand-poked dict
+    state, so the save/load round-trip is exercised against genuine data
+    shapes (tuple keys, frozensets, nested tuples)."""
+    from tesserack.frontier import FrontierPlanner
+    w, pewter = _route2_forest_world()
+    p = FrontierPlanner()
+    p.set_target(*pewter)
+    for _ in range(400):
+        st = w.state()
+        if (st.map_bank, st.map_num) == pewter:
+            break
+        a = p.act(st, w)
+        if a:
+            w.step(a)
+    assert p._exit_dest, "test setup didn't actually learn any edges"
+    return p
+
+
+def test_graph_cache_round_trips_through_save_and_load():
+    """Every learned structure survives a save/load cycle intact: dict keys
+    that are tuples (nodes, (node, exit_id) pairs), values that are
+    frozensets, and exit ids that are themselves nested tuples ("W"/dmap/
+    cluster or "C"/direction) - the exact shapes JSON has no native type for,
+    which is what _tuplify exists to reconstruct."""
+    import tempfile, os
+    from tesserack.frontier import FrontierPlanner
+
+    p = _planner_with_learned_edges()
+    fd, path = tempfile.mkstemp(suffix=".json")
+    os.close(fd)
+    try:
+        p.save_cache(path)
+        p2 = FrontierPlanner()
+        assert p2.load_cache(path) is True
+        assert p2._grid_cache.keys() == p._grid_cache.keys()
+        for m in p._grid_cache:
+            assert p2._grid_cache[m] == p._grid_cache[m]
+            assert isinstance(p2._grid_cache[m], frozenset)
+        assert p2._comp_cache == p._comp_cache
+        assert p2._node_exits == p._node_exits
+        assert p2._exit_dest == p._exit_dest
+        assert p2._adj == p._adj
+        assert p2._blocked == p._blocked
+        # Sanity: at least one node key is a real (bank, num, region) tuple
+        # with a nested region tuple, not a list left over from JSON.
+        some_node = next(iter(p2._node_exits))
+        assert isinstance(some_node, tuple) and len(some_node) == 3
+        if some_node[2] is not None:
+            assert isinstance(some_node[2], tuple)
+    finally:
+        os.unlink(path)
+
+
+def test_graph_cache_rejects_a_version_mismatched_file():
+    """A cache saved under a different code version must be discarded
+    wholesale, not partially trusted - see _graph_cache_version. Simulates
+    'the planner logic changed since this was written' by writing a cache
+    with a bogus version string directly."""
+    import json, tempfile, os
+    from tesserack.frontier import FrontierPlanner
+
+    p = _planner_with_learned_edges()
+    fd, path = tempfile.mkstemp(suffix=".json")
+    os.close(fd)
+    try:
+        p.save_cache(path)
+        data = json.loads(open(path, encoding="utf-8").read())
+        data["version"] = "not-the-real-hash"
+        open(path, "w", encoding="utf-8").write(json.dumps(data))
+
+        fresh = FrontierPlanner()
+        assert fresh.load_cache(path) is False
+        # Left exactly as a brand-new planner - nothing partially applied.
+        assert fresh._exit_dest == {} and fresh._adj == {} and fresh._grid_cache == {}
+    finally:
+        os.unlink(path)
+
+
+def test_graph_cache_load_is_false_for_a_missing_file():
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    assert p.load_cache("/nonexistent/path/does/not/exist.json") is False
+    assert p._exit_dest == {}
+
+
+def test_graph_digest_reports_confirmed_connections_not_a_dead_end_verdict():
+    """The digest is what feeds the LLM's MAP KNOWLEDGE prompt section - see
+    llm.Planner._build_prompt. Built directly on a real learned graph (not
+    hand-poked) so the digest logic is exercised against genuine node/exit
+    shapes, same as the round-trip test above.
+
+    Deliberately checks it reports plain FACTS (map -> map connections), not
+    a "dead end" judgment call: an earlier version tried classifying edges as
+    dead-ends-relative-to-the-current-target and got it wrong twice (calling
+    a necessary intermediate hop a dead end, then discovering
+    _forward_target() itself shifts out from under the check on arrival) -
+    see graph_digest's docstring. A wrong verdict would actively mislead the
+    LLM, so the feature was deliberately simplified to avoid that failure
+    mode entirely, and this test locks that decision in - it must NOT
+    contain a "(dead end)" verdict string, no matter what target is set.
+    """
+    p = _planner_with_learned_edges()
+    for target in ((3, 21), (99, 99)):   # a real map id and a bogus one -
+        p.set_target(*target)            # the digest must not depend on this
+        digest = p.graph_digest()
+        assert digest, "expected a non-empty digest from a planner with learned edges"
+        assert "Confirmed map connections so far:" in digest
+        assert "dead end" not in digest.lower()
+        assert "->" in digest
+        assert "VIRIDIAN FOREST" in digest or "ROUTE 2" in digest, (
+            f"digest should name real map locations from what was learned: {digest!r}")
+
+
+def test_graph_digest_empty_for_a_fresh_planner():
+    """No learned edges yet (e.g. the very first task of a run) -> empty
+    string, so callers skip the MAP KNOWLEDGE section entirely rather than
+    print an empty/useless one."""
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    p.set_target(3, 21)
+    assert p.graph_digest() == ""
+
+
+def test_strategy_hint_prompt_includes_map_knowledge_when_provided():
+    """Planner._build_prompt surfaces a non-empty map_knowledge digest under
+    its own MAP KNOWLEDGE heading, and omits the section entirely when None -
+    matching every other optional prompt section's own convention (STRATEGY
+    HINT, FAILURE CONTEXT)."""
+    from tesserack.llm import Planner
+
+    class _B:
+        def generate(self, prompt):
+            return ""
+
+    pl = Planner(_B())
+    state = GameState(map_id=0, player_x=5, player_y=5, map_bank=3, map_num=20)
+
+    digest = "Confirmed map connections so far: VIRIDIAN CITY -> ROUTE 22."
+    with_digest = pl._build_prompt(state, "obj", None, digest)
+    assert f"MAP KNOWLEDGE: {digest}" in with_digest
+
+    without_digest = pl._build_prompt(state, "obj", None, None)
+    assert "MAP KNOWLEDGE" not in without_digest
+
+
+# --------------------------------------------------------------------------
 # harness.py - the guide bridge: LLM navigate tasks resolved to the planner
 # --------------------------------------------------------------------------
 

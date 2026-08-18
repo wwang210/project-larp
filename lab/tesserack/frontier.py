@@ -40,13 +40,52 @@ The whole map grid, the warp table, and the connection table come straight from
 RAM (StateReader.read_walkable_grid / read_warps / read_connections), so no
 vision or SLAM is needed - the advantage of a RAM-based agent over a pixel one.
 """
+import hashlib
+import json
 from collections import deque
+from pathlib import Path
 
 from .config import CHECKPOINTS
 from .state import MAP_NAMES, Addresses
 
 # Action name -> (dx, dy) in map coordinates (y grows downward).
 DIRS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+
+# Where the learned graph is cached between runs by default (see
+# FrontierPlanner.save_cache/load_cache). Callers that want a different path
+# (tests, throwaway scripts) pass one explicitly instead of using this.
+DEFAULT_CACHE_PATH = Path(__file__).resolve().parent.parent / "data" / "planner_graph_cache.json"
+
+
+def _graph_cache_version() -> str:
+    """Content hash of this file's own source.
+
+    The learned graph (which tile connects to which region, which warp leads
+    where) is pure ROM map topology - identical on every load of the same
+    ROM, unlike a save state's playthrough-dependent script flags - so
+    caching it across runs is fundamentally safe against the game itself
+    ever changing. The real risk is OUR code changing: three separate real
+    bugs were found and fixed in this exact exit-learning/priority logic in
+    one session (see the module docstring), and a graph cached under an
+    older, buggier version could encode wrong conclusions (e.g. "this exit
+    leads nowhere" from before the exit-clustering fix) that a newer,
+    correct planner would otherwise blindly trust. Tying the cache to a hash
+    of this file means any change here invalidates it automatically - a
+    spurious rebuild costs nothing (a fresh run is already fast), but a
+    forgotten manual version bump could silently reintroduce exactly the
+    class of bug this project keeps finding.
+    """
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+
+def _tuplify(x):
+    """Recursively turn JSON-decoded lists back into tuples. Every key and
+    value in the learned graph - map ids, nodes (map, region), exit ids,
+    region ids - is natively a tuple, which JSON has no type for and always
+    decodes as a list."""
+    if isinstance(x, list):
+        return tuple(_tuplify(v) for v in x)
+    return x
 
 
 def bfs_first_step(walkable, start, goals, blocked=None):
@@ -243,6 +282,123 @@ class FrontierPlanner:
 
     def clear_target(self):
         self._explicit_target = None
+
+    # ---- persistence: see _graph_cache_version for why this is safe ------
+    def save_cache(self, path=DEFAULT_CACHE_PATH) -> None:
+        """Write the learned graph to `path` as JSON, tagged with this code's
+        own content hash (see _graph_cache_version). Only the pure map-
+        topology structures are saved - _visited/_cur_node/_pending/
+        _explicit_target are per-run/per-task state, not map knowledge, and
+        are deliberately left out."""
+        data = {
+            "version": _graph_cache_version(),
+            "grid_cache": {
+                json.dumps(m): sorted(tiles) for m, tiles in self._grid_cache.items()
+            },
+            "comp_cache": {
+                json.dumps(m): {json.dumps(tile): region for tile, region in comps.items()}
+                for m, comps in self._comp_cache.items()
+            },
+            "node_exits": {
+                json.dumps(node): sorted(exits) for node, exits in self._node_exits.items()
+            },
+            "exit_dest": {
+                json.dumps([node, eid]): dest
+                for (node, eid), dest in self._exit_dest.items()
+            },
+            "adj": {
+                json.dumps(node): {json.dumps(dest): eid for dest, eid in edges.items()}
+                for node, edges in self._adj.items()
+            },
+            "blocked": sorted(self._blocked),
+        }
+        Path(path).write_text(json.dumps(data, indent=1), encoding="utf-8")
+
+    def load_cache(self, path=DEFAULT_CACHE_PATH) -> bool:
+        """Load a previously-saved graph if `path` exists AND its version
+        matches this code's own hash. Returns True if loaded, False
+        otherwise (absent file, unreadable file, or version mismatch) - in
+        every False case the planner is left exactly as a fresh one, since
+        this is only ever called right after construction. Never raises: a
+        corrupt or foreign cache file should degrade to "start fresh", not
+        crash the run."""
+        p = Path(path)
+        if not p.exists():
+            return False
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        if data.get("version") != _graph_cache_version():
+            return False
+        self._grid_cache = {
+            _tuplify(json.loads(m)): frozenset(_tuplify(t) for t in tiles)
+            for m, tiles in data.get("grid_cache", {}).items()
+        }
+        self._comp_cache = {
+            _tuplify(json.loads(m)): {
+                _tuplify(json.loads(tile)): _tuplify(region) for tile, region in comps.items()
+            }
+            for m, comps in data.get("comp_cache", {}).items()
+        }
+        self._node_exits = {
+            _tuplify(json.loads(node)): {_tuplify(eid) for eid in exits}
+            for node, exits in data.get("node_exits", {}).items()
+        }
+        self._exit_dest = {}
+        for k, dest in data.get("exit_dest", {}).items():
+            node, eid = _tuplify(json.loads(k))
+            self._exit_dest[(node, eid)] = _tuplify(dest)
+        self._adj = {
+            _tuplify(json.loads(node)): {
+                _tuplify(json.loads(dest)): _tuplify(eid) for dest, eid in edges.items()
+            }
+            for node, edges in data.get("adj", {}).items()
+        }
+        self._blocked = {_tuplify(b) for b in data.get("blocked", [])}
+        return True
+
+    # ---- LLM visibility: a short digest of what this planner has learned -
+    def graph_digest(self, max_edges: int = 6) -> str:
+        """A short, factual summary of map connections the planner has
+        actually confirmed by crossing them (this run, or a prior one if
+        loaded - see load_cache), for the LLM's prompt: today it has NO
+        visibility into what's already been explored (observed live: after
+        `navigate: Pewter City` failed, the LLM re-suggested `navigate:
+        Route 22` three times running, with no way to know the planner had
+        already been there). Empty string if nothing has been learned yet
+        (e.g. the very first task of a run) - callers should skip the
+        section entirely rather than print nothing useful.
+
+        Deliberately reports plain FACTS (which maps connect to which)
+        rather than a derived judgment like "dead end". An earlier version
+        tried exactly that and got it wrong twice: first it called a
+        necessary INTERMEDIATE hop a dead end just because it wasn't the
+        literal final target map; fixing that by checking further learned
+        hops toward the target still broke, because `_forward_target()` can
+        silently shift out from under the check (it auto-clears on arrival
+        and falls back to the next story checkpoint) - so "leads toward the
+        target" is a moving target itself, not a stable fact to classify
+        against. A WRONG "dead end" claim actively misleads the LLM, which
+        is worse than no information at all; reporting the plain edges lets
+        the LLM reason over real facts instead of trusting a fallible label.
+
+        Deliberately terse for the same prompt-budget reason as elsewhere in
+        this module - see Planner._build_prompt's MAP KNOWLEDGE section.
+        """
+        seen_edges = []
+        for (node, _eid), dest in self._exit_dest.items():
+            src_map, dest_map = node[:2], dest[:2]
+            if dest_map == src_map:
+                continue  # same-map region hop, not informative to name
+            src_name = MAP_NAMES.get(src_map, f"MAP {src_map[0]}.{src_map[1]}")
+            dest_name = MAP_NAMES.get(dest_map, f"MAP {dest_map[0]}.{dest_map[1]}")
+            edge = f"{src_name} -> {dest_name}"
+            if edge not in seen_edges:
+                seen_edges.append(edge)
+        if not seen_edges:
+            return ""
+        return "Confirmed map connections so far: " + "; ".join(seen_edges[:max_edges]) + "."
 
     # ---- progression target ---------------------------------------------
     def _seen_maps(self):

@@ -241,9 +241,10 @@ class Planner:
         state: GameState,
         objective: str,
         failure_context: Optional[str] = None,
+        map_knowledge: Optional[str] = None,
     ) -> str:
         """Query LLM for next task."""
-        prompt = self._build_prompt(state, objective, failure_context)
+        prompt = self._build_prompt(state, objective, failure_context, map_knowledge)
         return self.backend.generate(prompt)
 
     def record_task_result(
@@ -271,8 +272,23 @@ class Planner:
         state: GameState,
         objective: str,
         failure_context: Optional[str] = None,
+        map_knowledge: Optional[str] = None,
     ) -> str:
-        """Build prompt with game state and context."""
+        """Build prompt with game state and context.
+
+        `map_knowledge` is a short digest of map connections the frontier
+        planner has actually confirmed by crossing them, this run or a prior
+        one (FrontierPlanner.graph_digest). Found live: after a navigate task
+        failed, the LLM kept re-suggesting the same target repeatedly, with
+        no visibility into what the planner had already explored. Reports
+        plain facts (map -> map), not a "dead end"/"good route" verdict - see
+        graph_digest's own docstring for why that judgment call was tried and
+        deliberately dropped. Kept short (the digest itself caps how much it
+        returns) - this project's LLM backend was measured with a specific,
+        tight prompt shape (3/3 well-formed TASK lines against the real
+        prompt), and a large addition risks degrading that without
+        re-measuring it.
+        """
         parts = [SYSTEM_PROMPT, ""]
 
         # Current objective
@@ -297,6 +313,12 @@ class Planner:
                 parts.append(f"- {h.task.to_prompt()} [{status}, {h.steps} steps]")
                 if h.failure_reason:
                     parts.append(f"  Reason: {h.failure_reason}")
+            parts.append("")
+
+        # What the frontier planner already knows about the map graph -
+        # see the map_knowledge docstring above.
+        if map_knowledge:
+            parts.append(f"MAP KNOWLEDGE: {map_knowledge}")
             parts.append("")
 
         # Failure context (if re-planning)
