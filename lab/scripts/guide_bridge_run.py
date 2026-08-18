@@ -3,7 +3,7 @@ state, and issues one task at a time; NAVIGATE tasks are executed by the RAM-
 grounded frontier planner (not the RL policy, which does not navigate
 reliably); every other task type still falls back to the trained policy.
 
-    python scripts/guide_bridge_run.py [steps] [config] [task_budget]
+    python scripts/guide_bridge_run.py [steps] [config] [task_budget] [seed]
 
 This is `agent_mode: hierarchical_llm` (tesserack.harness.Harness), run for real
 against Ollama and the live emulator - not a mock. Requires Ollama reachable at
@@ -27,13 +27,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 STEPS = int(sys.argv[1]) if len(sys.argv) > 1 else 300
 CONFIG = sys.argv[2] if len(sys.argv) > 2 else "configs/firered_llm.json"
 TASK_BUDGET = int(sys.argv[3]) if len(sys.argv) > 3 else 150
+SEED = int(sys.argv[4]) if len(sys.argv) > 4 else None
 
 # Generous: each LLM call is ~2-15s depending on the model, and the run may
 # need several. This is a wall-clock ceiling for the WHOLE run, not per-call.
-WALL_CAP = 15 * 60.0
+# Scales with `steps` since a multi-seed measurement run (thousands of steps)
+# needs much longer than the short interactive checks this was sized for
+# originally - a flat 15 min silently truncated anything past ~1000 steps.
+WALL_CAP = max(15 * 60.0, STEPS * 1.2)
 
 
-def _worker(config, steps, task_budget, q):
+def _worker(config, steps, task_budget, seed, q):
     """Run the hierarchical-LLM harness for real, streaming task lifecycle and
     checkpoint events to the parent. Uses the SAME Harness.run() loop training
     does - no separate demo path to drift from the real thing."""
@@ -45,6 +49,8 @@ def _worker(config, steps, task_budget, q):
     cfg.max_steps = steps
     cfg.task.default_budget = task_budget
     cfg.save_checkpoints = False
+    if seed is not None:
+        cfg.seed = seed
 
     h = Harness(cfg, enable_server=False)
     q.put(("start", {
@@ -114,7 +120,7 @@ def main():
 
     ctx = get_context("fork")
     q = ctx.Queue()
-    p = ctx.Process(target=_worker, args=(CONFIG, STEPS, TASK_BUDGET, q),
+    p = ctx.Process(target=_worker, args=(CONFIG, STEPS, TASK_BUDGET, SEED, q),
                     daemon=True)
     p.start()
 
