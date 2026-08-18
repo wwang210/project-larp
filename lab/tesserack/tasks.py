@@ -1,5 +1,6 @@
 """Task definitions and completion triggers."""
 
+import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import Optional, Callable
@@ -210,6 +211,24 @@ class TaskChecker:
         return False
 
 
+def _strip_trailing_annotation(target: str) -> str:
+    """Drop a bracketed annotation the model tacked onto the target itself
+    instead of using the (separately-parsed) reason field.
+
+    Found live: without a third "|", the model sometimes appends its own
+    status/commentary right after the target on the same line - e.g.
+    "Route 3 [OK, 10 steps]" (echoing this project's own RECENT TASKS log
+    format from the prompt) or "Viridian City [Need to reach Pewter City]".
+    No real target (a map, Pokemon, or item name) ever legitimately contains
+    "[...]", so this is unambiguous: the whole navigate task otherwise fails
+    every downstream map-name lookup and silently falls back to the (far
+    weaker) RL policy for its entire budget instead of the planner - the
+    live guide-bridge stack lost two 150-step tasks to exactly this before
+    it was caught.
+    """
+    return re.sub(r"\s*\[[^\]]*\]\s*$", "", target).strip()
+
+
 def parse_task(response: str) -> Optional[Task]:
     """Parse LLM response into Task object.
 
@@ -225,7 +244,7 @@ def parse_task(response: str) -> Optional[Task]:
                 parts = line.split(":", 1)[1].strip().split("|")
                 if len(parts) >= 2:
                     task_type_str = parts[0].strip().lower()
-                    target = parts[1].strip()
+                    target = _strip_trailing_annotation(parts[1].strip())
                     reason = parts[2].strip() if len(parts) > 2 else ""
 
                     task_type = TaskType(task_type_str)

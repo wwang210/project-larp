@@ -1643,6 +1643,52 @@ def test_resolve_task_map_none_for_unknown_target():
 
 
 # --------------------------------------------------------------------------
+# tasks.py - parse_task: turning a raw LLM response into a Task
+# --------------------------------------------------------------------------
+
+def test_parse_task_reads_the_basic_three_field_format():
+    from tesserack.tasks import parse_task
+    task = parse_task("TASK: navigate | Pewter City | Get the first badge")
+    assert task.type == TaskType.NAVIGATE
+    assert task.target == "Pewter City"
+    assert task.reason == "Get the first badge"
+
+
+def test_parse_task_strips_a_trailing_bracketed_annotation_from_the_target():
+    """Two live failures from the same session, both from the model tacking
+    its own commentary onto the target instead of using the reason field:
+    "Route 3 [OK, 10 steps]" (it echoed this project's own RECENT TASKS log
+    format straight out of the prompt) and "Viridian City [Need to reach
+    Pewter City]". Both left the target unresolvable against the map table,
+    so the navigate task silently fell back to the RL policy for its entire
+    150-step budget instead of running through the planner - twice, in the
+    live run that exposed this."""
+    from tesserack.tasks import parse_task
+    t1 = parse_task("TASK: navigate | Route 3 [OK, 10 steps]")
+    assert t1.target == "Route 3"
+    t2 = parse_task(
+        "TASK: navigate | Viridian City [Need to reach Pewter City]\n"
+        "Reasoning: The user wants to reach Pewter."
+    )
+    assert t2.target == "Viridian City"
+
+
+def test_parse_task_stripped_target_still_resolves_on_the_map_table():
+    """The parsing fix only matters if it actually unblocks _resolve_task_map -
+    this closes the loop from raw LLM text to a working planner target."""
+    from tesserack.tasks import parse_task
+    h = _bare_harness_with_checker()
+    task = parse_task("TASK: navigate | Route 3 [OK, 10 steps]")
+    assert h._resolve_task_map(task) is not None
+
+
+def test_parse_task_leaves_an_unbracketed_target_untouched():
+    from tesserack.tasks import parse_task
+    task = parse_task("TASK: catch | Pikachu | Need an Electric type")
+    assert task.target == "Pikachu"
+
+
+# --------------------------------------------------------------------------
 # battle.py - the real battle executor's move-scoring
 # --------------------------------------------------------------------------
 

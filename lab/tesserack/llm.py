@@ -191,6 +191,7 @@ IMPORTANT EARLY GAME SEQUENCE:
 
 Respond with ONLY the task in this format:
 TASK: type | target | brief reason
+The target must be a bare name only - no brackets, no status notes.
 
 Example:
 TASK: navigate | Oak's Lab | Need to get starter Pokemon from Professor Oak"""
