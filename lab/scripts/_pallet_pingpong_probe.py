@@ -76,7 +76,9 @@ def logged_choose(node, exits, walkable, region_tiles, player_pos):
 
 pl._choose_goals = logged_choose
 
-for i in range(12):
+import os
+STEPS = int(os.environ.get("PROBE_STEPS", "12"))
+for i in range(STEPS):
     cur = (st.map_bank, st.map_num)
     print(f"\n[step {i}] map={MAP_NAMES.get(cur,'?')} pos=({st.player_x},{st.player_y})")
     if h._handle_battle(st):
