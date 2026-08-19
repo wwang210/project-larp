@@ -862,42 +862,17 @@ class FrontierPlanner:
                 off = Addresses.MAP_OFFSET
                 bounds = (0, 0, g[1] - 2 * off - 1, g[2] - 2 * off - 1)
                 self._bounds_cache[cur] = bounds
-            # The SAME class of gotcha as the warp fix above, for CONNECTIONS:
-            # confirmed live (Route 2 <-> Viridian City ping-pong's root
-            # cause, after the padded-bounds fix alone was not enough) that
-            # the exact tile a connection LANDS the player on can be entirely
-            # absent from this map's own walkable grid - not just
-            # collision-blocked, genuinely missing - giving `_region` a
-            # permanent None there and abandoning the crossing's `_pending`
-            # record every single time, forever, since the arrival tile never
-            # resolves to a region. Traced with certainty via direct
-            # instrumentation (not guessed): Pallet Town's cached grid simply
-            # never contained (12, 0), the tile Route 1's own south
-            # connection lands on, even after dozens of real crossings.
-            # Plausible mechanism: this engine streams a neighbouring map's
-            # border strip into VMap only once the player is close enough to
-            # it, so a map's FIRST grid read - which is what gets cached,
-            # permanently, for the rest of the run - can predate that strip
-            # loading if the player wasn't near this particular edge yet.
-            # Force every connection's own true-boundary edge walkable
-            # regardless, restricted to the SIDE that connection actually
-            # exits from (via CONNECTION_DIR), not all four sides blindly -
-            # unlike a warp (a single known tile), a connection's edge is a
-            # whole row/column, and forcing sides with no real connection
-            # could wrongly bridge two areas a fence or ledge deliberately
-            # keeps apart.
-            if bounds is not None:
-                min_x, min_y, max_x, max_y = bounds
-                for d, _b, _n in conns:
-                    dv = Addresses.CONNECTION_DIR.get(d)
-                    if dv == (1, 0):
-                        wk = wk | {(max_x, y) for y in range(min_y, max_y + 1)}
-                    elif dv == (-1, 0):
-                        wk = wk | {(min_x, y) for y in range(min_y, max_y + 1)}
-                    elif dv == (0, 1):
-                        wk = wk | {(x, max_y) for x in range(min_x, max_x + 1)}
-                    elif dv == (0, -1):
-                        wk = wk | {(x, min_y) for x in range(min_x, max_x + 1)}
+            # NOTE (2026-08-18): a block here used to force each connection's
+            # entire true-boundary row/column walkable, to work around Pallet
+            # Town's cached grid "never containing (12, 0)", the tile Route 1's
+            # connection lands on. That was treating a SYMPTOM: the real cause
+            # was the mid-transition read above, which cached a different map's
+            # grid entirely. With that fixed the workaround is unnecessary, and
+            # it was actively risky - forcing a whole row walkable can bridge
+            # two areas a fence or ledge deliberately separates, inventing BFS
+            # routes the agent cannot walk. Removed and re-verified live: the
+            # Pallet <-> Route 1 oscillation stays fixed, and the Pewter route
+            # still works, on the root-cause fix alone.
             self._grid_cache[cur] = wk
             self._comp_cache[cur] = connected_components(wk)
         walkable = self._grid_cache[cur]

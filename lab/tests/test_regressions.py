@@ -1298,66 +1298,18 @@ def test_planner_does_not_walk_back_into_an_already_seen_earlier_city():
     raise AssertionError("never reached the forest within budget")
 
 
-def test_act_forces_a_connections_true_boundary_walkable_even_if_the_raw_grid_omits_it():
-    """The far-target oscillation's real root cause, found by directly
-    instrumenting act() against the live emulator (not guessed from reading
-    the source): Pallet Town's cached walkable grid genuinely never contained
-    (12, 0) - the exact tile Route 1's own south connection lands the player
-    on - even after dozens of real crossings. `_region` returned None there
-    forever, so every crossing's `_pending` record got silently abandoned on
-    the very next act() call (the code, correctly, refuses to attribute a
-    destination while still standing in a degenerate (map, None) node) and
-    the SAME crossing was retried, abandoned, and retried forever: confirmed
-    140+ consecutive steps bouncing Pallet Town <-> Route 1 in a live probe.
-
-    Plausible mechanism: this engine streams a neighbouring map's border
-    strip into VMap only once the player is near enough to it, so a map's
-    FIRST grid read - cached permanently for the run - can predate that
-    strip loading. This is the SAME class of gotcha already fixed for warp
-    tiles ("a warp's own tile can carry a collision bit even though it is
-    plainly steppable"), just never extended to connection boundaries.
-
-    This test forces the scenario directly: MAP_B's own raw tile set omits
-    its entire north edge (row y=0, exactly where a connection FROM the north
-    neighbour would land), simulating a map read that predates that edge
-    streaming in. Landing there must not permanently strand the planner."""
-    from tesserack.frontier import FrontierPlanner
-    MAP_A, MAP_B = (3, 0), (3, 1)
-    w = _FakeWorld()
-    w.add_map(MAP_A, {(x, y) for x in range(4) for y in range(4)}, dims=(4, 4),
-              conns=[(1, MAP_B, (1, 0))])       # dir 1 = S, lands at B's (1,0)
-    # B's own tiles deliberately OMIT row y=0 (its true north edge) - the
-    # landing tile itself is missing from the raw grid, exactly like the
-    # live Pallet Town bug. Rows 1-3 are present and mutually connected.
-    w.add_map(MAP_B, {(x, y) for x in range(4) for y in range(1, 4)}, dims=(4, 4),
-              conns=[(2, MAP_A, (1, 3))])       # dir 2 = N, back to A
-
-    p = FrontierPlanner()
-    w.cur = (MAP_A, 1, 3)   # standing on A's true south edge, facing the crossing
-    st = w.state()
-    a = p.act(st, w)        # A's only exit is untried and dist=0: crosses immediately
-    assert a is not None
-    w.step(a)
-    assert w.cur[0] == MAP_B, f"did not cross into B - still at {w.cur}"
-    assert w.cur == (MAP_B, 1, 0), f"landed at the wrong tile: {w.cur}"
-
-    # The actual bug: act() on THIS landing tile - the one omitted from B's
-    # raw grid - must resolve a real region, not None. Without the fix this
-    # is exactly where `_region` returns None forever (confirmed live: every
-    # visit to Pallet Town's (12, 0) hit this), silently abandoning the
-    # crossing's `_pending` record on this very call instead of learning it.
-    st = w.state()
-    a2 = p.act(st, w)
-    node = p._cur_node
-    assert node is not None and node[2] is not None, (
-        f"landed on B's omitted boundary tile {(st.player_x, st.player_y)} but "
-        f"_region is still None - the tile was not recovered")
-    assert node[:2] == MAP_B
-    # And the crossing itself must have been LEARNED, not abandoned - the
-    # actual mechanism that broke the live run (an unlearned exit stays
-    # "untried" forever and keeps winning, which is what turned this single
-    # missing tile into an infinite Pallet Town <-> Route 1 ping-pong).
-    assert p._exit_dest, "the A->B crossing was never learned"
+# REMOVED 2026-08-18: test_act_forces_a_connections_true_boundary_walkable_...
+# It guarded a workaround that force-added each connection's whole boundary
+# row to the walkable set, to cope with Pallet Town's grid "missing" the tile
+# Route 1's connection lands on. That was a SYMPTOM of the mid-transition
+# read (the planner had cached a different map's grid entirely); with that
+# root cause fixed the workaround is unnecessary AND risky - forcing a whole
+# row walkable can bridge areas a fence or ledge separates, inventing routes
+# the agent cannot walk. Do not reintroduce it without first re-checking
+# whether the grid being read is actually the current map's.
+# Coverage for the behaviour that matters lives in
+# test_planner_does_not_ping_pong_across_a_map_border_connection (which
+# passes without the workaround) and the two mid-transition guard tests.
 
 
 def test_story_depth_reports_the_furthest_point_reached_not_a_count():
