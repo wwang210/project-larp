@@ -276,3 +276,39 @@ CHECKPOINTS = [
     {"id": 13, "name": "Defeat Lt. Surge (Thunder Badge)", "badge_required": 3},
     # ... more checkpoints for full game
 ]
+
+
+# The story's map order, start to finish - the HONEST progress measure for a
+# run, and deliberately NOT the same thing as reward or as a checkpoint count.
+#
+# Why this exists as its own thing, twice-measured:
+#   * The CHECKPOINTS ladder above is NOT monotonic in progress. Several
+#     entries are satisfied by save-state facts rather than by anything the
+#     agent did - booting the natural fixture credits "Defeat Brock" at step 2
+#     purely because that save already holds a badge - so counting checkpoints
+#     overstates a run and, worse, credits every run equally.
+#   * REWARD actively misranks play. Measured 2026-08-18 on the same stack:
+#     the run that reached Pewter City and Route 3 scored 147, while an
+#     earlier run that never left the Viridian area scored 513. The reward is
+#     ~85% tier-1 movement tests (coord_delta / coords_changed), which are
+#     maximised by wandering a small area, and its real-milestone tier (t3:
+#     badges, battles, catches) scored an IDENTICAL 30.00 in both. Reward has
+#     no notion of forward progress at all.
+# So: judge a run by how far along this list it actually got.
+STORY_ROUTE = [
+    "PALLET TOWN", "ROUTE 1", "VIRIDIAN CITY", "ROUTE 2", "VIRIDIAN FOREST",
+    "PEWTER CITY", "ROUTE 3", "MT MOON 1F", "CERULEAN CITY", "VERMILION CITY",
+]
+
+
+def story_depth(map_names):
+    """(index, name) of the furthest STORY_ROUTE map in `map_names`, else
+    (-1, None). `map_names` is any iterable of names as StateReader reports
+    them. Furthest-reached, not count: revisiting an early map cannot lower
+    it, and touring side-buildings cannot raise it."""
+    seen = set(map_names)
+    best = (-1, None)
+    for i, name in enumerate(STORY_ROUTE):
+        if name in seen:
+            best = (i, name)
+    return best

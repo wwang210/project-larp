@@ -1360,6 +1360,53 @@ def test_act_forces_a_connections_true_boundary_walkable_even_if_the_raw_grid_om
     assert p._exit_dest, "the A->B crossing was never learned"
 
 
+def test_story_depth_reports_the_furthest_point_reached_not_a_count():
+    """The honest progress metric, replacing reward as the guide bridge's
+    headline. Two properties matter, and both are failure modes seen live:
+
+    1. Furthest-reached, not a count. Touring side-buildings must not inflate
+       it - the run that wandered Viridian City's mart/school/centre scored
+       513 reward against 147 for the run that actually reached Pewter and
+       Route 3, precisely because reward counts breadth of movement.
+    2. Monotonic. Backtracking through earlier maps (which the planner does
+       legitimately, e.g. re-crossing Route 2) must not lower it."""
+    from tesserack.config import story_depth, STORY_ROUTE
+
+    assert story_depth([]) == (-1, None)
+    assert story_depth(["PALLET TOWN PLAYERS HOUSE 1F"]) == (-1, None)
+
+    # Side-buildings contribute nothing, however many are toured.
+    wandered = ["PALLET TOWN", "ROUTE 1", "VIRIDIAN CITY",
+                "VIRIDIAN CITY MART", "VIRIDIAN CITY SCHOOL",
+                "VIRIDIAN CITY POKEMON CENTER 1F", "VIRIDIAN CITY HOUSE"]
+    assert story_depth(wandered) == (STORY_ROUTE.index("VIRIDIAN CITY"),
+                                     "VIRIDIAN CITY")
+
+    # Reaching further scores strictly higher than touring more.
+    advanced = ["PALLET TOWN", "ROUTE 1", "VIRIDIAN CITY", "ROUTE 2",
+                "VIRIDIAN FOREST", "PEWTER CITY", "ROUTE 3"]
+    assert story_depth(advanced) == (STORY_ROUTE.index("ROUTE 3"), "ROUTE 3")
+    assert story_depth(advanced)[0] > story_depth(wandered)[0]
+
+    # Order of visits is irrelevant - backtracking cannot lower it.
+    assert story_depth(list(reversed(advanced))) == story_depth(advanced)
+    assert story_depth(advanced + ["ROUTE 1", "PALLET TOWN"]) == \
+        story_depth(advanced)
+
+
+def test_measure_progress_forward_route_still_matches_its_historical_indices():
+    """measure_progress.py now derives its route from the shared STORY_ROUTE
+    instead of keeping a second hand-written copy. That slice must leave every
+    index exactly where it was, or depths quoted in its older reports would
+    silently change meaning."""
+    from tesserack.config import STORY_ROUTE
+    derived = STORY_ROUTE[STORY_ROUTE.index("ROUTE 2"):]
+    assert derived == [
+        "ROUTE 2", "VIRIDIAN FOREST", "PEWTER CITY", "ROUTE 3",
+        "MT MOON 1F", "CERULEAN CITY", "VERMILION CITY",
+    ]
+
+
 def test_act_refuses_to_cache_a_grid_read_taken_mid_map_transition():
     """The root cause of `navigate: Pewter City` failing 0/7 attempts across
     the whole multi-seed measurement. Measured directly against the emulator:

@@ -67,10 +67,15 @@ HEARTBEAT_EVERY = 100      # steps between liveness pings
 # The canonical forward path from the Route-2 training start, in order. Names
 # are exactly as StateReader reports them (taken from the verified map-based
 # CHECKPOINTS). Depth = furthest index reached; that is the headline metric.
-FORWARD_ROUTE = [
-    "ROUTE 2", "VIRIDIAN FOREST", "PEWTER CITY", "ROUTE 3",
-    "MT MOON 1F", "CERULEAN CITY", "VERMILION CITY",
-]
+# Derived from the shared STORY_ROUTE rather than kept as a second hand-written
+# copy, so the two can never drift apart. Sliced from ROUTE 2 because THIS tool
+# measures episodes that start there (data/firered_start.state), and slicing
+# leaves every index exactly where it was - so depths in this tool's older
+# reports stay directly comparable. Tools that start earlier (the guide bridge,
+# on the natural Pallet Town fixture) use the full STORY_ROUTE instead.
+from tesserack.config import STORY_ROUTE                        # noqa: E402
+
+FORWARD_ROUTE = STORY_ROUTE[STORY_ROUTE.index("ROUTE 2"):]
 
 
 def _forward_depth(maps):
