@@ -12,6 +12,7 @@ from collections import deque
 from .emulator import Emulator
 from .state import StateReader, GameState, MAP_NAMES, Addresses
 from .tasks import Task, TaskType, TaskStatus, TaskChecker, parse_task
+from .bundles import normalize
 from .frontier import FrontierPlanner
 from . import battle
 from .llm import Planner, OllamaBackend, OpenAIBackend, LlamaCppBackend, LLMConfig
@@ -429,7 +430,7 @@ class Harness:
         map names), so "does this resolve" and "did we arrive" agree. None if
         the LLM named something not in that table (a building room, a vague
         phrase) - the caller then falls back to the RL policy."""
-        val = self.task_checker.location_map.get(task.target.lower())
+        val = self.task_checker.location_map.get(normalize(task.target))
         if val is None:
             return None
         return (val >> 8, val & 0xFF)

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional, Callable
 from .state import GameState, MAP_NAMES
+from .bundles import normalize
 
 
 class TaskType(Enum):
@@ -101,8 +102,22 @@ class TaskChecker:
         # Location names -> FireRed map_id (bank << 8 | number), derived from
         # the verified map table rather than a hand-maintained list, so every
         # one of the 425 maps is addressable by an LLM-issued navigate task.
+        #
+        # Keyed by `normalize` (uppercase, strip punctuation, collapse
+        # whitespace) rather than a bare .lower(), because the LLM writes
+        # ordinary English and the table does not. Measured live: the model
+        # asked for "Mt. Moon 1F" - echoing the checkpoint's OWN name, "Reach
+        # Mt. Moon" - while the table holds "MT MOON 1F". The period alone
+        # made the lookup miss, and a missed lookup is silent: the navigate
+        # task falls back to the RL policy (measured no better than random)
+        # and burns its whole budget. That cost 3 of 4 seeds their run at
+        # Mt. Moon, looking exactly like a navigation wall.
+        #
+        # Verified no-op for correctness: all 425 names normalize to distinct
+        # keys, so this only ever ADDS spellings that used to miss. It also
+        # covers the same class for apostrophes ("Oak's Lab" -> "OAKS LAB").
         self.location_map = {
-            name.lower(): (bank << 8) | num
+            normalize(name): (bank << 8) | num
             for (bank, num), name in MAP_NAMES.items()
         }
 
@@ -129,9 +144,13 @@ class TaskChecker:
         return False
 
     def _check_navigate(self, task: Task, state: GameState) -> bool:
-        """Check if player reached target location."""
-        target = task.target.lower()
-        target_map_id = self.location_map.get(target)
+        """Check if player reached target location.
+
+        Normalized the same way location_map is built, so "can we path there"
+        (Harness._resolve_task_map) and "did we arrive" agree on exactly which
+        spellings resolve - they are documented to share this table precisely
+        so they cannot disagree."""
+        target_map_id = self.location_map.get(normalize(task.target))
         if target_map_id is None:
             return False
         return state.map_id == target_map_id

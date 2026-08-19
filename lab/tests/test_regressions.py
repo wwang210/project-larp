@@ -1984,6 +1984,45 @@ def test_resolve_task_map_is_case_insensitive():
     assert h._resolve_task_map(task) is not None
 
 
+def test_resolve_task_map_tolerates_the_llm_s_own_punctuation():
+    """What actually cost 3 of 4 seeds their run at Mt. Moon, while looking
+    exactly like a navigation wall.
+
+    The LLM writes ordinary English - and specifically echoes the checkpoint's
+    OWN name, which is "Reach Mt. Moon" - so it asked for "Mt. Moon 1F". The
+    map table holds "MT MOON 1F". The period alone made the lookup miss, and a
+    missed lookup is SILENT: the navigate task falls back to the RL policy
+    (measured no better than random) and burns its entire 600-step budget.
+
+    A direct probe reached Mt. Moon 1F from Route 4 in 23 steps, so nothing
+    was wrong with navigation at all."""
+    h = _bare_harness_with_checker()
+    canonical = h._resolve_task_map(Task(type=TaskType.NAVIGATE,
+                                         target="MT MOON 1F"))
+    assert canonical is not None
+    for spelling in ("Mt. Moon 1F", "mt. moon 1f", "Mt Moon 1F",
+                     "  MT  MOON  1F  "):
+        assert h._resolve_task_map(
+            Task(type=TaskType.NAVIGATE, target=spelling)) == canonical, (
+            f"{spelling!r} did not resolve to the same map as 'MT MOON 1F'")
+
+
+def test_navigate_completion_accepts_the_same_spellings_as_resolution():
+    """`_resolve_task_map` and `TaskChecker._check_navigate` share one table on
+    purpose, so "can we path there" and "did we arrive" can never disagree. If
+    only one of them normalized, a task could be executed but never marked
+    complete - burning its budget just as invisibly."""
+    from tesserack.state import MAP_NAMES
+    checker = TaskChecker()
+    name_to_map = {v: k for k, v in MAP_NAMES.items()}
+    bank, num = name_to_map["MT MOON 1F"]
+    state = _state(x=0, y=0, bank=bank, num=num)
+    for spelling in ("MT MOON 1F", "Mt. Moon 1F", "mt. moon 1f"):
+        assert checker.is_completed(
+            Task(type=TaskType.NAVIGATE, target=spelling), state), (
+            f"arrival not recognised for target spelling {spelling!r}")
+
+
 def test_resolve_task_map_none_for_unknown_target():
     """The planner falls back to the RL policy when the LLM names something not
     in the verified 425-map table (a vague phrase, a room the guide didn't
