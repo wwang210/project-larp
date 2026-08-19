@@ -33,9 +33,18 @@ LEGS = [
 ]
 ROUTE_4 = name_to_map["ROUTE 4"]
 
+import os
+# Catching defaults to ON in the real config, and the probes had been forcing
+# it OFF - so they never exercised the catch path at all. That matters now
+# that attempt_catch actually throws balls instead of silently fleeing:
+# a catch attempt is ~3000 frames, orders of magnitude above a walking step.
+# CATCH=1 reproduces the real run's configuration.
+CATCH = os.environ.get("CATCH", "0") == "1"
+
 cfg = ExperimentConfig.from_file("configs/firered_llm.json")
 cfg.max_steps = 20000
-cfg.catch_when_rewarded = False
+cfg.catch_when_rewarded = CATCH
+print(f"catch_when_rewarded = {cfg.catch_when_rewarded}")
 random.seed(0); np.random.seed(0)
 h = Harness(cfg, enable_server=False)
 sr = h.state_reader

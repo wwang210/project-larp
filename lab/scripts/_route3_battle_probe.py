@@ -36,9 +36,15 @@ LEGS = [
 ]
 ROUTE_4 = name_to_map["ROUTE 4"]
 
+import os
+# CATCH=1 matches the real run config (catch_when_rewarded defaults True).
+# A hang appears ONLY with catching on, so the default-off probes missed it.
+CATCH = os.environ.get("CATCH", "0") == "1"
+
 cfg = ExperimentConfig.from_file("configs/firered_llm.json")
 cfg.max_steps = 20000
-cfg.catch_when_rewarded = False
+cfg.catch_when_rewarded = CATCH
+print(f"catch_when_rewarded = {cfg.catch_when_rewarded}")
 random.seed(0); np.random.seed(0)
 h = Harness(cfg, enable_server=False)
 sr = h.state_reader
@@ -59,7 +65,12 @@ print(f"on {MAP_NAMES.get((st.map_bank, st.map_num))} at "
 # then _navigate_step) and find the battle that does NOT resolve. An earlier
 # run showed the battle at (14,6) finishing in 4 steps while the one at (17,5)
 # consumed 570 - so "the first battle" is the wrong thing to inspect.
-STUCK_AFTER = 15
+# A trainer with FOUR Pokemon legitimately runs tens of steps - a threshold of
+# 15 flagged one of those (all four enemies already at 0 HP, battle ending, it
+# resolved 4 steps later) and missed the real hang further along the route.
+# The genuine hang froze for 450+ steps with zero movement, so a high
+# threshold separates "long" from "stuck" cleanly.
+STUCK_AFTER = int(os.environ.get("STUCK_AFTER", "60"))
 run_len = 0
 start_pos = None
 for i in range(600):
@@ -126,6 +137,11 @@ shot("_r3_battle_start")
 dump("start", st)
 
 for i in range(BATTLE_STEPS):
+    # Replay the REAL harness sequence (_handle_battle then _navigate_step),
+    # not _navigate_step alone - with catching on, _handle_battle is what
+    # drives attempt_catch, and the hang only appears in that configuration.
+    if h._handle_battle(st):
+        st = sr.read()
     st = h._navigate_step(st, ROUTE_4)
     if i % 5 == 0 or not st.in_battle:
         shot(f"_r3_battle_{i:02d}")

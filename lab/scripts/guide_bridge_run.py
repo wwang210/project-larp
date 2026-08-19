@@ -34,7 +34,16 @@ SEED = int(sys.argv[4]) if len(sys.argv) > 4 else None
 # Scales with `steps` since a multi-seed measurement run (thousands of steps)
 # needs much longer than the short interactive checks this was sized for
 # originally - a flat 15 min silently truncated anything past ~1000 steps.
-WALL_CAP = max(15 * 60.0, STEPS * 1.2)
+#
+# 3.0 s/step, raised from 1.2 after a 2000-step run was killed at ~1600.
+# Seconds-per-step is NOT a constant: it rises as the agent gets further,
+# because real battles cost 35-120x a walking step and deeper content has
+# more of them. Measured ~1.5 s/step once trainer battles started being WON
+# rather than hung (they used to burn the budget without ever resolving), and
+# catching - now that it actually throws balls - is costlier still. 3.0 leaves
+# real headroom for that trend; the cap exists to catch hangs, so overshooting
+# it is much cheaper than truncating a good run.
+WALL_CAP = max(15 * 60.0, STEPS * 3.0)
 
 
 def _worker(config, steps, task_budget, seed, q):

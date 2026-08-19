@@ -416,9 +416,28 @@ class Emulator:
         if target is None:
             return False  # whiteout - nothing to send out
 
-        # Drive the cursor to a known position, then down to the target.
+        # Drive the cursor to slot 0, then down to the target.
+        #
+        # This screen is TWO COLUMNS, not one list: slot 0 is a large card on
+        # the LEFT, slots 1-5 stack in a column on the right. UP therefore
+        # normalises to SLOT 1 (the top of that column), NOT slot 0 - so the
+        # old "UP x6 then DOWN x target" overshot by exactly one every time.
+        #
+        # Verified live, one press at a time with a screenshot after each
+        # (scripts/_party_screen_layout_probe.py): after UP x6 the cursor sits
+        # in the right column; one LEFT moves it onto the slot-0 card; and
+        # from there DOWN x2 lands on slot 2 - exactly the target. LEFT is
+        # what reaches slot 0; UP never does.
+        #
+        # The consequence of the old math was not a mis-pick but a HANG: with
+        # first-healthy = slot 2 it selected slot 3, a FAINTED Pokemon, the
+        # game answered "<name> has no energy left to battle!", and the prompt
+        # came straight back - forever. Seen live burning a whole 600-step
+        # task budget on Route 3.
         for _ in range(6):
             self.press("up", hold_frames=6, release_frames=5)
+        for _ in range(2):
+            self.press("left", hold_frames=6, release_frames=5)
         for _ in range(target):
             self.press("down", hold_frames=6, release_frames=5)
         # A opens the slot's menu, whose first entry is SEND OUT / SHIFT.

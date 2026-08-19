@@ -1433,6 +1433,60 @@ def test_escape_battle_reaches_RUN_from_every_cursor_position():
             f"{cell}, not RUN")
 
 
+def _party_move(slot, key):
+    """One press on the forced-switch party screen, which is TWO COLUMNS:
+    slot 0 is a large card on the LEFT, slots 1-5 stack on the right. Mapped
+    live, one press at a time with screenshots
+    (scripts/_party_screen_layout_probe.py): LEFT is what reaches slot 0 - UP
+    only climbs the right column and stops at slot 1."""
+    if key == "up":
+        return slot if slot <= 1 else slot - 1
+    if key == "down":
+        return min(5, slot + 1)
+    if key == "left":
+        return 0
+    if key == "right":
+        return 1 if slot == 0 else slot
+    return slot
+
+
+def test_send_out_healthy_reaches_the_target_slot_from_every_start():
+    """A forced-switch hang that cost a whole 600-step task budget on Route 3.
+
+    The old sequence was UP x6 then DOWN x target, assuming UP normalises to
+    slot 0. It does not - this screen's slot 0 is a separate left-hand card,
+    so UP lands on slot 1 and every selection overshot by exactly one. With
+    the first healthy Pokemon in slot 2 it selected slot 3, which was FAINTED,
+    so the game replied "<name> has no energy left to battle!" and re-showed
+    the prompt forever."""
+    from tesserack.emulator import Emulator
+
+    class _Recorder(Emulator):
+        def __init__(self):
+            self.keys = []
+
+        def press(self, key, **kw):
+            self.keys.append(key)
+
+        def step(self, n=0):
+            pass
+
+    # First healthy is slot 2 - the exact live case (two fainted ahead of it).
+    for target, hps in ((2, [0, 0, 30, 0, 30, 15]),
+                        (1, [0, 22, 0, 0, 0, 0]),
+                        (5, [0, 0, 0, 0, 0, 9])):
+        emu = _Recorder()
+        emu.send_out_healthy(lambda hps=hps: hps)
+        dirs = [k for k in emu.keys if k in ("up", "down", "left", "right")]
+        for start in range(6):
+            slot = start
+            for k in dirs:
+                slot = _party_move(slot, k)
+            assert slot == target, (
+                f"target slot {target}: starting on slot {start}, "
+                f"send_out_healthy's keys {dirs} land on slot {slot}")
+
+
 def test_story_depth_reports_the_furthest_point_reached_not_a_count():
     """The honest progress metric, replacing reward as the guide bridge's
     headline. Two properties matter, and both are failure modes seen live:
