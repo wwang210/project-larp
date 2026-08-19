@@ -56,6 +56,21 @@ DIRS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 # (tests, throwaway scripts) pass one explicitly instead of using this.
 DEFAULT_CACHE_PATH = Path(__file__).resolve().parent.parent / "data" / "planner_graph_cache.json"
 
+# How many act() calls to spend waiting for VMap to finish switching to a newly
+# entered map before giving up and caching whatever it reports (see act's
+# mid-transition guard). Each wasted call advances only a few frames, and the
+# measured settle time was ~30 frames, so this is comfortably generous while
+# still bounded - a map that never validates costs a handful of steps once,
+# not a hang.
+GRID_SETTLE_TRIES = 20
+
+# Frames to let pass before the FIRST walkable-grid read of a newly entered
+# map, so VMap has finished switching away from the map just left. Measured
+# directly against the emulator: arriving in Viridian Forest, the read was
+# still the previous map's at 0 frames and correct by ~30. Paid once per map
+# per run (the grid is cached), so a generous margin is essentially free.
+GRID_SETTLE_FRAMES = 60
+
 
 def _graph_cache_version() -> str:
     """Content hash of this file's own source.
@@ -274,6 +289,8 @@ class FrontierPlanner:
         self._name_to_map = {name: bn for bn, name in MAP_NAMES.items()}
         self._grid_cache = {}            # map -> frozenset of walkable (x, y)
         self._bounds_cache = {}          # map -> real (min_x,min_y,max_x,max_y)
+        self._grid_retry = {}            # map -> mid-transition read attempts
+        self._grid_settled = set()       # maps already given their settle wait
         self._comp_cache = {}            # map -> {tile: region_id}
         self._visited = set()            # (bank, num, x, y) stepped on
         self._nodes_seen = set()         # (bank, num, region) entered
@@ -292,6 +309,7 @@ class FrontierPlanner:
         self._stall_key = None
         self._stall_count = 0
         self._explicit_target = None     # (bank, num) override, e.g. an LLM task
+        self._arrived_from = None        # node we entered the current map from
 
     def set_target(self, bank: int, num: int):
         """Override the checkpoint-derived forward target with an explicit
@@ -604,6 +622,41 @@ class FrontierPlanner:
                 cp_idx[bn] = i
         frontier_idx = self._checkpoint_frontier_idx()
         by_id = {eid: tiles for eid, tiles, _ in exits}
+
+        # "The door back the way we came." Re-entering the node we just left
+        # is not exploration - its destination is the one place already known
+        # for certain - yet it is usually the CLOSEST exit, so the untried
+        # tier's distance tie-break picks it every time.
+        #
+        # Live: entering Viridian Forest from its south gate with Pewter as
+        # the target, both forest gates are untried and the south one (just
+        # walked through) sits at distance 0 against the north gate's 139, so
+        # the agent bounced gate->forest->gate for its entire budget and never
+        # crossed the forest to the north gate that actually reaches Pewter.
+        #
+        # The exception is load-bearing, not a hedge: sometimes going back IS
+        # right, when the place we came from is itself the way to the target.
+        # That is a real, separately-tested case (backing out a near gate
+        # toward the goal instead of trekking a whole forest to a merely
+        # fresher one), and a purely structural "never backtrack" rule breaks
+        # it. So the demotion is skipped when the node we came from is KNOWN
+        # to have an exit whose RAM-declared destination is the target itself
+        # - i.e. going back is a real lead, not a retreat. Everything here is
+        # already-collected fact (`_node_exits` + `_exit_dmap` for a node we
+        # have stood in), no guessing.
+        #
+        # Demoted, never excluded: with nothing else reachable it is still
+        # taken, just after every genuine lead.
+        arrived_door = None
+        src = self._arrived_from
+        if src is not None and src[:2] != node[:2] and not any(
+                self._exit_dmap.get((src, e)) == target
+                for e in self._node_exits.get(src, ())):
+            for eid, tiles, dmap in exits:
+                if dmap == src[:2]:
+                    arrived_door = eid
+                    break
+
         scored = []
         for eid, tiles, dmap in exits:
             tried = (node, eid) in self._exit_dest
@@ -630,6 +683,8 @@ class FrontierPlanner:
                           and cp_idx[dmap] < frontier_idx))
             if dmap == target:
                 pr = 0                              # direct hop to the goal
+            elif eid == arrived_door:
+                pr = 6                              # the door directly behind us
             elif behind:
                 pr = 6                              # fresh, but a superseded checkpoint map
             elif not tried:
@@ -720,6 +775,69 @@ class FrontierPlanner:
         conns = state_reader.read_connections()
         if cur not in self._grid_cache:
             g = state_reader.read_walkable_grid()
+            # MID-TRANSITION GUARD. On the frame the player arrives through a
+            # warp, VMap still describes the map they just LEFT - measured
+            # directly, arriving in Viridian Forest: the read on the arrival
+            # frame returned xsize=30 ysize=26 / 702 tiles (the gate building
+            # it came from), and only ~30 frames later the real forest,
+            # xsize=69 ysize=83 / 3602 tiles. Since a map's grid is read ONCE
+            # and cached for the whole run, caching that frame poisons the map
+            # permanently: the planner's "Viridian Forest" was the gate's tiny
+            # layout, so the forest appeared to have exactly ONE exit (the
+            # south gate it walked in through) and its real NORTH gate at
+            # (5,9) - the only way to Pewter City - was invisible all run.
+            # That is why `navigate: Pewter City` failed 0/7 attempts across
+            # the whole multi-seed measurement.
+            #
+            # The check is dimensional, deliberately NOT "is the player's tile
+            # walkable": a player arriving ON a warp tile frequently reads as
+            # collision-blocked (see the warp-tile note just below), so that
+            # test would false-positive exactly when it matters. Coordinates
+            # cannot lie the same way - if the player's own position does not
+            # fit inside the map the read claims to describe, the read is
+            # describing a different map. Bounded so a genuinely odd map can
+            # never deadlock the planner: after GRID_SETTLE_TRIES it accepts
+            # whatever it gets, which is simply the old behaviour.
+            # The dimensional check alone is only half the story: it catches a
+            # SMALL stale map (the gate's 30x26 while standing at the forest's
+            # (29,62)), but NOT the mirror case. Walking forest -> gate, the
+            # stale dims are the forest's LARGE ones, which comfortably contain
+            # the player's new position, so the read passes the check while
+            # still describing the wrong map - measured live: the north gate
+            # inherited the forest's grid and region id and ended up with only
+            # ONE exit (back to the forest), stranding the agent there for 300+
+            # steps after it had finally crossed the forest.
+            #
+            # Nothing in the read distinguishes "stale dims that happen to fit"
+            # from "correct dims", and waiting for two consecutive reads to
+            # agree does not help either - during a transition VMap reports the
+            # OLD map steadily, so agreeing reads agree on the stale value. The
+            # only reliable signal is elapsed time, and it was measured
+            # directly: ~30 frames. So spend a generous fixed settle before the
+            # first read of a newly-entered map. This costs a fraction of a
+            # second ONCE per map per run (the grid is cached afterwards), and
+            # buys a correct map instead of a permanently wrong one.
+            emu = getattr(state_reader, "emu", None)
+            if emu is not None and cur not in self._grid_settled:
+                emu.step(GRID_SETTLE_FRAMES)
+                self._grid_settled.add(cur)
+                g = state_reader.read_walkable_grid()
+            off = Addresses.MAP_OFFSET
+            fits = bool(g) and (0 <= px < g[1] - 2 * off
+                                and 0 <= py < g[2] - 2 * off)
+            if not fits:
+                tries = self._grid_retry.get(cur, 0) + 1
+                self._grid_retry[cur] = tries
+                if tries <= GRID_SETTLE_TRIES:
+                    # Take no action: the caller advances a few frames on a
+                    # None action, which is exactly the settling this needs.
+                    # _pending is deliberately left alone - the crossing that
+                    # brought us here is still resolving, the same way the
+                    # region-is-None path below already defers it.
+                    self._prev_xy = (px, py)
+                    self._prev = (cur, (px, py), None, False)
+                    return None
+            self._grid_retry.pop(cur, None)
             wk = frozenset(g[0]) if g else frozenset()
             # A warp's own tile can carry a collision bit even though it is
             # plainly steppable - that is how you trigger it. VERIFIED: a
@@ -786,6 +904,15 @@ class FrontierPlanner:
 
         region = self._region(cur, px, py)
         node = (cur[0], cur[1], region)
+        # The map we were standing on at the last resolved node, captured
+        # BEFORE _cur_node is advanced below - this is what lets _choose_goals
+        # recognise "the door directly behind me" (see _arrived_from's use
+        # there). Deliberately taken from _cur_node rather than _prev: the
+        # mid-transition guard above rewrites _prev with the CURRENT map while
+        # waiting, which would erase exactly this information.
+        prev_node = self._cur_node
+        if prev_node is not None and prev_node[:2] != cur:
+            self._arrived_from = prev_node
         # Right after crossing an exit the arrival tile can be off the walkable
         # grid for a frame or two (mid-transition), giving region=None. Do NOT
         # learn or persist a degenerate (map, None) node - an earlier attempt

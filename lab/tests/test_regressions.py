@@ -866,7 +866,18 @@ class _FakePlanReader:
         self._w, self._warps, self._conns = walkable, list(warps), list(conns)
 
     def read_walkable_grid(self):
-        return (self._w, 0, 0)
+        """Reports the VMap's own (xsize, ysize) - which count a MAP_OFFSET
+        border on EACH side - like the real reader, rather than the (0, 0)
+        placeholder this used before those dimensions meant anything. The
+        planner now checks the player's coordinates against them to detect a
+        read taken mid-map-transition (see act's mid-transition guard), so a
+        fake reporting nonsense dimensions reads as "permanently transitioning".
+        """
+        from tesserack.state import Addresses
+        off = Addresses.MAP_OFFSET
+        w = (max((x for x, _ in self._w), default=0) + 1) + 2 * off
+        h = (max((y for _, y in self._w), default=0) + 1) + 2 * off
+        return (self._w, w, h)
 
     def read_warps(self):
         return self._warps
@@ -1347,6 +1358,90 @@ def test_act_forces_a_connections_true_boundary_walkable_even_if_the_raw_grid_om
     # "untried" forever and keeps winning, which is what turned this single
     # missing tile into an infinite Pallet Town <-> Route 1 ping-pong).
     assert p._exit_dest, "the A->B crossing was never learned"
+
+
+def test_act_refuses_to_cache_a_grid_read_taken_mid_map_transition():
+    """The root cause of `navigate: Pewter City` failing 0/7 attempts across
+    the whole multi-seed measurement. Measured directly against the emulator:
+    on the frame the player arrives through a warp, VMap still describes the
+    map they just LEFT - arriving in Viridian Forest, the arrival-frame read
+    returned xsize=30 ysize=26 / 702 tiles (the gate building), and only ~30
+    frames later the real forest at xsize=69 ysize=83 / 3602 tiles.
+
+    A map's grid is read ONCE and cached for the entire run, so caching that
+    frame poisons the map permanently. The planner's "Viridian Forest" was
+    really the gate's tiny layout, so the forest appeared to have exactly one
+    exit - the south gate it had just walked in through - and the real NORTH
+    gate at (5,9), the only route to Pewter, was invisible for the whole run.
+
+    Here the reader hands back a small, wrong map on the first read and the
+    real one afterwards, with the player standing at a coordinate that only
+    fits the real map. The planner must not cache the first read."""
+    from tesserack.frontier import FrontierPlanner
+    from tesserack.state import Addresses
+    off = Addresses.MAP_OFFSET
+    small = {(x, y) for x in range(4) for y in range(4)}          # the "gate"
+    real = {(x, y) for x in range(40) for y in range(70)}         # the "forest"
+
+    class _TransitioningReader:
+        def __init__(self):
+            self.reads = 0
+
+        def read_walkable_grid(self):
+            self.reads += 1
+            if self.reads == 1:
+                return (small, 4 + 2 * off, 4 + 2 * off)
+            return (real, 40 + 2 * off, 70 + 2 * off)
+
+        def read_warps(self):
+            return []
+
+        def read_connections(self):
+            return []
+
+    p = FrontierPlanner()
+    forest = p._name_to_map["VIRIDIAN FOREST"]
+    reader = _TransitioningReader()
+    # (29, 62) exists only on the real map - it is far outside the 4x4 one.
+    st = _state(x=29, y=62, bank=forest[0], num=forest[1])
+
+    a = p.act(st, reader)
+    assert a is None, "should take no action while the map is still switching"
+    assert forest not in p._grid_cache, "cached the mid-transition read"
+
+    p.act(st, reader)   # second read returns the settled map
+    assert forest in p._grid_cache, "never cached the settled read"
+    assert len(p._grid_cache[forest]) == len(real), (
+        "cached the wrong map's grid")
+
+
+def test_act_gives_up_waiting_for_a_grid_that_never_validates():
+    """The guard above must be bounded - a map whose dimensions never fit the
+    player (an unforeseen edge case, a reader quirk) has to degrade to the old
+    behaviour after a while rather than freeze the planner forever."""
+    from tesserack.frontier import FrontierPlanner, GRID_SETTLE_TRIES
+    from tesserack.state import Addresses
+    off = Addresses.MAP_OFFSET
+    tiny = {(0, 0)}
+
+    class _NeverValidReader:
+        def read_walkable_grid(self):
+            return (tiny, 1 + 2 * off, 1 + 2 * off)
+
+        def read_warps(self):
+            return []
+
+        def read_connections(self):
+            return []
+
+    p = FrontierPlanner()
+    forest = p._name_to_map["VIRIDIAN FOREST"]
+    reader = _NeverValidReader()
+    st = _state(x=99, y=99, bank=forest[0], num=forest[1])   # never fits
+    for _ in range(GRID_SETTLE_TRIES + 1):
+        p.act(st, reader)
+    assert forest in p._grid_cache, (
+        "planner waited forever instead of degrading to the old behaviour")
 
 
 def _forest_with_same_dest_map_gates():
