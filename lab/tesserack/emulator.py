@@ -638,10 +638,13 @@ class Emulator:
         attack, not the A-mash every trainer/Safari battle used before this.
 
         Same 2x2 grid as escape_battle/attempt_catch for the main menu
-        (FIGHT/BAG/POKEMON/RUN, cursor on FIGHT after priming). The move-select
-        screen FIGHT opens is laid out the same way - VERIFIED live via
-        screenshot ("SCRATCH / LEER" top row, "LOW KICK / KARATE CHOP" bottom
-        row, cursor starting on slot 0):
+        (FIGHT/BAG/POKEMON/RUN). The cursor is driven to FIGHT explicitly
+        rather than assumed - it persists between battles, and escape_battle
+        leaves it on RUN, which used to hang every trainer battle fought after
+        a wild flee (see the comment at that code). The move-select screen
+        FIGHT opens is laid out the same way - VERIFIED live via screenshot
+        ("SCRATCH / LEER" top row, "LOW KICK / KARATE CHOP" bottom row, cursor
+        starting on slot 0):
 
             slot0     slot1
             slot2     slot3
@@ -676,7 +679,34 @@ class Emulator:
             if not is_in_battle():
                 return True
 
-            # Open FIGHT (cursor is already there after priming).
+            # Drive the cursor to FIGHT rather than ASSUMING it is there.
+            # It very often is not: escape_battle deliberately moves it to RUN
+            # (bottom-right) to flee wild encounters, and that position
+            # PERSISTS into the next battle. Priming is B presses, which
+            # dismiss text but never move the cursor - so a trainer battle
+            # entered after any wild flee opens with the cursor on RUN, this
+            # A press selects RUN, the game answers "no running from a trainer
+            # battle!", and the menu comes back with the cursor still on RUN.
+            # Forever.
+            #
+            # Diagnosed from a screenshot of the real hang on Route 3
+            # (runs/_r3_battle_final.png): cursor on RUN against a trainer's
+            # Rattata, with our HP, the enemy's HP and even the move's PP all
+            # frozen across 25 consecutive steps - the move was never once
+            # executed. This burned the entire 600-step task budget in every
+            # multi-seed run and was the real "Route 4 wall".
+            #
+            # The menu is a 2x2 grid (FIGHT/BAG over POKEMON/RUN), so UP then
+            # LEFT reaches FIGHT from any of the four cells; pressing each
+            # twice is harmless (a direction at the edge is a no-op) and
+            # covers a missed input.
+            for _ in range(2):
+                self.press("up", hold_frames=8, release_frames=6)
+            for _ in range(2):
+                self.press("left", hold_frames=8, release_frames=6)
+            self.step(6)
+
+            # Open FIGHT.
             self.press("a", hold_frames=8, release_frames=6)
             self.step(20)
 

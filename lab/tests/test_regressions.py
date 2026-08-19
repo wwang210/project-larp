@@ -1346,17 +1346,37 @@ def test_story_depth_reports_the_furthest_point_reached_not_a_count():
         story_depth(advanced)
 
 
-def test_measure_progress_forward_route_still_matches_its_historical_indices():
-    """measure_progress.py now derives its route from the shared STORY_ROUTE
-    instead of keeping a second hand-written copy. That slice must leave every
-    index exactly where it was, or depths quoted in its older reports would
-    silently change meaning."""
+def test_measure_progress_route_stays_consistent_with_the_story_route():
+    """measure_progress.py keeps its OWN route list on purpose: it measures the
+    frozen pure-RL thread, where the depth indices in already-written reports
+    are the point, and STORY_ROUTE has since gained ROUTE 4 (verified from RAM
+    to sit between ROUTE 3 and MT MOON 1F). Adopting that would silently shift
+    what a "depth 4" in those archived reports means.
+
+    Two lists still must not contradict each other, so pin the weaker but
+    correct property: every map it tracks appears in STORY_ROUTE, in the same
+    ORDER. Adding an intermediate map (what actually happened) passes;
+    reordering the story - a real contradiction - fails."""
     from tesserack.config import STORY_ROUTE
-    derived = STORY_ROUTE[STORY_ROUTE.index("ROUTE 2"):]
-    assert derived == [
-        "ROUTE 2", "VIRIDIAN FOREST", "PEWTER CITY", "ROUTE 3",
-        "MT MOON 1F", "CERULEAN CITY", "VERMILION CITY",
-    ]
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "_mp", Path(__file__).resolve().parent.parent / "scripts" / "measure_progress.py")
+    # Import the constant without executing the tool's main(): read the source
+    # and pull the literal out, since importing runs module-level setup.
+    src = spec.origin
+    ns = {}
+    text = Path(src).read_text(encoding="utf-8")
+    start = text.index("FORWARD_ROUTE = [")
+    end = text.index("]", start) + 1
+    exec(text[start:end], ns)                                   # noqa: S102
+    forward = ns["FORWARD_ROUTE"]
+
+    assert set(forward) <= set(STORY_ROUTE), (
+        f"measure_progress tracks maps absent from STORY_ROUTE: "
+        f"{set(forward) - set(STORY_ROUTE)}")
+    positions = [STORY_ROUTE.index(m) for m in forward]
+    assert positions == sorted(positions), (
+        f"measure_progress's order contradicts STORY_ROUTE: {forward}")
 
 
 def test_act_refuses_to_cache_a_grid_read_taken_mid_map_transition():

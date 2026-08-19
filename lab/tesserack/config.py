@@ -295,9 +295,17 @@ CHECKPOINTS = [
 #     badges, battles, catches) scored an IDENTICAL 30.00 in both. Reward has
 #     no notion of forward progress at all.
 # So: judge a run by how far along this list it actually got.
+# ROUTE 4 sits between ROUTE 3 and MT MOON 1F, verified from RAM rather than
+# from memory (scripts/_route3_adjacency_probe.py): Route 3 declares exactly
+# two connections - north to ROUTE 4, west to PEWTER CITY - and NO warps, so
+# Mt. Moon is not enterable from Route 3 at all; you reach it from Route 4.
+# The guide agrees. It was omitted here at first (inherited from
+# measure_progress's older FORWARD_ROUTE, which skips it), and that made this
+# metric UNDER-report a real run that had reached the Route 4 Pokemon Center.
 STORY_ROUTE = [
     "PALLET TOWN", "ROUTE 1", "VIRIDIAN CITY", "ROUTE 2", "VIRIDIAN FOREST",
-    "PEWTER CITY", "ROUTE 3", "MT MOON 1F", "CERULEAN CITY", "VERMILION CITY",
+    "PEWTER CITY", "ROUTE 3", "ROUTE 4", "MT MOON 1F", "CERULEAN CITY",
+    "VERMILION CITY",
 ]
 
 

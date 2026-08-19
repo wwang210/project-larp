@@ -67,15 +67,24 @@ HEARTBEAT_EVERY = 100      # steps between liveness pings
 # The canonical forward path from the Route-2 training start, in order. Names
 # are exactly as StateReader reports them (taken from the verified map-based
 # CHECKPOINTS). Depth = furthest index reached; that is the headline metric.
-# Derived from the shared STORY_ROUTE rather than kept as a second hand-written
-# copy, so the two can never drift apart. Sliced from ROUTE 2 because THIS tool
-# measures episodes that start there (data/firered_start.state), and slicing
-# leaves every index exactly where it was - so depths in this tool's older
-# reports stay directly comparable. Tools that start earlier (the guide bridge,
-# on the natural Pallet Town fixture) use the full STORY_ROUTE instead.
-from tesserack.config import STORY_ROUTE                        # noqa: E402
-
-FORWARD_ROUTE = STORY_ROUTE[STORY_ROUTE.index("ROUTE 2"):]
+# THIS TOOL'S HISTORICAL ROUTE - deliberately kept explicit, and deliberately
+# NOT the same list as config.STORY_ROUTE.
+#
+# It was briefly derived by slicing STORY_ROUTE, which was fine while the two
+# agreed. They no longer do: STORY_ROUTE gained ROUTE 4 (verified from RAM to
+# sit between ROUTE 3 and MT MOON 1F). Adopting that here would shift every
+# index past ROUTE 3 by one, silently changing what a "depth 4" in this tool's
+# ALREADY-WRITTEN reports means. This tool measures the frozen pure-RL thread,
+# where those archived depths are the whole point, so it keeps its own list.
+#
+# Drift is still guarded: a test asserts this stays an in-order subsequence of
+# STORY_ROUTE, so reordering the story trips it even though adding an
+# intermediate map does not. Anything NEW should prefer config.story_depth,
+# which reports a map NAME and so cannot be misread across list changes.
+FORWARD_ROUTE = [
+    "ROUTE 2", "VIRIDIAN FOREST", "PEWTER CITY", "ROUTE 3",
+    "MT MOON 1F", "CERULEAN CITY", "VERMILION CITY",
+]
 
 
 def _forward_depth(maps):
