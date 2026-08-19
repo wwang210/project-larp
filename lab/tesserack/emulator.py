@@ -531,11 +531,15 @@ class Emulator:
                       max_attempts: int = 6) -> bool:
         """Throw Poke Balls at a wild Pokemon until it is caught or they run out.
 
-        Same 2x2 battle menu as escape_battle, but the cursor goes right to
-        BAG rather than down-and-right to RUN:
+        Same 2x2 battle menu as escape_battle, but the target is BAG rather
+        than RUN:
 
             FIGHT     BAG
             POKEMON   RUN
+
+        The cursor is driven there explicitly (UP then RIGHT), never assumed -
+        it persists between battles, and assuming it hung every trainer battle
+        in fight_with_move.
 
         The bag opens on the ITEMS pocket, which holds potions and antidotes,
         NOT balls. Left/Right switch pockets, and the in-battle order is
@@ -595,8 +599,22 @@ class Emulator:
             if not is_in_battle():
                 break
 
-            # FIGHT -> BAG, open it.
-            self.press("right", hold_frames=8, release_frames=6)
+            # Drive the cursor to BAG rather than assuming it sits on FIGHT.
+            # A single RIGHT is only correct from FIGHT: the cursor PERSISTS
+            # between battles, and escape_battle leaves it on RUN, from which
+            # RIGHT does nothing (no wrap) and the following A selects RUN -
+            # fleeing instead of throwing a ball. From POKEMON it is worse:
+            # RIGHT lands ON RUN. This is the same class of bug that hung
+            # every trainer battle in fight_with_move (see the comment there);
+            # escape_battle only escaped it by luck, because DOWN+RIGHT
+            # happens to reach RUN from all four cells.
+            #
+            # UP then RIGHT reaches BAG from any cell; twice each is harmless
+            # at an edge and covers a missed input.
+            for _ in range(2):
+                self.press("up", hold_frames=8, release_frames=6)
+            for _ in range(2):
+                self.press("right", hold_frames=8, release_frames=6)
             self.step(10)
             self.press("a", hold_frames=8, release_frames=6)
             self.step(40)

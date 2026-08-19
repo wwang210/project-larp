@@ -1312,6 +1312,127 @@ def test_planner_does_not_walk_back_into_an_already_seen_earlier_city():
 # passes without the workaround) and the two mid-transition guard tests.
 
 
+# --------------------------------------------------------------------------
+# emulator.py - battle-menu cursor navigation
+#
+# The battle menu cursor PERSISTS between battles. Assuming where it starts is
+# what hung every trainer battle fought after a wild flee (escape_battle parks
+# it on RUN; fight_with_move assumed FIGHT and pressed A on RUN forever, see
+# the 570/600-step hang in runs/_r3_battle_final.png). These tests replay each
+# helper's real key sequence against a simulated 2x2 menu from ALL FOUR
+# starting cells, so no helper can regress to assuming a position.
+# --------------------------------------------------------------------------
+
+_MENU_CELLS = {"FIGHT": (0, 0), "BAG": (1, 0), "POKEMON": (0, 1), "RUN": (1, 1)}
+
+
+def _menu_move(cell, key):
+    """One directional press on the 2x2 battle menu. Edges do NOT wrap - that
+    is what makes a fixed key sequence position-dependent in the first place."""
+    col, row = cell
+    if key == "up":
+        row = max(0, row - 1)
+    elif key == "down":
+        row = min(1, row + 1)
+    elif key == "left":
+        col = max(0, col - 1)
+    elif key == "right":
+        col = min(1, col + 1)
+    return (col, row)
+
+
+def _cursor_keys_before_first_a(keys):
+    """The directional presses a helper makes on the MAIN battle menu: skip the
+    leading B priming block, then take directions up to the first A (which is
+    the press that commits the selection)."""
+    i = 0
+    while i < len(keys) and keys[i] == "b":
+        i += 1
+    out = []
+    while i < len(keys) and keys[i] != "a":
+        if keys[i] in ("up", "down", "left", "right"):
+            out.append(keys[i])
+        i += 1
+    return out
+
+
+def _record_keys(method_name, **kwargs):
+    """Run a real Emulator battle helper against a recorder, capturing the key
+    sequence without needing a ROM or a core."""
+    from tesserack.emulator import Emulator
+
+    class _Recorder(Emulator):
+        def __init__(self):
+            self.keys = []
+
+        def press(self, key, **kw):
+            self.keys.append(key)
+
+        def step(self, n=0):
+            pass
+
+    emu = _Recorder()
+    getattr(emu, method_name)(**kwargs)
+    return emu.keys
+
+
+def test_fight_with_move_reaches_FIGHT_from_every_cursor_position():
+    """The Route 4 wall. escape_battle leaves the cursor on RUN and it
+    persists into the next battle, so a sequence that only works from FIGHT
+    pressed A on RUN, got "no running from a trainer battle!", and looped
+    forever - our HP, the enemy's HP and the move's PP all frozen."""
+    keys = _record_keys(
+        "fight_with_move", move_slot=0,
+        # Stay "in battle" so one full attempt runs; max_attempts=1 bounds it.
+        is_in_battle=lambda: True,
+        party_hp=None, max_attempts=1)
+    dirs = _cursor_keys_before_first_a(keys)
+    for name, start in _MENU_CELLS.items():
+        cell = start
+        for k in dirs:
+            cell = _menu_move(cell, k)
+        assert cell == _MENU_CELLS["FIGHT"], (
+            f"starting on {name}, fight_with_move's cursor keys {dirs} land on "
+            f"{cell}, not FIGHT")
+
+
+def test_attempt_catch_reaches_BAG_from_every_cursor_position():
+    """Same latent bug, found by auditing after the fight_with_move fix: a
+    single RIGHT only reaches BAG from FIGHT. From RUN it does nothing (no
+    wrap) and the following A flees instead of throwing a ball; from POKEMON
+    it lands ON RUN."""
+    keys = _record_keys(
+        "attempt_catch",
+        is_in_battle=lambda: True,
+        party_size=lambda: 1, ball_count=lambda: 5, max_attempts=1)
+    dirs = _cursor_keys_before_first_a(keys)
+    for name, start in _MENU_CELLS.items():
+        cell = start
+        for k in dirs:
+            cell = _menu_move(cell, k)
+        assert cell == _MENU_CELLS["BAG"], (
+            f"starting on {name}, attempt_catch's cursor keys {dirs} land on "
+            f"{cell}, not BAG")
+
+
+def test_escape_battle_reaches_RUN_from_every_cursor_position():
+    """escape_battle was never broken, but only by luck: DOWN+RIGHT happens to
+    reach RUN from all four cells. Pin that, so a future 'simplification' to a
+    shorter sequence cannot quietly make fleeing position-dependent."""
+    keys = _record_keys(
+        "escape_battle",
+        is_in_battle=lambda: True,
+        can_flee=lambda: True, party_hp=None, max_attempts=1)
+    dirs = _cursor_keys_before_first_a(keys)
+    for name, start in _MENU_CELLS.items():
+        cell = start
+        for k in dirs:
+            cell = _menu_move(cell, k)
+        assert cell == _MENU_CELLS["RUN"], (
+            f"starting on {name}, escape_battle's cursor keys {dirs} land on "
+            f"{cell}, not RUN")
+
+
 def test_story_depth_reports_the_furthest_point_reached_not_a_count():
     """The honest progress metric, replacing reward as the guide bridge's
     headline. Two properties matter, and both are failure modes seen live:
