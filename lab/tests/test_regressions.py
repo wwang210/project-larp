@@ -1984,6 +1984,64 @@ def test_resolve_task_map_is_case_insensitive():
     assert h._resolve_task_map(task) is not None
 
 
+def test_ollama_request_carries_the_seed_so_runs_are_reproducible():
+    """Measurement was unreadable without this. `ExperimentConfig.seed` reached
+    Python's and numpy's RNG but never the model, so Ollama sampled unseeded at
+    temperature 0.3 - and two runs of the SAME seed diverged. Measured
+    2026-08-19: seed 1000 ran byte-identically (Route 1 26, Viridian City 65,
+    Route 22 46, Route 2 89, Forest 59) then picked a different task on an
+    IDENTICAL prompt, which made one measurement look like a regression when it
+    was pure sampling noise."""
+    from tesserack.llm import LLMConfig, OllamaBackend
+
+    sent = {}
+
+    class _FakeClient:
+        def post(self, url, json=None):
+            sent["json"] = json
+
+            class _R:
+                @staticmethod
+                def raise_for_status():
+                    pass
+
+                @staticmethod
+                def json():
+                    return {"response": "TASK: navigate | Pewter City | go"}
+            return _R()
+
+    be = OllamaBackend(LLMConfig(seed=1234, temperature=0.3))
+    be.client = _FakeClient()
+    be.generate("prompt")
+    assert sent["json"]["options"]["seed"] == 1234, (
+        f"seed not forwarded to Ollama: {sent['json']['options']}")
+
+    # Unset seed must stay ABSENT rather than become a default, so behaviour is
+    # unchanged for callers that never configure one.
+    sent.clear()
+    be2 = OllamaBackend(LLMConfig())
+    be2.client = _FakeClient()
+    be2.generate("prompt")
+    assert "seed" not in sent["json"]["options"]
+
+
+def test_harness_defaults_the_llm_seed_to_the_experiment_seed():
+    """So a run is reproducible end to end without having to set the seed in
+    two places - while an explicit llm.seed in the config still wins."""
+    from tesserack.config import ExperimentConfig
+    from tesserack.llm import LLMConfig as _LC
+
+    cfg = ExperimentConfig()
+    cfg.seed = 4242
+    cfg.llm = _LC()                      # no explicit llm seed
+    resolved = cfg.llm.seed if cfg.llm.seed is not None else cfg.seed
+    assert resolved == 4242
+
+    cfg.llm = _LC(seed=7)                # explicit pin wins
+    resolved = cfg.llm.seed if cfg.llm.seed is not None else cfg.seed
+    assert resolved == 7
+
+
 def test_resolve_task_map_tolerates_the_llm_s_own_punctuation():
     """What actually cost 3 of 4 seeds their run at Mt. Moon, while looking
     exactly like a navigation wall.

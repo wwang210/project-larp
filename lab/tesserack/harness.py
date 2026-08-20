@@ -162,12 +162,20 @@ class Harness:
 
     def _init_llm(self):
         """Initialize LLM backend and planner."""
+        # The experiment seed drives the LLM's sampling too, unless the config
+        # pins one explicitly. Without this the seed reached Python and numpy
+        # but NOT the model, so two runs of the "same" seed diverged and no
+        # prompt/guide A/B was readable - see LLMConfig.seed.
+        llm_seed = getattr(self.config.llm, "seed", None)
+        if llm_seed is None:
+            llm_seed = self.config.seed
         llm_config = LLMConfig(
             model=self.config.llm.model,
             temperature=self.config.llm.temperature,
             max_tokens=self.config.llm.max_tokens,
             base_url=self.config.llm.base_url,
             timeout=getattr(self.config.llm, "timeout", 300.0),
+            seed=llm_seed,
         )
 
         if self.config.llm.backend == "ollama":

@@ -19,6 +19,16 @@ class LLMConfig:
     max_tokens: int = 256
     timeout: float = 300.0
     base_url: str = "http://localhost:11434"  # Ollama default
+    # Sampling seed. None = let the server pick (i.e. unseeded, the old
+    # behaviour). This existing gap made multi-seed measurement unreadable:
+    # `ExperimentConfig.seed` reaches Python's/numpy's RNG but never got here,
+    # so two runs of the "SAME" seed could and did diverge. Measured
+    # 2026-08-19: seed 1000 ran byte-identically - Route 1 (26), Viridian City
+    # (65), Route 22 (46), Route 2 (89), Forest (59) - and then chose a
+    # different task on an IDENTICAL prompt, turning one measurement into an
+    # apparent regression that was pure sampling noise. Harness sets this from
+    # the experiment seed so a run is reproducible end to end.
+    seed: Optional[int] = None
 
 
 @dataclass
@@ -50,16 +60,22 @@ class OllamaBackend(LLMBackend):
             raise ImportError("httpx not installed. Run: pip install httpx")
 
     def generate(self, prompt: str) -> str:
+        options = {
+            "temperature": self.config.temperature,
+            "num_predict": self.config.max_tokens,
+        }
+        # Only send `seed` when set: omitting it preserves Ollama's own
+        # default (unseeded), so this cannot change behaviour for callers
+        # that never configure one.
+        if self.config.seed is not None:
+            options["seed"] = self.config.seed
         response = self.client.post(
             f"{self.config.base_url}/api/generate",
             json={
                 "model": self.config.model,
                 "prompt": prompt,
                 "stream": False,
-                "options": {
-                    "temperature": self.config.temperature,
-                    "num_predict": self.config.max_tokens,
-                },
+                "options": options,
             },
         )
         response.raise_for_status()
