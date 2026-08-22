@@ -26,6 +26,15 @@ from .unit_tests import UnitTestRewarder
 class Harness:
     """Main experiment harness."""
 
+    # Consecutive navigate steps with in_battle set and NO LIVE ENEMY before
+    # the flag is treated as stale. See the watchdog in _navigate_step.
+    #
+    # Not zero, because "in battle with every enemy at 0 HP" is also the
+    # legitimate battle-END sequence, which clears on its own within a few
+    # steps - measured resolving in 4. 30 is comfortably past that while
+    # recovering ~94% of the 515-step stall that motivated this.
+    BATTLE_STALL_LIMIT = 30
+
     def __init__(self, config: ExperimentConfig, enable_server: bool = False):
         self.config = config
         self.total_steps = 0
@@ -102,6 +111,9 @@ class Harness:
         # See _navigate_step.
         self._nav_planner: Optional[FrontierPlanner] = None
         self._nav_stuck_steps = 0
+        # Stale-in_battle watchdog state - see _navigate_step.
+        self._battle_stall = 0
+        self._battle_stale = False
 
     def _init_seeds(self):
         """Initialize random seeds for reproducibility."""
@@ -535,7 +547,71 @@ class Harness:
             self._nav_planner.load_cache()
         self._nav_planner.set_target(*target)
 
-        if state.in_battle:
+        # STALE in_battle WATCHDOG.
+        #
+        # `in_battle` comes from four battle-scratch bytes, and its own comment
+        # records they were verified against a WILD battle: zero in the
+        # overworld, non-zero during, zero after. After some TRAINER battles at
+        # least one stays non-zero, and since "any one being set counts as
+        # in-battle" the flag pins true FOREVER.
+        #
+        # Measured on MT MOON B 2F: the agent wins, the screen returns to the
+        # overworld showing "Darn it all! My associates won't stand for this!",
+        # and RAM still says in_battle. Because this branch runs first, every
+        # step routes into the battle handler - which, with all enemies
+        # fainted, only presses a bare A - so navigation never resumes. 515 of
+        # 600 steps burned that way, looking exactly like a fifth menu hang.
+        #
+        # Proven stale rather than assumed: from that state, 12 A presses and
+        # 12 B presses changed nothing, but four DIRECTION presses walked the
+        # player to another tile AND through a warp to a different floor,
+        # while in_battle stayed true throughout.
+        #
+        # The invariant this leans on is airtight: you cannot walk around the
+        # overworld during a battle. So if nothing about the battle has
+        # changed for many consecutive steps - no HP moving on either side, no
+        # position change - the flag is not describing a real battle, and the
+        # right move is to try navigating. If a battle IS somehow still live,
+        # a direction press only nudges the battle cursor and the next step
+        # re-enters this branch, so the cost of being wrong is one step.
+        # A real battle ALWAYS has at least one live enemy. That is the clean
+        # discriminator, and it is what the latch keys off.
+        live_enemy = any(p.current_hp > 0 for p in state.enemy_party)
+        if live_enemy or not state.in_battle:
+            # A genuine battle is running (or the flag cleared honestly): drop
+            # any latch, so a real fight later is never skipped even while the
+            # underlying flag remains broken.
+            self._battle_stale = False
+            self._battle_stall = 0
+        elif state.in_battle:
+            # in_battle set with every enemy at 0 HP. Briefly this is just the
+            # battle-end sequence, which resolves on its own in a few steps, so
+            # it is counted rather than acted on immediately.
+            self._battle_stall += 1
+            if self._battle_stall >= self.BATTLE_STALL_LIMIT and not self._battle_stale:
+                self._battle_stale = True
+                # Drain the post-battle text with B, NEVER A.
+                #
+                # `_clear_stuck_dialog` was tried here first and made things
+                # strictly worse - fully frozen, where the latch alone had at
+                # least been moving. It presses A, and the trainer we just beat
+                # is standing right next to us: A at an NPC TALKS TO THEM,
+                # reopening the dialogue every time, so the player could never
+                # get a step in. B is the safe key for this, as escape_battle
+                # already documents - it advances text and backs out of
+                # submenus but never selects anything.
+                for _ in range(12):
+                    self.emulator.press("b", hold_frames=6, release_frames=5)
+                    self.emulator.step(12)
+                state = self.state_reader.read()
+
+        # LATCHED, deliberately. The first version reset this counter whenever
+        # the player's position changed - which meant every successful step
+        # re-armed the full penalty, and the agent crawled one tile per ~30
+        # steps (measured: walk 74 -> 90 over 600 steps). Once the flag is
+        # known to be lying it stays discredited until a live enemy actually
+        # appears.
+        if state.in_battle and not self._battle_stale:
             # Wild encounters are already fled/caught by the caller's
             # _handle_battle before this runs; in-battle here means a trainer
             # (or Safari) battle that cannot be fled.

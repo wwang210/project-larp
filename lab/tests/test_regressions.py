@@ -1971,6 +1971,140 @@ def _bare_harness_with_checker():
     return h
 
 
+def _stalled_harness(state):
+    """A Harness with only what _navigate_step touches, so the REAL method can
+    be driven without an emulator: a planner stub, an emulator stub, and a
+    state_reader that always returns the same frozen state."""
+    h = Harness.__new__(Harness)
+    h._nav_stuck_steps = 0
+    h._battle_stall = 0
+    h._battle_stale = False
+    h.calls = {"trainer": 0, "planner_act": 0}
+
+    class _Planner:
+        def set_target(self, *a):
+            pass
+
+        def act(self, s, r):
+            h.calls["planner_act"] += 1
+            return None                      # no action; enough to prove we got here
+
+    class _Emu:
+        keys = []
+
+        def press(self, key=None, *a, **k):
+            self.keys.append(key)
+
+        def step(self, *a, **k):
+            pass
+
+    class _Reader:
+        def read(self):
+            return state
+
+    class _EmuCfg:
+        action_hold_frames = 16
+        action_release_frames = 6
+        frame_skip = 4
+
+    class _Cfg:
+        emulator = _EmuCfg()
+
+    h._nav_planner = _Planner()
+    h.emulator = _Emu()
+    h.emulator.keys = []
+    h.state_reader = _Reader()
+    h.config = _Cfg()
+    h._handle_trainer_battle = lambda s: (
+        h.calls.__setitem__("trainer", h.calls["trainer"] + 1) or s)
+    return h
+
+
+def test_navigate_step_breaks_out_of_a_stale_in_battle_flag():
+    """The Mt. Moon B2F trap. `in_battle` derives from battle-scratch bytes
+    whose own comment records they were verified against a WILD battle; after
+    some TRAINER battles one stays non-zero and, since any one being set counts
+    as in-battle, the flag pins true forever. The agent wins, the screen
+    returns to the overworld, and every step still routes into the battle
+    handler - which with all enemies fainted only presses a bare A. Measured:
+    515 of 600 steps burned exactly this way.
+
+    Proven stale rather than assumed: from that state 12 A and 12 B presses
+    changed nothing, while four DIRECTION presses moved the player and carried
+    them through a warp to another floor - all with in_battle still true.
+
+    The watchdog leans on an airtight invariant: you cannot walk the overworld
+    during a battle, so a "battle" in which nothing changes for many steps is
+    not a battle."""
+    frozen = _state(x=3, y=4, bank=1, num=1)
+    frozen.in_battle = True
+    frozen.party = [Pokemon(species_id=1, level=5, current_hp=10, max_hp=10)]
+    frozen.enemy_party = [Pokemon(species_id=2, level=5, current_hp=0, max_hp=9)]
+
+    h = _stalled_harness(frozen)
+    # Literal, not Harness.BATTLE_STALL_LIMIT: against the PRE-FIX code the
+    # constant does not exist, and the test would die on AttributeError
+    # instead of demonstrating the behaviour it exists to pin.
+    for _ in range(80):
+        h._navigate_step(frozen, (1, 1))
+
+    assert h.calls["planner_act"] > 0, (
+        "never resumed navigation in 80 frozen steps - the agent stays "
+        "trapped by the stale in_battle flag")
+    # The drain must use B, never A: the trainer just beaten is standing
+    # right there, and A at an NPC talks to them - which froze the agent
+    # completely when _clear_stuck_dialog (A-based) was tried here.
+    assert "a" not in h.emulator.keys, (
+        f"drained with A, which re-triggers NPC dialogue: {h.emulator.keys[:8]}")
+    assert "b" in h.emulator.keys, "post-battle text was never drained"
+    assert h.calls["trainer"] < 80, (
+        f"battle handler ran {h.calls['trainer']}/80 times - still trapped")
+
+
+def test_stale_battle_latch_holds_and_a_live_enemy_releases_it():
+    """Two properties the first version got wrong or lacked.
+
+    LATCHING: resetting on any state change meant every successful move
+    re-armed the full 30-step penalty, so the agent crawled ~1 tile per 30
+    steps (measured live: walk 74 -> 90 across 600 steps). Once the flag is
+    known to be lying it must stay discredited.
+
+    RELEASING: the flag may never clear on its own, so the latch cannot be
+    permanent or a REAL battle later would be skipped entirely. A live enemy -
+    the one thing every genuine battle has - releases it."""
+    frozen = _state(x=3, y=4, bank=1, num=1)
+    frozen.in_battle = True
+    frozen.party = [Pokemon(species_id=1, level=5, current_hp=10, max_hp=10)]
+    frozen.enemy_party = [Pokemon(species_id=2, level=5, current_hp=0, max_hp=9)]
+
+    h = _stalled_harness(frozen)
+    for _ in range(80):
+        h._navigate_step(frozen, (1, 1))
+    assert h._battle_stale, "never latched"
+    navigated_while_latched = h.calls["planner_act"]
+
+    # Moving must NOT re-arm the penalty: keep navigating every step.
+    frozen.player_x += 1
+    before = h.calls["planner_act"]
+    for _ in range(10):
+        h._navigate_step(frozen, (1, 1))
+    assert h.calls["planner_act"] - before == 10, (
+        "a position change re-armed the stall - this is the crawl bug")
+    assert navigated_while_latched > 0
+
+    # A live enemy means a real battle: the latch must release and the battle
+    # handler take over again.
+    live = _state(x=3, y=4, bank=1, num=1)
+    live.in_battle = True
+    live.party = [Pokemon(species_id=1, level=5, current_hp=10, max_hp=10)]
+    live.enemy_party = [Pokemon(species_id=2, level=5, current_hp=17, max_hp=20)]
+    fought = h.calls["trainer"]
+    h._navigate_step(live, (1, 1))
+    assert not h._battle_stale, "latch did not release for a real battle"
+    assert h.calls["trainer"] == fought + 1, (
+        "a real battle was skipped while the flag stayed broken")
+
+
 def test_resolve_task_map_finds_a_known_location():
     h = _bare_harness_with_checker()
     task = Task(type=TaskType.NAVIGATE, target="Pewter City")
@@ -2102,6 +2236,36 @@ def test_resolve_task_map_tolerates_the_llm_s_own_punctuation():
         assert h._resolve_task_map(
             Task(type=TaskType.NAVIGATE, target=spelling)) == canonical, (
             f"{spelling!r} did not resolve to the same map as 'MT MOON 1F'")
+
+
+def test_checkpoint_names_shown_to_the_llm_resolve_as_targets():
+    """The names we PUT IN the prompt must be usable as targets. Checkpoints
+    render as objectives ("Reach Mt. Moon") and the model echoes them back -
+    but no map is called "MT MOON" (the real ones are MT MOON 1F / B 1F /
+    B 2F), so `navigate: Mt. Moon` resolved to nothing and burned a full
+    600-step budget on the RL fallback. Measured live on seed 1000, right
+    after it had successfully reached Route 4."""
+    h = _bare_harness_with_checker()
+    canonical = h._resolve_task_map(
+        Task(type=TaskType.NAVIGATE, target="MT MOON 1F"))
+    assert canonical is not None
+    for spelling in ("Mt. Moon", "MT MOON", "mt. moon"):
+        assert h._resolve_task_map(
+            Task(type=TaskType.NAVIGATE, target=spelling)) == canonical, (
+            f"{spelling!r} (as shown in the checkpoint 'Reach Mt. Moon') "
+            f"does not resolve")
+
+
+def test_checkpoint_aliases_never_shadow_a_real_map_name():
+    """Aliases are additive only. A checkpoint whose name collides with a real
+    map must not redirect it - e.g. "Reach Route 2" must still mean ROUTE 2,
+    not something else."""
+    from tesserack.state import MAP_NAMES
+    from tesserack.bundles import normalize
+    checker = TaskChecker()
+    for (bank, num), name in MAP_NAMES.items():
+        assert checker.location_map[normalize(name)] == (bank << 8) | num, (
+            f"alias shadowed the real map {name!r}")
 
 
 def test_navigate_completion_accepts_the_same_spellings_as_resolution():

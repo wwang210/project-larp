@@ -6,6 +6,8 @@ from enum import Enum
 from typing import Optional, Callable
 from .state import GameState, MAP_NAMES
 from .bundles import normalize
+# config imports nothing from tasks, so this is cycle-free.
+from .config import CHECKPOINTS
 
 
 class TaskType(Enum):
@@ -120,6 +122,32 @@ class TaskChecker:
             normalize(name): (bank << 8) | num
             for (bank, num), name in MAP_NAMES.items()
         }
+
+        # Make the names we SHOW the LLM resolvable. Checkpoints are rendered
+        # into its prompt as objectives ("Reach Mt. Moon"), and it naturally
+        # echoes them back as targets - but "MT MOON" is not a map. The real
+        # maps are MT MOON 1F / B 1F / B 2F, so `navigate: Mt. Moon` resolved
+        # to nothing and burned a full 600-step budget on the RL fallback,
+        # measured live on seed 1000 immediately after it had reached Route 4.
+        #
+        # The checkpoint already carries the answer in its own `map_visited`,
+        # so this is an exact mapping, not a guess. Deliberately NOT prefix
+        # matching, which looks tempting and is unsafe here: "ROUTE 2" is a
+        # prefix of ROUTE 22, ROUTE 24 and ROUTE 25.
+        #
+        # Existing map names always win - an alias is only added where the
+        # table has no entry, so this can never redirect a real name.
+        for cp in CHECKPOINTS:
+            mv = cp.get("map_visited")
+            if not mv:
+                continue
+            target_id = self.location_map.get(normalize(mv))
+            if target_id is None:
+                continue
+            alias = re.sub(r"^\s*reach\s+", "", cp["name"], flags=re.I)
+            key = normalize(alias)
+            if key and key not in self.location_map:
+                self.location_map[key] = target_id
 
         # Pokemon names -> Gen 3 species id (= National Dex for Kanto).
         self.species_map = dict(SPECIES_BY_NAME)
