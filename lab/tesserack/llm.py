@@ -349,9 +349,51 @@ class Planner:
             parts.append(f"STRATEGY HINT: {hint}")
             parts.append("")
 
+        # The single most expensive mistake this planner makes, measured: at
+        # one decision - having just reached Viridian Forest - it names a
+        # BACKWARD target (Viridian City) instead of the forward one, and the
+        # run is effectively over. Baseline `8b50b45`: 3 of 4 seeds lost that
+        # way.
+        #
+        # Note the guide hint ALREADY said "Here: Continue to PEWTER CITY." -
+        # the information was present and the model did not act on it. It had
+        # to infer "the target field should be the next hop" and instead
+        # reached for a place it recognised. So this does not add information;
+        # it removes an inference, by handing over the exact string to put in
+        # the target field, placed LAST so it is the final thing read.
+        #
+        # Phrased as a strong default rather than a prohibition: backtracking
+        # is sometimes genuinely right (healing, buying balls - the save
+        # carries only 2), so the model keeps the ability to override when the
+        # objective calls for it.
+        nxt = self._next_hop(state)
+        if nxt:
+            parts.append(f"NEXT TARGET: {nxt}")
+            parts.append(
+                f'Use exactly "{nxt}" as the target unless the objective '
+                f"clearly needs something else. Do not pick a place you have "
+                f"already left."
+            )
+            parts.append("")
+
         parts.append("What is the next task?")
 
         return "\n".join(parts)
+
+    def _next_hop(self, state: GameState) -> Optional[str]:
+        """The guide's `next` location for wherever the player is standing.
+
+        Same resolution the strategy hint uses (so building interiors inherit
+        their parent location's route), and None when the guide has nothing to
+        say - in which case the prompt gains no NEXT TARGET line at all rather
+        than a misleading one.
+        """
+        guide_key = resolve(state.map_name, _GUIDE_INDEX) if _GUIDE_INDEX else None
+        entry = GUIDE.get(guide_key) if guide_key else None
+        if not entry:
+            return None
+        nxt = entry.get("next")
+        return nxt if nxt and nxt != guide_key else None
 
     def _get_strategy_hint(self, state: GameState, objective: str) -> str:
         """Get relevant hint from the FireRed progression guide.

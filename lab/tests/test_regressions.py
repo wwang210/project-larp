@@ -1984,6 +1984,45 @@ def test_resolve_task_map_is_case_insensitive():
     assert h._resolve_task_map(task) is not None
 
 
+def test_prompt_names_the_next_hop_as_an_explicit_target():
+    """The costliest measured mistake: at one decision the model names a
+    BACKWARD target and the run is over (baseline 8b50b45 - 3 of 4 seeds).
+
+    The guide hint already said "Continue to PEWTER CITY", so information was
+    not the gap - the model had to INFER that the target field should be the
+    next hop. This hands it the exact string, last in the prompt."""
+    from tesserack.llm import Planner
+    from tesserack.state import MAP_NAMES
+
+    pl = Planner.__new__(Planner)
+    pl.strategy_guide = {}
+    pl.task_history = []
+
+    name_to_map = {v: k for k, v in MAP_NAMES.items()}
+    bank, num = name_to_map["VIRIDIAN FOREST"]
+    state = _state(x=1, y=1, bank=bank, num=num)
+
+    assert pl._next_hop(state) == "PEWTER CITY"
+    prompt = pl._build_prompt(state, "Reach Pewter City", None, None)
+    assert "NEXT TARGET: PEWTER CITY" in prompt
+    # Last thing before the question, so it is the most recent context.
+    assert prompt.index("NEXT TARGET:") > prompt.index("STRATEGY HINT:")
+    assert prompt.rstrip().endswith("What is the next task?")
+
+
+def test_prompt_omits_the_next_hop_when_the_guide_has_none():
+    """No misleading NEXT TARGET line where the guide is silent - better to
+    say nothing than to point somewhere wrong."""
+    from tesserack.llm import Planner
+
+    pl = Planner.__new__(Planner)
+    pl.strategy_guide = {}
+    pl.task_history = []
+    state = _state(x=0, y=0, bank=99, num=99)      # not a guide location
+    assert pl._next_hop(state) is None
+    assert "NEXT TARGET:" not in pl._build_prompt(state, "obj", None, None)
+
+
 def test_ollama_request_carries_the_seed_so_runs_are_reproducible():
     """Measurement was unreadable without this. `ExperimentConfig.seed` reached
     Python's and numpy's RNG but never the model, so Ollama sampled unseeded at
