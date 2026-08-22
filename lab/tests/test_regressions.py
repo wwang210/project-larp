@@ -2169,6 +2169,27 @@ def test_parse_task_stripped_target_still_resolves_on_the_map_table():
     assert h._resolve_task_map(task) is not None
 
 
+def test_parse_task_recovers_the_destination_from_an_echoed_itinerary():
+    """The second shape, seen live after the first was fixed: the model echoed
+    this project's own RECENT TASKS log format back into the target field -
+
+        Viridian Forest [OK, 59 steps] -> Route 24 [OK, 19 steps] -> Pewter City
+
+    The brackets are INTERIOR here, so a trailing-only strip left the whole
+    string as the target, it resolved to nothing, and the task fell silently
+    back to the RL policy for its entire 600-step budget. Its intent - Pewter
+    City - was sitting at the end of the chain."""
+    from tesserack.tasks import parse_task
+    t = parse_task(
+        "TASK: navigate | Viridian Forest [OK, 59 steps] -> Route 24 "
+        "[OK, 19 steps] -> Pewter City")
+    assert t.target == "Pewter City"
+
+    h = _bare_harness_with_checker()
+    assert h._resolve_task_map(t) is not None, (
+        "recovered target still does not resolve on the map table")
+
+
 def test_parse_task_leaves_an_unbracketed_target_untouched():
     from tesserack.tasks import parse_task
     task = parse_task("TASK: catch | Pikachu | Need an Electric type")

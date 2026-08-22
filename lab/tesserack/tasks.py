@@ -244,8 +244,24 @@ def _strip_trailing_annotation(target: str) -> str:
     weaker) RL policy for its entire budget instead of the planner - the
     live guide-bridge stack lost two 150-step tasks to exactly this before
     it was caught.
+
+    Generalised after a SECOND shape appeared live - a whole ITINERARY,
+    echoing this project's own RECENT TASKS log format straight back at us:
+
+        "Viridian Forest [OK, 59 steps] -> Route 24 [OK, 19 steps] -> Pewter City"
+
+    Here the brackets are INTERIOR, so the original trailing-only strip left
+    the entire string as the target and the task was lost the same silent
+    way. So: strip brackets anywhere, then take the LAST arrow segment -
+    that is the destination the model is working toward, while the earlier
+    segments are waypoints it has usually already passed (in the measured
+    case the first segment was the very map it was standing on). Safe for the
+    same reason: no real target contains "[" or "->".
     """
-    return re.sub(r"\s*\[[^\]]*\]\s*$", "", target).strip()
+    cleaned = re.sub(r"\s*\[[^\]]*\]\s*", " ", target)
+    if "->" in cleaned:
+        cleaned = cleaned.split("->")[-1]
+    return re.sub(r"\s+", " ", cleaned).strip()
 
 
 def parse_task(response: str) -> Optional[Task]:
