@@ -1766,17 +1766,33 @@ def test_exit_step_dir_skips_a_known_blocked_press_on_a_wall_free_warp_tile():
     assert d3 is None
 
 
-def test_exit_step_dir_connection_crossing_ignores_blocked_here():
-    """A connection's crossing direction comes straight from its RAM-declared
-    compass direction, never a guess - blocked_here (a warp-tile concern)
-    must not change that."""
+def test_exit_step_dir_connection_crossing_gives_up_once_its_press_is_blocked():
+    """Live bug (2026-08-23, found live-validating the exit-crossing fix
+    against the real shared-cache production scenario): a connection's
+    crossing direction comes straight from its RAM-declared compass
+    direction, which guarantees it's the direction that OUGHT to cross the
+    border - but NOT that pressing it from this exact tile actually will (a
+    stale/mis-bounded edge_tiles read, or simply not being precisely on the
+    true boundary tile, can make it fail). Unlike a warp there's no second
+    direction worth trying - so once THIS press is proven not to move the
+    player, _exit_step_dir must give up (return None) so the caller falls
+    through to a different exit, rather than returning the same doomed
+    direction forever. Reproduced live: found stuck 50+ consecutive steps
+    pressing the same connection direction from a tile it never crossed."""
     from tesserack.frontier import FrontierPlanner
     p = FrontierPlanner()
-    # Direction 1 is whatever CONNECTION_DIR maps it to; just confirm the
-    # SAME answer comes back with and without an (irrelevant) blocked set.
-    without = p._exit_step_dir(("C", 1), 5, 5, frozenset())
-    with_blocked = p._exit_step_dir(("C", 1), 5, 5, frozenset(), {(5, 5, "up")})
-    assert without == with_blocked
+    # Direction 1 maps to (0, 1) = "down" (Addresses.CONNECTION_DIR).
+    unblocked = p._exit_step_dir(("C", 1), 5, 5, frozenset())
+    assert unblocked == "down"
+
+    # An irrelevant block (a different tile/direction) changes nothing.
+    irrelevant = p._exit_step_dir(("C", 1), 5, 5, frozenset(), {(5, 5, "up")})
+    assert irrelevant == "down"
+
+    # The ACTUAL crossing press already proven not to move the player from
+    # here - must give up on this exit, not repeat the doomed press.
+    given_up = p._exit_step_dir(("C", 1), 5, 5, frozenset(), {(5, 5, "down")})
+    assert given_up is None
 
 
 def test_planner_backs_out_the_near_gate_instead_of_trekking_to_a_far_fresh_one():

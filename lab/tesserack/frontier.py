@@ -740,10 +740,23 @@ class FrontierPlanner:
         on the exact goal tile. Skipping known-blocked presses lets each
         retry rule out one more direction instead of repeating the same one."""
         if exit_id is not None and exit_id[0] == "C":
+            # The compass direction itself is RAM-declared, not a guess - but
+            # that only guarantees it's the direction that OUGHT to cross the
+            # border, not that pressing it from THIS exact tile actually
+            # will (a stale/mis-bounded edge_tiles read, an obstacle, or
+            # simply not being precisely on the true boundary tile can all
+            # make it fail). Unlike the warp case there is no second
+            # direction worth trying instead - so once this exact press is
+            # proven not to move the player, give up on THIS exit (return
+            # None) rather than returning the same doomed direction forever.
+            # The caller's exit-selection loop then falls through to try a
+            # different exit/goal instead of repeating this one - live-
+            # confirmed necessary: found stuck 50+ steps pressing the same
+            # connection direction from a tile it never actually crossed.
             d = Addresses.CONNECTION_DIR.get(exit_id[1])
             for name, step in DIRS.items():
                 if step == d:
-                    return name
+                    return None if (px, py, name) in blocked_here else name
             return None
         door = None
         for name, (dx, dy) in DIRS.items():
