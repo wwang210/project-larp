@@ -1795,6 +1795,56 @@ def test_exit_step_dir_connection_crossing_gives_up_once_its_press_is_blocked():
     assert given_up is None
 
 
+def test_act_marks_a_permanently_blocked_exit_as_tried_instead_of_oscillating():
+    """Live bug (2026-08-23, found live-validating f19b355/0a9d435 against
+    the real shared-cache production scenario): giving up on a single doomed
+    crossing attempt was not enough on its own - _exit_step_dir returning
+    None left the exit still marked "untried" in _exit_dest, so
+    _choose_goals kept re-selecting it as the top-priority option from OTHER
+    tiles too. The planner escaped the exact-repeat freeze (f19b355/0a9d435)
+    but instead oscillated between the dead exit's tile and a neighboring
+    one forever - live-confirmed on a real cache. Fix: once _exit_step_dir
+    gives up on an exit, act() records it as "tried" (a self-loop
+    destination) the same way a real crossing would be, so _has_untried
+    stops offering it and _choose_goals moves on for good."""
+    from tesserack.frontier import FrontierPlanner
+    from tesserack.state import Addresses
+
+    class _StuckReader:
+        """A connection that's declared but never actually crosses - the
+        minimal repro of a stale/wrong boundary tile (edge_tiles computed a
+        goal the real map never lets the player leave from)."""
+        def __init__(self):
+            self.grid = {(0, 0), (1, 0), (0, 1), (1, 1)}
+
+        def read_walkable_grid(self):
+            off = Addresses.MAP_OFFSET
+            return (self.grid, 2 + 2 * off, 2 + 2 * off)
+
+        def read_warps(self):
+            return []
+
+        def read_connections(self):
+            return [(1, 3, 1)]  # dir=1 ("down") -> map (3, 1); never crosses
+
+    r = _StuckReader()
+    p = FrontierPlanner()
+    st = _state(x=0, y=1, bank=3, num=0)  # standing on the "down" edge tile
+    for _ in range(6):  # well past the 2-press block threshold
+        p.act(st, r)
+        # state deliberately never changes - the connection press never
+        # actually crosses, matching the live symptom exactly.
+
+    node = p._cur_node
+    assert node is not None
+    exit_id = ("C", 1)
+    assert (node, exit_id) in p._exit_dest, (
+        "the exhausted connection was never marked tried - _choose_goals "
+        "would keep re-selecting it forever"
+    )
+    assert not p._has_untried(node)
+
+
 def test_planner_backs_out_the_near_gate_instead_of_trekking_to_a_far_fresh_one():
     """The THIRD bug uncovered live, distinct from the other two: entering a
     long forest through its NORTH gate (having just come from the, now

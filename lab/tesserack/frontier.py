@@ -1041,6 +1041,20 @@ class FrontierPlanner:
                         if exit_id is not None:
                             self._pending = (node, exit_id)
                         break
+                    elif exit_id is not None and (node, exit_id) not in self._exit_dest:
+                        # _exit_step_dir gave up: every viable crossing press
+                        # for this exit is already proven blocked (warp: all
+                        # 4 directions; connection: its one direction). Not
+                        # marking this "tried" left it winning "prefer
+                        # untried" priority forever from OTHER tiles too -
+                        # live-confirmed: the planner oscillated between this
+                        # tile and a neighbor, repeatedly re-approaching a
+                        # dead exit instead of moving on. Record it as tried
+                        # with a self-loop destination (harmless - graph_digest
+                        # already skips same-map destinations as
+                        # uninformative) so _has_untried/_choose_goals treat
+                        # it the same as any other exhausted exit.
+                        self._exit_dest[(node, exit_id)] = node
 
         # Last resort: nothing reachable (region unresolved, or boxed in).
         # Take any not-known-blocked step onto walkable ground (not a door),

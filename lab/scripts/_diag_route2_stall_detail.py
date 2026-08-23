@@ -24,7 +24,7 @@ from tesserack.state import MAP_NAMES
 CACHE_PATH = Path(__file__).resolve().parent.parent / "runs" / "_diag" / "repro_route2_cache.json"
 name_to_map = {v: k for k, v in MAP_NAMES.items()}
 ROUTE2 = name_to_map["ROUTE 2"]
-STEPS = int(sys.argv[2]) if len(sys.argv) > 2 else 700
+STEPS = int(sys.argv[2]) if len(sys.argv) > 2 else 1600
 
 cfg = ExperimentConfig.from_file("configs/firered_llm.json")
 cfg.max_steps = 20000
