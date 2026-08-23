@@ -427,6 +427,7 @@ class Planner:
             # names already in the guide file (no walkthrough prose is added -
             # see the guide _meta), and they pair with the battle executor.
             obj_text = " ".join(objectives)
+            leader_order = list(GYM_LEADER_TYPES)
             for b in (entry.get("battles") or []):
                 if not (b.startswith("Leader") or b.startswith("Gym Leader")):
                     continue
@@ -434,6 +435,17 @@ class Planner:
                     who = b[len("Gym Leader "):]
                 else:
                     who = b[len("Leader "):]
+                # Kanto's gyms are strictly ordered (Brock..Giovanni) and the
+                # guide's `battles` list names whichever leader lives in THIS
+                # map regardless of when they're actually reachable - e.g.
+                # Viridian Gym (Giovanni, badge 8) sits right on the route
+                # north out of Pallet Town. Surfacing it unconditionally told
+                # the LLM to detour to "Giovanni's Gym for badge #1" at badge
+                # 0, seeding a false Route-22-leads-to-Pewter belief that
+                # later stalled a whole task budget. Only hint the leader who
+                # is actually next.
+                if who in leader_order and leader_order.index(who) != state.badge_count:
+                    continue
                 if who not in obj_text:
                     hint = (
                         f"A Gym Leader battle is here: {b} - win the badge "

@@ -2664,10 +2664,13 @@ def test_strategy_hint_surfaces_a_gym_leader_the_objectives_omit():
             return ""
 
     class _S:  # minimal stand-in: the guide branch only reads map_name
-        def __init__(self, name):
+        def __init__(self, name, badge_count=2):
             self.map_name = name
             self.party = []
-            self.badge_count = 0
+            # Lt. Surge is Kanto's 3rd gym leader (index 2, 0-based, after
+            # Brock/Misty) - the hint only surfaces the leader who is
+            # actually next, so this must match Surge's slot.
+            self.badge_count = badge_count
 
     pl = Planner(_B())
     vermilion = pl._get_strategy_hint(_S("VERMILION CITY"), "obj")
@@ -2688,18 +2691,20 @@ def test_strategy_hint_adds_a_type_matchup_hint_for_an_omitted_leader():
             return ""
 
     class _S:
-        def __init__(self, name):
+        def __init__(self, name, badge_count):
             self.map_name = name
             self.party = []
-            self.badge_count = 0
+            self.badge_count = badge_count
 
     pl = Planner(_B())
-    vermilion = pl._get_strategy_hint(_S("VERMILION CITY"), "obj")
+    # Surge is badge 3 (index 2); Erika is badge 4 (index 3) - each hint
+    # only fires when it's actually that leader's turn.
+    vermilion = pl._get_strategy_hint(_S("VERMILION CITY", 2), "obj")
     assert "Lt. Surge" in vermilion
     assert "(Electric-type)" in vermilion
     assert "Consider Ground-type moves or counters." in vermilion
 
-    celadon = pl._get_strategy_hint(_S("CELADON CITY"), "obj")
+    celadon = pl._get_strategy_hint(_S("CELADON CITY", 3), "obj")
     assert "Erika" in celadon and "(Grass-type)" in celadon
     assert "Bug/Fire/Flying/Ice/Poison-type moves or counters" in celadon
 
@@ -2716,16 +2721,49 @@ def test_strategy_hint_type_matchup_handles_the_gym_leader_prefix_variant():
             return ""
 
     class _S:
-        def __init__(self, name):
+        def __init__(self, name, badge_count=1):
             self.map_name = name
             self.party = []
-            self.badge_count = 0
+            # Misty is Kanto's 2nd gym leader (index 1, after Brock).
+            self.badge_count = badge_count
 
     pl = Planner(_B())
     cerulean = pl._get_strategy_hint(_S("CERULEAN CITY"), "obj")
     assert "Misty" in cerulean
     assert "(Water-type)" in cerulean
     assert "Consider Electric/Grass-type moves or counters." in cerulean
+
+
+def test_strategy_hint_does_not_surface_a_leader_out_of_badge_order():
+    """Live bug (2026-08-22, e2e_20260822_nexthop2): Viridian City's guide
+    entry lists 'Leader Giovanni' in its `battles` field - his gym physically
+    sits on the route out of Pallet Town, but he's Kanto's 8th (last) badge,
+    not reachable until Team Rocket vacates it late-game. The old,
+    unconditional hint told a badge-0 LLM to detour to 'Giovanni's Gym for
+    badge #1', which seeded a false Route-22-leads-to-Pewter belief that
+    later stalled seed 42's entire Route-3 task budget. The hint must only
+    surface a leader when they're actually the next badge; a leader whose
+    gym is merely nearby must not appear at all before it's their turn."""
+    from tesserack.llm import Planner
+
+    class _B:
+        def generate(self, prompt):
+            return ""
+
+    class _S:
+        def __init__(self, name, badge_count):
+            self.map_name = name
+            self.party = []
+            self.badge_count = badge_count
+
+    pl = Planner(_B())
+    too_early = pl._get_strategy_hint(_S("VIRIDIAN CITY", 0), "obj")
+    assert "Giovanni" not in too_early
+
+    # Giovanni is badge 8 (index 7, after the other seven) - only then does
+    # the hint name him.
+    on_time = pl._get_strategy_hint(_S("VIRIDIAN CITY", 7), "obj")
+    assert "Giovanni" in on_time and "(Ground-type)" in on_time
 
 
 def test_active_slot_first_alive_and_whiteout():
