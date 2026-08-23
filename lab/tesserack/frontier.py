@@ -308,6 +308,10 @@ class FrontierPlanner:
         self._prev = None                # (map, xy, action, was_stepthrough)
         self._stall_key = None
         self._stall_count = 0
+        self._cross_stall_key = None     # same idea, for EXIT-CROSSING presses -
+        self._cross_stall_count = 0      # see act()'s use, kept separate from
+                                          # the ordinary-walk counters above so
+                                          # neither resets the other
         self._explicit_target = None     # (bank, num) override, e.g. an LLM task
         self._arrived_from = None        # node we entered the current map from
 
@@ -716,11 +720,25 @@ class FrontierPlanner:
         scored.sort(key=dist_key)
         return [(eid, tiles) for _, eid, tiles in scored]
 
-    def _exit_step_dir(self, exit_id, px, py, walkable):
+    def _exit_step_dir(self, exit_id, px, py, walkable, blocked_here=frozenset()):
         """The button that actually crosses an exit we have arrived on: for a
         connection, its compass direction (walk off the edge); for a warp, the
         door - a neighbour off the walkable map - since walking sideways across
-        a row of warp tiles never triggers the warp."""
+        a row of warp tiles never triggers the warp.
+
+        `blocked_here` is `act`'s learned set of (px, py, action) presses
+        already PROVEN to not move the player from this exact tile (two
+        identical no-move presses of the same edge - see `act`'s stall
+        detection). Consulting it here matters specifically for a warp with
+        no wall-adjacent neighbor at all - an indoor staircase/ladder/hole
+        sitting on open floor on every side - where the primary search below
+        finds nothing and falls back to `_last_dir`, a guess with no reason
+        to be the stairs' real trigger direction. Without this, a wrong guess
+        repeats forever: `_last_dir` only updates on an actual position
+        change, so a doomed press that never moves the player never lets the
+        planner try anything else - live-confirmed stuck 130+ steps standing
+        on the exact goal tile. Skipping known-blocked presses lets each
+        retry rule out one more direction instead of repeating the same one."""
         if exit_id is not None and exit_id[0] == "C":
             d = Addresses.CONNECTION_DIR.get(exit_id[1])
             for name, step in DIRS.items():
@@ -729,13 +747,24 @@ class FrontierPlanner:
             return None
         door = None
         for name, (dx, dy) in DIRS.items():
+            if (px, py, name) in blocked_here:
+                continue
             if (px + dx, py + dy) not in walkable:
                 door = name
                 if self._last_dir == (dx, dy):
                     break                    # prefer the door we are facing
         if door is None and self._last_dir:
             for name, step in DIRS.items():
-                if step == self._last_dir:
+                if step == self._last_dir and (px, py, name) not in blocked_here:
+                    door = name
+                    break
+        if door is None:
+            # No wall-adjacent neighbor found (or every candidate is already
+            # known-blocked) - cycle through whatever direction here is NOT
+            # yet known-blocked, so a stairs-like exit that keeps failing
+            # eventually tries every direction instead of freezing on one.
+            for name in DIRS:
+                if (px, py, name) not in blocked_here:
                     door = name
                     break
         return door
@@ -757,19 +786,44 @@ class FrontierPlanner:
                               (py > self._prev_xy[1]) - (py < self._prev_xy[1]))
         # Learn a blocked transition from failed moves (two consecutive no-move
         # presses of the same edge - the first press only turns the character).
+        #
+        # A failed EXIT-CROSSING press (step_through=True) is learned the
+        # SAME way, via its own counter: an indoor warp with no wall-adjacent
+        # neighbor (a staircase on open floor) guesses its trigger direction
+        # in _exit_step_dir, and a wrong guess needs to become learnable the
+        # same way a wall bump does, or _exit_step_dir has nothing to skip
+        # and repeats the identical doomed press forever - live-confirmed
+        # stuck 130+ steps standing on the goal tile, in a run that inherited
+        # another run's persisted graph cache (see the memory writeup this
+        # session). Safe to reuse the same 2-press threshold: on a GENUINE
+        # crossing `cur` changes to the destination map, so this branch
+        # (guarded on `pmap == cur`) never even runs for a real success -
+        # there is no "still animating" case to misclassify, unlike it might
+        # first appear. Kept as a separate counter from the ordinary-walk one
+        # purely so an interleaving of the two kinds of press can't reset
+        # each other's count.
         if self._prev is not None:
             pmap, pxy, paction, pstep = self._prev
-            if paction in DIRS and pmap == cur and not pstep:
+            if paction in DIRS and pmap == cur:
                 if pxy == (px, py):
                     key = (cur, px, py, paction)
-                    if key == self._stall_key:
-                        self._stall_count += 1
+                    if pstep:
+                        if key == self._cross_stall_key:
+                            self._cross_stall_count += 1
+                        else:
+                            self._cross_stall_key, self._cross_stall_count = key, 1
+                        if self._cross_stall_count >= 2:
+                            self._blocked.add((cur[0], cur[1], px, py, paction))
                     else:
-                        self._stall_key, self._stall_count = key, 1
-                    if self._stall_count >= 2:
-                        self._blocked.add((cur[0], cur[1], px, py, paction))
+                        if key == self._stall_key:
+                            self._stall_count += 1
+                        else:
+                            self._stall_key, self._stall_count = key, 1
+                        if self._stall_count >= 2:
+                            self._blocked.add((cur[0], cur[1], px, py, paction))
                 else:
                     self._stall_key, self._stall_count = None, 0
+                    self._cross_stall_key, self._cross_stall_count = None, 0
 
         warps = state_reader.read_warps()
         conns = state_reader.read_connections()
@@ -968,7 +1022,7 @@ class FrontierPlanner:
                 # Arrived on a goal tile: cross it. This is the ONLY place
                 # _pending is set - a single press, not the whole approach.
                 if (px, py) in goals:
-                    d = self._exit_step_dir(exit_id, px, py, walkable)
+                    d = self._exit_step_dir(exit_id, px, py, walkable, blocked_here)
                     if d is not None:
                         action, step_through = d, True
                         if exit_id is not None:

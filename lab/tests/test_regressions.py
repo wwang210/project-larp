@@ -1725,6 +1725,60 @@ def test_planner_does_not_chase_an_already_superseded_checkpoint_city():
     raise AssertionError("planner never reached the target within budget")
 
 
+def test_exit_step_dir_skips_a_known_blocked_press_on_a_wall_free_warp_tile():
+    """Live bug (2026-08-22, cache-poisoning investigation): an indoor warp
+    with NO wall-adjacent neighbor (a staircase sitting on open floor on
+    every side) falls back to `_last_dir` for its crossing direction - a
+    guess with no reason to be correct. Reproduced live: `_last_dir` pointed
+    the wrong way, the press never moved the player, and the OLD code kept
+    returning that exact same doomed direction forever (`_blocked` already
+    recorded the failed press after 2 identical stalls elsewhere in `act`,
+    but `_exit_step_dir` never consulted it) - stuck 130+ steps standing on
+    the goal tile. Fixed: skip any (px, py, action) already in the caller's
+    `blocked_here` set, both in the wall-neighbor search and the `_last_dir`
+    fallback, and cycle through remaining directions as a last resort rather
+    than returning None."""
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    px, py = 10, 2
+    # Every neighbor walkable - no wall to find, the exact stairs shape.
+    walkable = frozenset({(px, py), (px, py - 1), (px, py + 1),
+                           (px - 1, py), (px + 1, py)})
+    p._last_dir = (0, -1)  # last real move was "up" - the wrong trigger dir
+
+    # Old behaviour, unaffected: nothing blocked yet, _last_dir wins.
+    d = p._exit_step_dir(("W", (4, 1), (px, py)), px, py, walkable)
+    assert d == "up"
+
+    # "up" already proven not to move the player from here (as act() would
+    # record after 2 identical stalls) - must NOT be returned again.
+    blocked_here = {(px, py, "up")}
+    d2 = p._exit_step_dir(("W", (4, 1), (px, py)), px, py, walkable, blocked_here)
+    assert d2 != "up"
+    assert d2 in ("down", "left", "right")
+
+    # Degenerate case, every direction already known-blocked: correctly
+    # gives up (None) rather than fabricating a 5th direction - the caller's
+    # own last-resort handling (which also consults blocked_here) takes over
+    # from there.
+    all_blocked = {(px, py, name) for name in ("up", "down", "left", "right")}
+    d3 = p._exit_step_dir(("W", (4, 1), (px, py)), px, py, walkable, all_blocked)
+    assert d3 is None
+
+
+def test_exit_step_dir_connection_crossing_ignores_blocked_here():
+    """A connection's crossing direction comes straight from its RAM-declared
+    compass direction, never a guess - blocked_here (a warp-tile concern)
+    must not change that."""
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    # Direction 1 is whatever CONNECTION_DIR maps it to; just confirm the
+    # SAME answer comes back with and without an (irrelevant) blocked set.
+    without = p._exit_step_dir(("C", 1), 5, 5, frozenset())
+    with_blocked = p._exit_step_dir(("C", 1), 5, 5, frozenset(), {(5, 5, "up")})
+    assert without == with_blocked
+
+
 def test_planner_backs_out_the_near_gate_instead_of_trekking_to_a_far_fresh_one():
     """The THIRD bug uncovered live, distinct from the other two: entering a
     long forest through its NORTH gate (having just come from the, now
