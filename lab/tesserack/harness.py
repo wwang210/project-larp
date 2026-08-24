@@ -435,9 +435,25 @@ class Harness:
             # room to actually finish the one genuinely expensive class of
             # navigate task instead of burning two separate LLM replan
             # cycles rediscovering the same failure.
+            #
+            # has_visited_map() alone isn't enough, though - live-measured
+            # 2026-08-24: `navigate: Route 2` got the FLAT (non-doubled)
+            # budget because Route 2's own grid was already cached (from
+            # some earlier, unrelated approach), yet still needed ~600
+            # steps of genuine exploration through several intermediate
+            # maps to find a route there from THIS run's starting point -
+            # right at the edge of the flat budget, so it failed on every
+            # single seed. has_known_route() catches that: it asks whether
+            # a route from the CURRENT position is known, not just whether
+            # the target itself has ever been seen by anyone. Either signal
+            # alone can miss a genuinely expensive task; either one firing
+            # is enough to justify the extra room.
             if (task.type == TaskType.NAVIGATE and self._nav_planner is not None):
                 target_map = self._resolve_task_map(task)
-                if target_map is not None and not self._nav_planner.has_visited_map(*target_map):
+                if target_map is not None and not (
+                    self._nav_planner.has_visited_map(*target_map)
+                    and self._nav_planner.has_known_route(*target_map)
+                ):
                     task.budget = self.config.task.default_budget * 2
             self.current_task = task
             self.replan_count = 0

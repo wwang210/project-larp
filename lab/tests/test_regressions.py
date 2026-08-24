@@ -1943,6 +1943,40 @@ def test_has_visited_map_reflects_the_persisted_cache_not_just_this_run():
     assert not p.has_visited_map(3, 1)  # a different, still-uncached map
 
 
+def test_has_known_route_catches_a_seen_target_with_no_learned_path_here():
+    """Live bug (2026-08-24): `navigate: Route 2`, requested from Pallet
+    Town's starting house, got the FLAT (non-doubled) budget because
+    Route 2's own grid was already cached (from some earlier, unrelated
+    approach) - has_visited_map() said "seen" - yet the task still needed
+    ~600 steps of genuine exploration to find a route there from THIS
+    run's position, and failed on every single seed. has_known_route()
+    asks the narrower, more relevant question: is a route from the
+    CURRENT position actually known, regardless of whether the target's
+    own grid has ever been cached by anyone."""
+    from tesserack.frontier import FrontierPlanner
+
+    p = FrontierPlanner()
+    # No _cur_node yet (before the first navigate step of a run) - can't
+    # know a route from "nowhere", so this must be False, not a crash.
+    assert not p.has_known_route(3, 2)
+
+    here = (3, 0, (0, 0))
+    p._cur_node = here
+    # Already standing in the target map counts as "known".
+    assert p.has_known_route(3, 0)
+
+    # A target map with NO learned edge from here at all - the exact
+    # shape of the live bug: Route 2's grid is cached (has_visited_map
+    # would say True) but nothing in `_adj` yet connects HERE to it.
+    assert not p.has_known_route(3, 2)
+
+    # Once a real edge is learned (the ordinary way: a crossing recorded
+    # in _adj during act()), the route becomes known.
+    there = (3, 2, (0, 0))
+    p._adj[here] = {there: ("W", (3, 2), (5, 5))}
+    assert p.has_known_route(3, 2)
+
+
 def test_planner_backs_out_the_near_gate_instead_of_trekking_to_a_far_fresh_one():
     """The THIRD bug uncovered live, distinct from the other two: entering a
     long forest through its NORTH gate (having just come from the, now

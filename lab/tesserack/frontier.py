@@ -344,6 +344,29 @@ class FrontierPlanner:
         wrote to it - the actual question this method needs to answer."""
         return (bank, num) in self._grid_cache
 
+    def has_known_route(self, bank: int, num: int) -> bool:
+        """Is there a first-hop route, over the LEARNED graph, from the
+        planner's CURRENT position to `(bank, num)`? A narrower, more
+        precise question than has_visited_map(): a target map can have its
+        own grid cached (from some earlier, unrelated approach - a
+        different seed, a different session) while the path from HERE to
+        it is still completely unlearned. Live-confirmed 2026-08-24:
+        `navigate: Route 2` requested from Pallet Town's starting house,
+        with Route 2's own grid already cached from a prior run, still
+        needed ~600 steps of genuine trial-and-error through several
+        intermediate maps (the rival's house, Oak's Lab, Route 1, Viridian
+        City) before a route existed for THIS run - has_visited_map() alone
+        can't see that, since it only checks the TARGET's own cache state,
+        never the path's. False (not "no route exists yet") whenever
+        `_cur_node` itself is unset, so a caller combining this with
+        has_visited_map() via OR still falls back sanely before the very
+        first navigate step of a run."""
+        if self._cur_node is None:
+            return False
+        if (self._cur_node[0], self._cur_node[1]) == (bank, num):
+            return True
+        return self._route_toward_target_map(self._cur_node, (bank, num)) is not None
+
     # ---- persistence: see _graph_cache_version for why this is safe ------
     def save_cache(self, path=DEFAULT_CACHE_PATH) -> None:
         """Write the learned graph to `path` as JSON, tagged with this code's
