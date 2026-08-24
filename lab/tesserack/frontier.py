@@ -808,35 +808,60 @@ class FrontierPlanner:
         # and repeats the identical doomed press forever - live-confirmed
         # stuck 130+ steps standing on the goal tile, in a run that inherited
         # another run's persisted graph cache (see the memory writeup this
-        # session). Safe to reuse the same 2-press threshold: on a GENUINE
-        # crossing `cur` changes to the destination map, so this branch
-        # (guarded on `pmap == cur`) never even runs for a real success -
-        # there is no "still animating" case to misclassify, unlike it might
-        # first appear. Kept as a separate counter from the ordinary-walk one
-        # purely so an interleaving of the two kinds of press can't reset
-        # each other's count.
+        # session).
+        #
+        # CRITICAL: a failed crossing press does not always leave the player
+        # standing still. Live-confirmed (Viridian City School, 2026-08-23):
+        # a warp whose goal-tile computation is subtly wrong can have its
+        # "crossing" press just walk the player normally to an adjacent tile
+        # - `pxy != (px, py)` - without the map ever changing. The original
+        # `pxy == (px, py)` guard treated that as a non-event (not a stall,
+        # so never learned), and the exit stayed "untried" forever - a
+        # PERFECT, endless 2-tile round trip (attempt the crossing, walk to
+        # the neighbor tile, path back, attempt again), invisible to every
+        # earlier fix here because none of them required the player to
+        # actually stay put. The correct criterion for a step_through press
+        # is not "did the player move" but "did the MAP change" - reaching
+        # this code at all with `pstep` set and `pmap == cur` already proves
+        # the crossing failed (a genuine crossing changes `cur` to the
+        # destination map before this ever runs), so count every such press
+        # regardless of local movement. Kept as a separate counter from the
+        # ordinary-walk one purely so an interleaving of the two kinds of
+        # press can't reset each other's count.
         if self._prev is not None:
             pmap, pxy, paction, pstep = self._prev
             if paction in DIRS and pmap == cur:
-                if pxy == (px, py):
-                    key = (cur, px, py, paction)
-                    if pstep:
-                        if key == self._cross_stall_key:
-                            self._cross_stall_count += 1
-                        else:
-                            self._cross_stall_key, self._cross_stall_count = key, 1
-                        if self._cross_stall_count >= 2:
-                            self._blocked.add((cur[0], cur[1], px, py, paction))
+                if pstep:
+                    key = (cur, pxy[0], pxy[1], paction)
+                    if key == self._cross_stall_key:
+                        self._cross_stall_count += 1
                     else:
-                        if key == self._stall_key:
-                            self._stall_count += 1
-                        else:
-                            self._stall_key, self._stall_count = key, 1
-                        if self._stall_count >= 2:
-                            self._blocked.add((cur[0], cur[1], px, py, paction))
+                        self._cross_stall_key, self._cross_stall_count = key, 1
+                    if self._cross_stall_count >= 2:
+                        self._blocked.add((cur[0], cur[1], pxy[0], pxy[1], paction))
+                elif pxy == (px, py):
+                    key = (cur, px, py, paction)
+                    if key == self._stall_key:
+                        self._stall_count += 1
+                    else:
+                        self._stall_key, self._stall_count = key, 1
+                    if self._stall_count >= 2:
+                        self._blocked.add((cur[0], cur[1], px, py, paction))
                 else:
+                    # An ordinary walk that succeeded (moved somewhere new).
+                    # Reset ONLY the ordinary-walk counter here - NOT
+                    # cross_stall too. Live-confirmed this was a real bug:
+                    # a retry cycle naturally interleaves a crossing attempt
+                    # with an UNRELATED successful walk in between (e.g.
+                    # "attempt the crossing" -> "path back toward the goal
+                    # tile" -> "attempt again") - resetting cross_stall on
+                    # every such walk meant it could never reach its 2-press
+                    # threshold, since the very next real walk always wiped
+                    # it first. cross_stall already resets itself correctly
+                    # when a DIFFERENT key shows up (see the `else:` two
+                    # branches up), which is the only reset it actually
+                    # needs.
                     self._stall_key, self._stall_count = None, 0
-                    self._cross_stall_key, self._cross_stall_count = None, 0
 
         warps = state_reader.read_warps()
         conns = state_reader.read_connections()

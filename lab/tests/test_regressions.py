@@ -1845,6 +1845,72 @@ def test_act_marks_a_permanently_blocked_exit_as_tried_instead_of_oscillating():
     assert not p._has_untried(node)
 
 
+def test_act_learns_a_crossing_press_that_moves_the_player_without_crossing():
+    """FOURTH layer, live-confirmed 2026-08-23 (Viridian City School, real
+    production cache): every earlier fix here keyed off `pxy == (px, py)` -
+    the player standing exactly still - to detect a failed crossing press.
+    But a warp with a subtly wrong goal-tile computation can have its
+    "crossing" press succeed as an ORDINARY WALK to an adjacent tile without
+    ever changing the map - the player genuinely moves, so the old stall
+    check never fired, nothing was ever learned blocked, and the exit stayed
+    "untried" forever: a PERFECT, endless 2-tile round trip (attempt the
+    crossing -> walk to the neighbor -> path back -> attempt again),
+    invisible to f19b355/0a9d435/fb169da because none of them required the
+    player to stay put. Fix: the correct criterion for a step_through press
+    is "did the MAP change", not "did the player move" - count every
+    step_through press that leaves `cur` unchanged, regardless of local
+    movement."""
+    from tesserack.frontier import FrontierPlanner, DIRS
+    from tesserack.state import Addresses
+
+    class _WalkingStuckReader:
+        """A connection that's declared but never actually crosses - and
+        UNLIKE the plain stuck-reader test above, pressing its direction
+        genuinely MOVES the player to an adjacent tile instead of leaving
+        them in place. This is the exact shape that defeated every earlier
+        fix. dims declares the REAL room as 2x2 (y=0..1, matching a real
+        VMap's own real/padded split) - (0,2)/(1,2) are extra walkable
+        tiles just past that true boundary, standing in for the padding a
+        stale/mis-bounded grid can include, which is what lets the
+        "crossing" press succeed as an ordinary walk into them instead of
+        leaving the player in place."""
+        def __init__(self):
+            self.grid = {(0, 0), (0, 1), (1, 0), (1, 1), (0, 2), (1, 2)}
+
+        def read_walkable_grid(self):
+            off = Addresses.MAP_OFFSET
+            return (self.grid, 2 + 2 * off, 2 + 2 * off)  # real dims stay 2x2
+
+        def read_warps(self):
+            return []
+
+        def read_connections(self):
+            return [(1, 3, 1)]  # dir=1 ("down") -> map (3, 1); never crosses
+
+    r = _WalkingStuckReader()
+    p = FrontierPlanner()
+    st = _state(x=0, y=1, bank=3, num=0)  # standing on the "down" goal tile
+
+    for _ in range(16):
+        a = p.act(st, r)
+        if a is not None and a in DIRS:
+            dx, dy = DIRS[a]
+            nx, ny = st.player_x + dx, st.player_y + dy
+            if (nx, ny) in r.grid:
+                st.player_x, st.player_y = nx, ny
+            # else: a genuine wall bump - position unchanged, matching how
+            # the real emulator behaves on a blocked press.
+
+    node = p._cur_node
+    assert node is not None
+    exit_id = ("C", 1)
+    assert (node, exit_id) in p._exit_dest, (
+        "a crossing press that moved the player without changing the map "
+        "was never learned as a failure - the exit stays untried forever"
+    )
+    assert not p._has_untried(node)
+
+
 def test_planner_backs_out_the_near_gate_instead_of_trekking_to_a_far_fresh_one():
     """The THIRD bug uncovered live, distinct from the other two: entering a
     long forest through its NORTH gate (having just come from the, now
