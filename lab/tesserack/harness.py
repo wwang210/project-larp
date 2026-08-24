@@ -422,6 +422,23 @@ class Harness:
         if task:
             task.status = TaskStatus.ACTIVE
             task.budget = self.config.task.default_budget
+            # A navigate task naming a map this run (or the persisted cache)
+            # has NEVER actually visited is a genuinely different kind of
+            # ask than a known hop: the planner has to discover that
+            # territory's exits by trial and error, and on a cold cache that
+            # can cost real, bounded-but-substantial steps - live-measured
+            # 2026-08-23 (the "far Pewter jump" investigation): a target
+            # like this failed the flat default budget twice in a row
+            # (2x600 = 1200 steps) and still wasn't there, while the SAME
+            # leg on a warm cache takes well under 100. Doubling the budget
+            # for exactly this case - not every task - gives the planner
+            # room to actually finish the one genuinely expensive class of
+            # navigate task instead of burning two separate LLM replan
+            # cycles rediscovering the same failure.
+            if (task.type == TaskType.NAVIGATE and self._nav_planner is not None):
+                target_map = self._resolve_task_map(task)
+                if target_map is not None and not self._nav_planner.has_visited_map(*target_map):
+                    task.budget = self.config.task.default_budget * 2
             self.current_task = task
             self.replan_count = 0
             print(f"[TASK] {task.to_prompt()} (budget: {task.budget})")

@@ -1911,6 +1911,38 @@ def test_act_learns_a_crossing_press_that_moves_the_player_without_crossing():
     assert not p._has_untried(node)
 
 
+def test_has_visited_map_reflects_the_persisted_cache_not_just_this_run():
+    """Backs the 2026-08-23 "far Pewter jump" fix: the harness sizes a
+    navigate task's step budget off this - a target the cache already has
+    topology for gets the normal budget, a map it's never cached gets
+    double, since a cold-cache first visit can cost real,
+    bounded-but-substantial exploration (measured live: up to 1200+ steps,
+    well past the flat default).
+
+    Deliberately keyed on `_grid_cache` (persisted by save_cache/
+    load_cache), NOT `_nodes_seen`/`_seen_maps()` (explicitly per-run,
+    NEVER persisted) - a naive implementation using the latter would read
+    every map as "unseen" on every fresh boot regardless of how much a
+    LOADED cache actually knows, defeating the whole point. This is the
+    scenario that actually matters in production: a fresh Harness boot
+    that inherited a cache another run already built up."""
+    from tesserack.frontier import FrontierPlanner
+
+    p = FrontierPlanner()
+    assert not p.has_visited_map(3, 0)  # nothing cached yet
+
+    # Simulate what load_cache() does after a PRIOR run wrote this map's
+    # grid - _nodes_seen stays empty (this planner never personally stood
+    # anywhere), but _grid_cache reflects the inherited cache.
+    p._grid_cache[(3, 0)] = frozenset({(0, 0)})
+    assert p._nodes_seen == set(), (
+        "test setup should not touch per-run state - _grid_cache alone "
+        "must be enough"
+    )
+    assert p.has_visited_map(3, 0)
+    assert not p.has_visited_map(3, 1)  # a different, still-uncached map
+
+
 def test_planner_backs_out_the_near_gate_instead_of_trekking_to_a_far_fresh_one():
     """The THIRD bug uncovered live, distinct from the other two: entering a
     long forest through its NORTH gate (having just come from the, now

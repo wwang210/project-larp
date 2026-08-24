@@ -324,6 +324,26 @@ class FrontierPlanner:
     def clear_target(self):
         self._explicit_target = None
 
+    def has_visited_map(self, bank: int, num: int) -> bool:
+        """Is `(bank, num)`'s walkable grid already known - to THIS planner,
+        or to whichever prior run wrote the persisted cache this one loaded?
+        Used by the harness to size a navigate task's step budget - a target
+        the cache already has topology for is a short, informed hop, while a
+        genuinely never-cached map can need real, bounded-but-substantial
+        exploration on a cold cache (measured live 2026-08-23: a full
+        early-game walk through an unwarmed border took 600-1600+ steps,
+        well past the flat default task budget).
+
+        Deliberately keyed on `_grid_cache`, not `_seen_maps()`/
+        `_nodes_seen` - the latter is per-run state, NOT persisted by
+        save_cache/load_cache (see its own docstring: "per-run/per-task
+        state, not map knowledge"), so it would read every map as "unseen"
+        on every fresh boot regardless of how much the persisted cache
+        actually knows about it. `_grid_cache` IS persisted, so it reflects
+        what the CACHE as a whole has learned, across every run that ever
+        wrote to it - the actual question this method needs to answer."""
+        return (bank, num) in self._grid_cache
+
     # ---- persistence: see _graph_cache_version for why this is safe ------
     def save_cache(self, path=DEFAULT_CACHE_PATH) -> None:
         """Write the learned graph to `path` as JSON, tagged with this code's
