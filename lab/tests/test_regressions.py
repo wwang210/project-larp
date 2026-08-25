@@ -1977,6 +1977,34 @@ def test_has_known_route_catches_a_seen_target_with_no_learned_path_here():
     assert p.has_known_route(3, 2)
 
 
+def test_navigate_budget_multiplier_escalates_on_repeated_failure():
+    """Live bug (2026-08-24, the closing 4-seed acceptance run):
+    `navigate: Pewter City` had has_visited_map()==True and
+    has_known_route()==True (both signals said "known") and STILL failed
+    3 times in a row, on every seed - each retry getting the exact same
+    budget as the one that had just failed, because "a route is known"
+    only means a path EXISTS in the graph, not that it's short. Fixed by
+    reacting to direct, empirical evidence instead: a same-target failure
+    streak escalates the multiplier on each consecutive retry, capped so
+    one stubborn target can't quietly consume the whole run."""
+    from tesserack.harness import Harness
+
+    # Known target, no prior failures: baseline budget.
+    assert Harness._navigate_budget_multiplier(unknown=False, same_target_fail_streak=0) == 1
+    # Unknown target (either cache signal missing), first attempt: doubled,
+    # matching the pre-existing c8175f3/487f3d0 behaviour unchanged.
+    assert Harness._navigate_budget_multiplier(unknown=True, same_target_fail_streak=0) == 2
+
+    # The actual live bug: a KNOWN target that just failed once must get
+    # MORE room on retry, not the identical budget that already failed.
+    assert Harness._navigate_budget_multiplier(unknown=False, same_target_fail_streak=1) == 2
+    assert Harness._navigate_budget_multiplier(unknown=False, same_target_fail_streak=2) == 3
+
+    # An unknown target that ALSO keeps failing must not exceed the cap -
+    # one task should never be allowed to eat the whole run's budget.
+    assert Harness._navigate_budget_multiplier(unknown=True, same_target_fail_streak=5) == 3
+
+
 def test_planner_backs_out_the_near_gate_instead_of_trekking_to_a_far_fresh_one():
     """The THIRD bug uncovered live, distinct from the other two: entering a
     long forest through its NORTH gate (having just come from the, now

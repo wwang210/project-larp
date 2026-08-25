@@ -103,6 +103,10 @@ class Harness:
         self._last_loss: float | None = None
         self.current_task: Optional[Task] = None
         self.replan_count = 0
+        # How many times IN A ROW the exact same navigate target has just
+        # failed - see _get_next_task's budget escalation. A fresh boot
+        # (or any different target) starts this at 0.
+        self._same_target_fail_streak = 0
         # Guide bridge: NAVIGATE tasks (hierarchical_llm) are driven by the
         # FrontierPlanner rather than the RL policy - measured this session, the
         # trained policy does not reliably navigate even to reward-adjacent
@@ -397,9 +401,12 @@ class Harness:
         """Query LLM for next task."""
         objective = self._get_current_objective()
         failure_context = None
+        failed_target_map = None
 
         if self.current_task and self.current_task.status == TaskStatus.FAILED:
             failure_context = f"Previous task '{self.current_task.to_prompt()}' failed after {self.current_task.steps_taken} steps"
+            if self.current_task.type == TaskType.NAVIGATE and self._nav_planner is not None:
+                failed_target_map = self._resolve_task_map(self.current_task)
 
         print(f"\n[LLM] Requesting task for: {objective}")
 
@@ -448,13 +455,35 @@ class Harness:
             # the target itself has ever been seen by anyone. Either signal
             # alone can miss a genuinely expensive task; either one firing
             # is enough to justify the extra room.
+            #
+            # Neither signal is sufficient either, though - live-measured
+            # 2026-08-24 (the closing 4-seed acceptance run): `navigate:
+            # Pewter City` got the FLAT budget (both signals said "known")
+            # and STILL failed 3 times in a row, on every seed, each retry
+            # getting the exact same budget as the one that just failed.
+            # "A route is known" only means a path EXISTS in the learned
+            # graph - not that it's short. The graph has no notion of a
+            # route's actual tile-length, so estimating that precisely
+            # isn't attempted here; instead, react to what's actually
+            # observed: if the SAME resolved target just failed, that is
+            # direct, empirical evidence this task needs more room,
+            # regardless of what the cache-based heuristics predicted going
+            # in. Escalates with each consecutive failure of the same
+            # target, capped at 3x so one stubborn task can't quietly eat
+            # the whole run's remaining step budget.
             if (task.type == TaskType.NAVIGATE and self._nav_planner is not None):
                 target_map = self._resolve_task_map(task)
-                if target_map is not None and not (
-                    self._nav_planner.has_visited_map(*target_map)
-                    and self._nav_planner.has_known_route(*target_map)
-                ):
-                    task.budget = self.config.task.default_budget * 2
+                if target_map is not None and target_map == failed_target_map:
+                    self._same_target_fail_streak += 1
+                else:
+                    self._same_target_fail_streak = 0
+                if target_map is not None:
+                    unknown = not (
+                        self._nav_planner.has_visited_map(*target_map)
+                        and self._nav_planner.has_known_route(*target_map)
+                    )
+                    task.budget = self.config.task.default_budget * self._navigate_budget_multiplier(
+                        unknown, self._same_target_fail_streak)
             self.current_task = task
             self.replan_count = 0
             print(f"[TASK] {task.to_prompt()} (budget: {task.budget})")
@@ -476,6 +505,27 @@ class Harness:
             print("[WARN] Failed to parse task from LLM response")
             if self.server:
                 self.server.send_llm_response(response, None)
+
+    @staticmethod
+    def _navigate_budget_multiplier(unknown: bool, same_target_fail_streak: int) -> int:
+        """How many multiples of `default_budget` a navigate task should get.
+
+        Combines two independent, imperfect signals rather than trusting
+        either alone (both have been individually caught missing a
+        genuinely expensive task live, 2026-08-24):
+        - `unknown`: the cache-based heuristic (has_visited_map AND
+          has_known_route) - a reasonable prior on the FIRST attempt, when
+          there is no direct evidence yet.
+        - `same_target_fail_streak`: how many times IN A ROW this exact
+          resolved target has just failed - direct, empirical evidence a
+          route being "known" in the graph doesn't mean it's short (the
+          graph has no notion of a route's actual tile-length).
+
+        Capped at 3x so one stubborn target can't quietly consume the
+        whole run's remaining step budget while still giving real,
+        escalating room on repeated failure."""
+        multiplier = 1 + (1 if unknown else 0) + same_target_fail_streak
+        return min(multiplier, 3)
 
     def _resolve_task_map(self, task: Task) -> Optional[tuple]:
         """(bank, num) for a NAVIGATE task's free-text target, via the same
