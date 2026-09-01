@@ -26,15 +26,20 @@ that multi-step window corrupted the learned edge into a wrong destination.
 Narrowing it to one press removes that failure mode.
 
 Exit choice, in order: an exit whose RAM-declared destination map (no learning
-needed) IS the forward target; any untried exit (fresh or already-seen alike -
-ties within this tier go to the CLOSER candidate, not an arbitrary discovery
-order, see bfs_distance); a LEARNED route whose first hop leads toward a node
-in the target map; a route back to a node that still has untried exits
-(systematic exploration); the current region's own tile frontier; an untried
-exit to a map that is ALSO a checkpoint the story has already moved past (see
-_choose_goals - this is what stops the planner wandering into an already-
-superseded city instead of retrying a known lead); and only as a last resort,
-an exit already known to lead somewhere already seen.
+needed) IS the forward target; a LEARNED route whose first hop leads toward a
+node in the target map (promoted above plain untried exploration 2026-08-31 -
+see _choose_goals's own comment at the tier assignment for the live bug this
+fixes: an untried exit used to structurally outrank even a route to the goal
+one hop away, regardless of distance, which meant set_target() could have
+zero effect on where the planner actually went); any untried exit (fresh or
+already-seen alike - ties within this tier go to the CLOSER candidate, not an
+arbitrary discovery order, see bfs_distance); a route back to a node that
+still has untried exits (systematic exploration); the current region's own
+tile frontier; an untried exit to a map that is ALSO a checkpoint the story
+has already moved past (see _choose_goals - this is what stops the planner
+wandering into an already-superseded city instead of retrying a known lead);
+and only as a last resort, an exit already known to lead somewhere already
+seen.
 
 The whole map grid, the warp table, and the connection table come straight from
 RAM (StateReader.read_walkable_grid / read_warps / read_connections), so no
@@ -728,21 +733,55 @@ class FrontierPlanner:
             behind = ((unseen and on_ladder and cp_idx[dmap] <= frontier_idx)
                       or (not unseen and eid[0] == "C" and on_ladder
                           and cp_idx[dmap] < frontier_idx))
-            if dmap == target:
+            # A direct hop to the goal - but under the pure checkpoint-
+            # ladder fallback (no explicit task from the LLM), "the goal"
+            # means ANY checkpoint still ahead of the frontier, not only
+            # the SPECIFIC next one in CHECKPOINTS' list order. Live bug
+            # (2026-08-31): _forward_target()'s fallback mechanically named
+            # VIRIDIAN FOREST the target purely because it precedes PEWTER
+            # CITY in the list, even though the current position already
+            # had a plain, direct route to PEWTER CITY (a LATER checkpoint,
+            # confirmed against the real ROM) - so a real, later checkpoint
+            # one hop away lost to a mechanically "correct" but unnecessary
+            # earlier one, forcing an unneeded detour. Deliberately NEVER
+            # widened when an explicit target is set (an LLM-issued
+            # navigate task): the LLM may deliberately want a specific
+            # intermediate stop that isn't a checkpoint at all (healing,
+            # buying items), and second-guessing that would defeat the
+            # whole point of it being explicit.
+            ahead_of_frontier = (self._explicit_target is None
+                                 and dmap in cp_idx and cp_idx[dmap] > frontier_idx)
+            if dmap == target or ahead_of_frontier:
                 pr = 0                              # direct hop to the goal
             elif eid == arrived_door:
                 pr = 6                              # the door directly behind us
             elif behind:
                 pr = 6                              # fresh, but a superseded checkpoint map
             elif not tried:
-                pr = 1                              # untried (fresh or already-seen alike)
+                pr = 3                              # untried (fresh or already-seen alike)
             else:
                 pr = 7                              # tried, revisit only if desperate
             scored.append((pr, eid, tiles))
 
+        # A known route to the actual target (pr=1) outranks merely-untried
+        # local exploration (pr=3, just above) - NOT the other way around, as
+        # this used to be numbered. Live finding, 2026-08-31
+        # (battle_stress_run.py): feeding the planner an explicit forward
+        # target via set_target() had ZERO effect on a real stall, because
+        # the untried tier structurally always won regardless of distance -
+        # a known route one hop away lost to an untried, wholly irrelevant
+        # door three hops away every single time, since scored.sort() below
+        # compares TIER before it ever looks at distance. Synthetic repro:
+        # test_choose_goals_prefers_a_known_route_to_target_over_an_untried_
+        # exit (tests/test_regressions.py). Deliberately still BELOW pr=0
+        # (a direct hop straight to the target beats routing through an
+        # intermediate node) and still ABOVE _route_to_untried/tile_frontier/
+        # arrived_door/tried below - untried exploration remains the right
+        # move whenever no route to the target is known yet at all (multi is
+        # None then, and this tier simply doesn't exist for that step).
         multi = self._route_toward_target_map(node, target)
         if multi is not None and multi in by_id:
-            scored.append((3, multi, by_id[multi]))
+            scored.append((1, multi, by_id[multi]))
 
         route = self._route_to_untried(node)
         if route is not None and route in by_id:

@@ -416,6 +416,23 @@ class Emulator:
         if target is None:
             return False  # whiteout - nothing to send out
 
+        # Clear any lingering "<name> fainted!" text before touching the
+        # cursor at all. Live-confirmed (2026-08-31, screenshot): a stray
+        # faint message can still be showing when this is called - directly
+        # pressing up/left/down against a text box does nothing (only A/B
+        # advance text), so every one of those presses was wasted and the
+        # eventual A/A landed on whatever screen happened to result instead
+        # of the party-select screen, leaving it stuck. B is the safe key
+        # everywhere else in this file for exactly this reason (advances
+        # text, never selects anything) - matches escape_battle/
+        # fight_with_move's own priming, and is harmless here even when no
+        # text is showing (B does not cancel the party-select screen once
+        # reached, per this method's own docstring, so extra presses before
+        # it are simply absorbed).
+        for _ in range(10):
+            self.press("b", hold_frames=6, release_frames=5)
+        self.step(10)
+
         # Drive the cursor to slot 0, then down to the target.
         #
         # This screen is TWO COLUMNS, not one list: slot 0 is a large card on
@@ -509,6 +526,22 @@ class Emulator:
                 # Trainer or Safari battle - no amount of retrying will work.
                 return False
 
+            # How many party members were already fainted BEFORE this
+            # attempt - lets the faint check below tell "someone fainted
+            # THIS attempt" from "the party has always had a mix of fainted/
+            # healthy members" (see that check's own comment for the bug
+            # this prevents). Counted rather than tracking one specific
+            # "active" slot on purpose: this executor's own "active = first
+            # healthy slot" convention (battle.active_slot) is only a
+            # heuristic - the real in-game active battler is tracked
+            # separately from party array order, and a multi-Pokemon trainer
+            # fight can legitimately have that heuristic point at the wrong
+            # slot. A plain fainted-count comparison needs no assumption
+            # about WHICH slot the game currently has out, only whether the
+            # total number of faints just went up.
+            hp_before = list(party_hp() or ()) if party_hp is not None else []
+            fainted_before = sum(1 for hp in hp_before if hp == 0)
+
             # Get to a known state first. A fixed key sequence fired blindly
             # lands mid-dialogue ("Wild WEEDLE used STRING SHOT!") and the
             # presses are eaten advancing text instead of moving the cursor.
@@ -539,9 +572,26 @@ class Emulator:
             # Still stuck with a fainted party member? The game is probably
             # holding us on the forced replacement prompt, which the sequence
             # above cannot dismiss. Send something out, then retry fleeing.
+            #
+            # Trigger ONLY when the fainted count went UP this attempt - a
+            # genuine, NEW faint. Live bug (2026-08-31, screenshot-
+            # confirmed): the old condition ("the party has any fainted AND
+            # any healthy member") stays permanently true for the rest of a
+            # battle once a single party member has ever fainted - so once
+            # the sole survivor's own slot was assumed "active", this fired
+            # on EVERY subsequent attempt even though nothing new happened,
+            # and send_out_healthy tried to "switch into" the Pokemon
+            # already on the field, which the game refuses - the party
+            # screen never advances. A first attempt at fixing this tracked
+            # one specific "active" slot (first healthy, this executor's own
+            # convention) instead of a count, and STILL missed a real,
+            # different multi-Pokemon battle where that convention pointed
+            # at the wrong slot - the fainted-count comparison needs no
+            # assumption about which slot the game currently has out.
             if party_hp is not None and is_in_battle():
                 hps = list(party_hp() or ())
-                if any(hp == 0 for hp in hps) and any(hp > 0 for hp in hps):
+                fainted_now = sum(1 for hp in hps if hp == 0)
+                if fainted_now > fainted_before:
                     self.send_out_healthy(party_hp)
 
         return not is_in_battle()
@@ -708,6 +758,13 @@ class Emulator:
             if not is_in_battle():
                 return True
 
+            # How many party members were already fainted BEFORE this
+            # attempt - see the matching comment in escape_battle for why a
+            # count, not one specific "active" slot, is what the faint check
+            # below needs.
+            hp_before = list(party_hp() or ()) if party_hp is not None else []
+            fainted_before = sum(1 for hp in hp_before if hp == 0)
+
             primes = (self.BATTLE_MENU_PRIMING_PRESSES if attempt == 0
                       else self.BATTLE_MENU_RETRY_PRESSES)
             for _ in range(primes):
@@ -765,10 +822,18 @@ class Emulator:
             self.step(10)
 
             # A faint forces the "choose a POKEMON" prompt, which nothing
-            # above can dismiss.
+            # above can dismiss. Trigger ONLY when the fainted count went UP
+            # this attempt - see escape_battle's matching comment for the
+            # real, live, screenshot-confirmed bug this fixes (2026-08-31,
+            # two rounds: the party-wide condition stayed true for the rest
+            # of the battle once any member had ever fainted; tracking one
+            # specific "active" slot instead was still wrong for a
+            # multi-Pokemon battle where that slot heuristic didn't match
+            # the game's real active battler).
             if party_hp is not None and is_in_battle():
                 hps = list(party_hp() or ())
-                if any(hp == 0 for hp in hps) and any(hp > 0 for hp in hps):
+                fainted_now = sum(1 for hp in hps if hp == 0)
+                if fainted_now > fainted_before:
                     self.send_out_healthy(party_hp)
                     self.step(10)
 

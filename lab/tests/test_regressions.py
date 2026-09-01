@@ -1171,6 +1171,61 @@ def test_planner_does_not_ping_pong_between_forest_and_the_wrong_half():
         f"re-entered the south half {south_region_visits} times - ping-ponging")
 
 
+def test_forward_target_prefers_an_unneeded_earlier_checkpoint_over_a_closer_later_one():
+    """Live bug (2026-08-31), confirmed against the real ROM before writing
+    this: the existing hand-built pure_rl fixture (data/firered_start.state)
+    starts the player in Route 2's NORTH half - the disconnected region
+    that borders PEWTER CITY directly via a plain connection, no forest
+    needed at all (read_connections() on the real ROM confirms it: dir=2/
+    north -> PEWTER CITY straight from the starting region, only ~6 tiles
+    from the real start; the gate into the forest sits only ~7 tiles away
+    in the other direction - genuinely comparable distances, not a
+    lopsided one). Direct-targeting Pewter from there reaches it in 13
+    real steps, never setting foot in the forest.
+
+    But _forward_target()'s checkpoint-ladder fallback (active whenever no
+    explicit set_target is set - e.g. frontier_run.py, and the very first
+    decision of any run before a task is ever issued) walks CHECKPOINTS in
+    strict list order: VIRIDIAN FOREST (id 5) sits before PEWTER CITY
+    (id 6), so it targets the forest FIRST regardless of whether the
+    CURRENT position already has a route past it. Neither exit's
+    destination matches that (wrong) target directly, so both the gate and
+    the direct Pewter connection land in the same "untried" tier - and
+    since the gate happens to be slightly closer, plain distance
+    tie-breaking sends the planner into an entirely unnecessary detour.
+    Live-confirmed (frontier_run.py, seed 1000, real ROM): once inside,
+    the door just walked through gets correctly-but-unhelpfully demoted as
+    "the door behind us", so it exits out the OTHER, genuinely backward
+    gate instead of simply reversing the unneeded detour, and ends up
+    touring an already-superseded city.
+
+    Reproduced synthetically as a single decision, mirroring the real
+    ROM's proportions: the gate is 2 tiles away, the direct Pewter
+    connection 3 - close enough that only the tier order decides it, not
+    a geometry stacked to force one answer."""
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    route2 = p._name_to_map["ROUTE 2"]
+    pewter = p._name_to_map["PEWTER CITY"]
+    gate = (15, 3)   # a made-up intermediate gate id - distinct from both
+                     # real ids, standing in for the forest's entrance
+    reader = _FakePlanReader({(0, y) for y in range(6)},
+                             warps=[(gate[0], gate[1], 0, 5)],
+                             conns=[(2, pewter[0], pewter[1])])
+    st = _state(x=0, y=3, bank=route2[0], num=route2[1])
+
+    action = p.act(st, reader)
+    assert action == "up", (
+        f"expected the planner to head toward the direct, already-"
+        f"reachable Pewter connection (up) - got {action!r} instead "
+        f"(down heads for the gate/forest). _forward_target()'s "
+        f"checkpoint-ladder fallback targets VIRIDIAN FOREST - an "
+        f"earlier, entirely unnecessary checkpoint from here - purely "
+        f"because it comes first in CHECKPOINTS, without ever checking "
+        f"whether the current position already has a route past it"
+    )
+
+
 def _padded_border_world():
     """The live topology that ping-ponged, WITH the VMap border modelled: the
     player stands on Route 2's true south edge, a connection there leads back
@@ -1485,6 +1540,162 @@ def test_send_out_healthy_reaches_the_target_slot_from_every_start():
             assert slot == target, (
                 f"target slot {target}: starting on slot {start}, "
                 f"send_out_healthy's keys {dirs} land on slot {slot}")
+
+
+def test_fight_with_move_does_not_resend_the_already_active_survivor():
+    """Live bug (2026-08-31), screenshot-confirmed
+    (lab/runs/_r3stuck_*.png): once every other party member has fainted,
+    the old trigger condition for send_out_healthy - "the party has any
+    fainted member AND any healthy member" - stays permanently true for the
+    rest of the battle, since it says nothing about WHEN anyone fainted.
+    So once the active Pokemon became the sole survivor, fight_with_move
+    called send_out_healthy on EVERY subsequent turn even though nobody new
+    fainted - trying to "switch into" the Pokemon already on the field,
+    which the game refuses, leaving the party-select screen open forever.
+    A real trainer battle hung 242+ turns this way, zero HP change on
+    either side. Reproduced here with an unchanging party (slot 0 alive,
+    everyone else already fainted, nothing new happens this attempt) -
+    send_out_healthy must NOT fire."""
+    from tesserack.emulator import Emulator
+
+    class _Recorder(Emulator):
+        def __init__(self):
+            self.keys = []
+            self.sent_out = 0
+
+        def press(self, key, **kw):
+            self.keys.append(key)
+
+        def step(self, n=0):
+            pass
+
+        def send_out_healthy(self, party_hp):
+            self.sent_out += 1
+            return True
+
+    emu = _Recorder()
+    # Slot 0 (the active mon) is alive and stays alive the whole attempt -
+    # everyone else was already fainted before this turn even started.
+    emu.fight_with_move(0, is_in_battle=lambda: True,
+                        party_hp=lambda: [23, 0, 0, 0, 0], max_attempts=1)
+    assert emu.sent_out == 0, (
+        "send_out_healthy fired even though the active Pokemon (slot 0) "
+        "never fainted this attempt - reproduces the real stuck-battle bug"
+    )
+
+
+def test_fight_with_move_still_resends_on_a_genuine_new_faint():
+    """The other half of the fix above: send_out_healthy must still fire
+    when the active Pokemon genuinely faints THIS attempt - the case the
+    old, cruder condition was originally meant to catch."""
+    from tesserack.emulator import Emulator
+
+    class _Recorder(Emulator):
+        def __init__(self):
+            self.keys = []
+            self.sent_out = 0
+
+        def press(self, key, **kw):
+            self.keys.append(key)
+
+        def step(self, n=0):
+            pass
+
+        def send_out_healthy(self, party_hp):
+            self.sent_out += 1
+            return True
+
+    calls = {"n": 0}
+    def party_hp():
+        calls["n"] += 1
+        # Healthy on the first read (the "before" snapshot), fainted on
+        # every read after - a genuine new faint partway through the turn.
+        return [23, 0, 0, 0, 0] if calls["n"] == 1 else [0, 0, 0, 0, 0]
+
+    emu = _Recorder()
+    emu.fight_with_move(0, is_in_battle=lambda: True, party_hp=party_hp,
+                        max_attempts=1)
+    assert emu.sent_out == 1, (
+        "send_out_healthy did not fire even though the active Pokemon "
+        "genuinely fainted during this attempt"
+    )
+
+
+def test_fight_with_move_detects_a_faint_even_when_it_is_not_the_first_healthy_slot():
+    """Second live bug, found by screenshot-verifying the FIRST fix
+    (2026-08-31, same session): tracking one specific "active" slot - this
+    executor's own "active = first healthy slot" convention
+    (battle.active_slot) - is not always right. A real multi-Pokemon
+    trainer battle showed a genuine, forced "Choose a POKEMON." prompt (no
+    CANCEL option - confirmed by screenshot) while the FIRST healthy slot
+    (index 2 here) was still perfectly healthy; some OTHER slot was the
+    one the game actually had out and it fainted. Tracking a fainted COUNT
+    instead - not any specific slot - catches this regardless of which
+    slot the game considers active."""
+    from tesserack.emulator import Emulator
+
+    class _Recorder(Emulator):
+        def __init__(self):
+            self.keys = []
+            self.sent_out = 0
+
+        def press(self, key, **kw):
+            self.keys.append(key)
+
+        def step(self, n=0):
+            pass
+
+        def send_out_healthy(self, party_hp):
+            self.sent_out += 1
+            return True
+
+    calls = {"n": 0}
+    def party_hp():
+        calls["n"] += 1
+        # slot 2 (the "first healthy" by this executor's own convention)
+        # stays healthy throughout; slot 4 - healthy before, fainted after
+        # - is the one that actually just fainted.
+        return [0, 0, 33, 18, 30] if calls["n"] == 1 else [0, 0, 33, 18, 0]
+
+    emu = _Recorder()
+    emu.fight_with_move(0, is_in_battle=lambda: True, party_hp=party_hp,
+                        max_attempts=1)
+    assert emu.sent_out == 1, (
+        "send_out_healthy did not fire even though a party member "
+        "genuinely fainted this attempt - a fix that only checks whether "
+        "the FIRST healthy slot fainted misses a faint anywhere else in "
+        "the party"
+    )
+
+
+def test_escape_battle_does_not_resend_the_already_active_survivor():
+    """Same bug, same fix, the escape_battle call site (wild-flee retries)
+    - see test_fight_with_move_does_not_resend_the_already_active_survivor
+    for the full live-bug writeup."""
+    from tesserack.emulator import Emulator
+
+    class _Recorder(Emulator):
+        def __init__(self):
+            self.keys = []
+            self.sent_out = 0
+
+        def press(self, key, **kw):
+            self.keys.append(key)
+
+        def step(self, n=0):
+            pass
+
+        def send_out_healthy(self, party_hp):
+            self.sent_out += 1
+            return True
+
+    emu = _Recorder()
+    emu.escape_battle(is_in_battle=lambda: True, can_flee=lambda: True,
+                      party_hp=lambda: [0, 0, 17, 0, 0], max_attempts=1)
+    assert emu.sent_out == 0, (
+        "send_out_healthy fired even though the active Pokemon (slot 2) "
+        "never fainted this attempt"
+    )
 
 
 def test_story_depth_reports_the_furthest_point_reached_not_a_count():
@@ -2056,6 +2267,81 @@ def test_planner_backs_out_the_near_gate_instead_of_trekking_to_a_far_fresh_one(
         if a:
             w.step(a)
     raise AssertionError("planner never made it back out of the forest")
+
+
+def test_choose_goals_prefers_a_known_route_to_target_over_an_untried_exit():
+    """Live finding (2026-08-31, lab/scripts/battle_stress_run.py): feeding
+    the planner an explicit forward target via set_target() every time the
+    previous one landed had ZERO effect on a real stall - three seeds all
+    detoured into Pewter City's side buildings (Mart/House/Museum/Gym)
+    instead of pushing on toward Mt Moon, byte-identical to the run with no
+    targeting at all. set_target() WAS being called correctly each time; it
+    changed nothing because the value was redundant with what
+    _forward_target()'s own checkpoint-ladder fallback already computes.
+
+    The real defect is _choose_goals's own tier ordering: `scored.sort(key=
+    dist_key)` sorts by (tier, distance) - tier first, ALWAYS. An untried
+    exit (tier pr=1, added for every not-yet-crossed exit regardless of how
+    irrelevant or far its destination) therefore beats a known,
+    already-learned route toward the actual target (tier pr=3, only added
+    once _route_toward_target_map finds one) unconditionally - even a known
+    route one step away loses to an untried door three steps away in the
+    wrong direction, because tiers are compared before distance ever is.
+
+    Reproduced synthetically, no emulator: from A, a route to target C
+    (via B) is learned in an earlier pass and now sits one known step to
+    the right; an untried, wholly irrelevant exit to D sits three steps
+    down. A correct planner takes the known route. This one does not."""
+    from tesserack.frontier import FrontierPlanner
+
+    A, B, C, D = (3, 40), (3, 41), (3, 42), (3, 43)
+    w = _FakeWorld()
+    w.add_map(A, [(1, 1), (2, 1), (1, 2), (1, 3), (1, 4)],
+             warps=[(B, 2, 1), (D, 1, 4)])
+    w.add_map(B, [(0, 0)], warps=[(C, 0, 0)])
+    w.add_map(C, [(0, 0)])
+    w.add_map(D, [(0, 0)])
+    w.cur = (A, 1, 1)
+
+    p = FrontierPlanner()
+    p.set_target(*C)
+    # Learn A -> B -> C organically, via the real act()/step() loop - not
+    # hand-poked _adj/_exit_dest state, so this is exercised against
+    # genuine data shapes (see _planner_with_learned_edges for the same
+    # reasoning). Deliberately calls act() ONE MORE TIME after arriving on
+    # C, not just up to it: a crossing only finalises into _adj on the
+    # NEXT act() call after it lands (see act()'s _pending-resolution
+    # block), so breaking the instant C is reached - the more obvious loop
+    # shape - would leave the last hop (B -> C) permanently unrecorded and
+    # has_known_route(C) false from A even though the route was walked.
+    reached_c = False
+    for _ in range(30):
+        st = w.state()
+        on_c = (st.map_bank, st.map_num) == C
+        a = p.act(st, w)
+        if on_c:
+            reached_c = True
+            break
+        if a:
+            w.step(a)
+    assert reached_c, "test setup failed to learn A -> B -> C"
+
+    # Back at A: the route to C via B is now fully learned, one known hop
+    # away. D is still a total stranger, three tiles off in the other
+    # direction. Re-issue the same target - set_target auto-cleared the
+    # moment we arrived at C.
+    w.cur = (A, 1, 1)
+    p.set_target(*C)
+    assert p.has_known_route(*C), "test setup didn't actually learn a route to C"
+
+    action = p.act(w.state(), w)
+    assert action == "right", (
+        f"expected the planner to take the KNOWN route toward the target "
+        f"(right, toward B) - got {action!r} instead. _choose_goals's "
+        f"untried-exit tier is outranking its known-route-to-target tier "
+        f"regardless of distance, exactly as measured live in "
+        f"battle_stress_run.py"
+    )
 
 
 def test_planner_does_not_merge_separate_gates_that_share_a_destination_map():

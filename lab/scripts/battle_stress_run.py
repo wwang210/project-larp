@@ -64,6 +64,26 @@ FORWARD_ROUTE = [
     "MT MOON 1F", "MT MOON B1F", "MT MOON B2F", "ROUTE 4",
     "CERULEAN CITY", "ROUTE 24", "ROUTE 25", "VERMILION CITY",
 ]
+# Everything after the start map (ROUTE 2). Was fed to the planner one at a
+# time via set_target(), on the theory that the checkpoint-ladder fallback
+# needed help staying ahead of a stall in Pewter City Gym (2026-08-31, first
+# live run: 0 explicit targeting, planner.act()'s own fallback wasted ~5000/
+# 6000 steps circling the gym's already-explored tiles instead of reaching
+# Mt Moon). That diagnosis turned out to be WRONG, and the "fix" actively
+# harmful: explicitly set_target(VIRIDIAN FOREST) forces _explicit_target
+# non-None, which bypasses _forward_target()'s checkpoint-ladder fallback
+# entirely - reintroducing a SEPARATE, real bug the fallback alone does not
+# have (see firered-choose-goals-tier-fix memory / test_forward_target_
+# prefers_an_unneeded_earlier_checkpoint_over_a_closer_later_one): this old
+# hand-built fixture starts in Route 2's north half, which already borders
+# Pewter City directly, no forest needed - but staging VIRIDIAN FOREST as an
+# explicit target forces an unnecessary detour into it anyway. Confirmed
+# live: with NO targeting at all (removed below), the SAME seed reaches
+# Pewter City in ~12 steps and Route 3 by ~73 instead of detouring backward
+# into Viridian City. TARGET_ROUTE / set_target deliberately removed - the
+# checkpoint-ladder fallback alone is correct here. The original Pewter Gym
+# stall this was meant to fix is real but separate (see the memory above)
+# and still open.
 
 
 def _depth(maps):
@@ -164,6 +184,18 @@ def _episode(seed, steps, config, q, log_path, fight_wild):
             q.put(("heartbeat", seed, i))
 
         if prev.in_battle:
+            # Same stale-in_battle watchdog _navigate_step uses (extracted
+            # to Harness._battle_watchdog 2026-08-31 specifically so this
+            # script gets it too - it used to call _handle_trainer_battle
+            # unconditionally here, with nothing to catch a battle whose
+            # RAM flag never clears even though the screen is already back
+            # in the ordinary overworld). Once latched stale, treat this
+            # exactly like the battle actually ending: fall through to the
+            # else branch below instead of calling _handle_trainer_battle
+            # again on a battle that is already over.
+            prev = h._battle_watchdog(prev)
+
+        if prev.in_battle and not h._battle_stale:
             if not in_trainer_battle:
                 in_trainer_battle = True
                 battle_is_trainer = prev.is_trainer_battle
@@ -220,6 +252,9 @@ def _episode(seed, steps, config, q, log_path, fight_wild):
         if prev.map_name not in seen:
             seen.add(prev.map_name)
             q.put(("map", seed, i, prev.map_name))
+        # No explicit set_target: the checkpoint-ladder fallback alone is
+        # correct here (see the module-level comment above TARGET_ROUTE's
+        # old definition for why explicit staging was actively harmful).
         action = planner.act(prev, h.state_reader)
         nxt = act_and_settle(action or "up")
         if (nxt.player_x, nxt.player_y) == (prev.player_x, prev.player_y):

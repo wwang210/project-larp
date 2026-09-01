@@ -557,6 +557,24 @@ class Harness:
         p_idx = battle.active_slot(state.party)
         e_idx = battle.active_slot(state.enemy_party)
         if p_idx is None or e_idx is None:
+            # NOTE (2026-08-31): e_idx is None most commonly because the
+            # WHOLE enemy team just fainted - a win. Two attempts at
+            # "clear harder" here (a single _clear_stuck_dialog call, then
+            # a 10x loop of it) made zero live difference - the real cause,
+            # found by screenshot, is a STALE in_battle RAM flag: the
+            # screen was already back in the ordinary overworld while the
+            # flag stayed pinned true, so no amount of pressing A here was
+            # ever going to help. Worse, this is the EXACT anti-pattern
+            # already documented and rejected once before in
+            # _navigate_step's own stale-flag watchdog: A near a just-
+            # defeated trainer TALKS TO THEM, reopening dialogue forever -
+            # strictly worse than doing nothing. The real fix is the
+            # watchdog itself (see _battle_watchdog / _navigate_step),
+            # which stops calling this method at all once the flag is
+            # known stale, rather than trying to press through it here.
+            # Left as a single bare A press for the case this WAS meant
+            # for - a genuine transient read glitch (e.g. enemy_party not
+            # populated yet on the very first frame of a fresh battle).
             self.emulator.press(
                 "a",
                 hold_frames=self.config.emulator.action_hold_frames,
@@ -607,58 +625,47 @@ class Harness:
             self.emulator.step(16)
         return self.state_reader.read()
 
-    def _navigate_step(self, state: GameState, target: tuple) -> GameState:
-        """One step of RAM-grounded, planner-driven navigation toward `target`.
+    def _battle_watchdog(self, state: GameState) -> GameState:
+        """Detect a STALE in_battle flag and drain its aftermath, updating
+        self._battle_stale/_battle_stall so the caller can tell a genuinely
+        live battle from a lying flag. Extracted from _navigate_step
+        (2026-08-31) so a caller that does NOT go through _navigate_step -
+        e.g. lab/scripts/battle_stress_run.py's own hand-rolled loop - gets
+        the same protection instead of calling _handle_trainer_battle
+        forever on a battle that is really already over. Confirmed live
+        this exact way: a screenshot at the stuck point showed the ordinary
+        overworld, player fully in control, while in_battle still read True
+        - no amount of pressing through _handle_trainer_battle was ever
+        going to fix a flag the game itself was not clearing.
 
-        The LLM decides WHAT to do (the task); this decides HOW to walk there,
-        via the FrontierPlanner's BFS over the RAM collision grid - measured
-        this session, the trained RL policy does not reliably navigate even to
-        reward-adjacent targets, while RAM-grounded planning does.
+        `in_battle` comes from four battle-scratch bytes, and its own comment
+        records they were verified against a WILD battle: zero in the
+        overworld, non-zero during, zero after. After some TRAINER battles at
+        least one stays non-zero, and since "any one being set counts as
+        in-battle" the flag pins true FOREVER.
 
-        Trainer battles and dialogs are the two things a directions-only
-        planner cannot get past on its own (found traversing Viridian Forest
-        this session - a battle ending in "X fainted...(A)" froze it). Dialogs
-        are cleared below by tapping A when stuck; battles are fought for real
-        via _handle_trainer_battle.
+        Measured on MT MOON B 2F: the agent wins, the screen returns to the
+        overworld showing "Darn it all! My associates won't stand for this!",
+        and RAM still says in_battle. Because this branch runs first, every
+        step routes into the battle handler - which, with all enemies
+        fainted, only presses a bare A - so navigation never resumes. 515 of
+        600 steps burned that way, looking exactly like a fifth menu hang.
+
+        Proven stale rather than assumed: from that state, 12 A presses and
+        12 B presses changed nothing, but four DIRECTION presses walked the
+        player to another tile AND through a warp to a different floor,
+        while in_battle stayed true throughout.
+
+        The invariant this leans on is airtight: you cannot walk around the
+        overworld during a battle. So if nothing about the battle has
+        changed for many consecutive steps - no HP moving on either side, no
+        position change - the flag is not describing a real battle, and the
+        right move is to try navigating. If a battle IS somehow still live,
+        a direction press only nudges the battle cursor and the next step
+        re-enters this branch, so the cost of being wrong is one step.
+        A real battle ALWAYS has at least one live enemy. That is the clean
+        discriminator, and it is what the latch keys off.
         """
-        if self._nav_planner is None:
-            self._nav_planner = FrontierPlanner()
-            # Pure ROM map topology, never playthrough-dependent - safe to
-            # reuse across runs (see frontier._graph_cache_version). A
-            # missing/version-mismatched cache just leaves a fresh planner,
-            # exactly as before this existed.
-            self._nav_planner.load_cache()
-        self._nav_planner.set_target(*target)
-
-        # STALE in_battle WATCHDOG.
-        #
-        # `in_battle` comes from four battle-scratch bytes, and its own comment
-        # records they were verified against a WILD battle: zero in the
-        # overworld, non-zero during, zero after. After some TRAINER battles at
-        # least one stays non-zero, and since "any one being set counts as
-        # in-battle" the flag pins true FOREVER.
-        #
-        # Measured on MT MOON B 2F: the agent wins, the screen returns to the
-        # overworld showing "Darn it all! My associates won't stand for this!",
-        # and RAM still says in_battle. Because this branch runs first, every
-        # step routes into the battle handler - which, with all enemies
-        # fainted, only presses a bare A - so navigation never resumes. 515 of
-        # 600 steps burned that way, looking exactly like a fifth menu hang.
-        #
-        # Proven stale rather than assumed: from that state, 12 A presses and
-        # 12 B presses changed nothing, but four DIRECTION presses walked the
-        # player to another tile AND through a warp to a different floor,
-        # while in_battle stayed true throughout.
-        #
-        # The invariant this leans on is airtight: you cannot walk around the
-        # overworld during a battle. So if nothing about the battle has
-        # changed for many consecutive steps - no HP moving on either side, no
-        # position change - the flag is not describing a real battle, and the
-        # right move is to try navigating. If a battle IS somehow still live,
-        # a direction press only nudges the battle cursor and the next step
-        # re-enters this branch, so the cost of being wrong is one step.
-        # A real battle ALWAYS has at least one live enemy. That is the clean
-        # discriminator, and it is what the latch keys off.
         live_enemy = any(p.current_hp > 0 for p in state.enemy_party)
         if live_enemy or not state.in_battle:
             # A genuine battle is running (or the flag cleared honestly): drop
@@ -687,6 +694,32 @@ class Harness:
                     self.emulator.press("b", hold_frames=6, release_frames=5)
                     self.emulator.step(12)
                 state = self.state_reader.read()
+        return state
+
+    def _navigate_step(self, state: GameState, target: tuple) -> GameState:
+        """One step of RAM-grounded, planner-driven navigation toward `target`.
+
+        The LLM decides WHAT to do (the task); this decides HOW to walk there,
+        via the FrontierPlanner's BFS over the RAM collision grid - measured
+        this session, the trained RL policy does not reliably navigate even to
+        reward-adjacent targets, while RAM-grounded planning does.
+
+        Trainer battles and dialogs are the two things a directions-only
+        planner cannot get past on its own (found traversing Viridian Forest
+        this session - a battle ending in "X fainted...(A)" froze it). Dialogs
+        are cleared below by tapping A when stuck; battles are fought for real
+        via _handle_trainer_battle.
+        """
+        if self._nav_planner is None:
+            self._nav_planner = FrontierPlanner()
+            # Pure ROM map topology, never playthrough-dependent - safe to
+            # reuse across runs (see frontier._graph_cache_version). A
+            # missing/version-mismatched cache just leaves a fresh planner,
+            # exactly as before this existed.
+            self._nav_planner.load_cache()
+        self._nav_planner.set_target(*target)
+
+        state = self._battle_watchdog(state)
 
         # LATCHED, deliberately. The first version reset this counter whenever
         # the player's position changed - which meant every successful step
