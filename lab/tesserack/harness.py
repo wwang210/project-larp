@@ -42,6 +42,12 @@ class Harness:
     # blanket "no backward targets ever" rule.
     BACKWARD_STREAK_LIMIT = 2
 
+    # No single task may claim more than this share of the run's REMAINING
+    # steps, nor be cut below MIN_NAVIGATE_BUDGET. See _budget_within_run
+    # for the live failure this fixes.
+    MAX_BUDGET_SHARE_OF_RUN = 0.5
+    MIN_NAVIGATE_BUDGET = 150
+
     def __init__(self, config: ExperimentConfig, enable_server: bool = False):
         self.config = config
         self.total_steps = 0
@@ -440,7 +446,8 @@ class Harness:
         task = parse_task(response)
         if task:
             task.status = TaskStatus.ACTIVE
-            task.budget = self.config.task.default_budget
+            task.budget = self._budget_within_run(
+                self.config.task.default_budget)
             # A navigate task naming a map this run (or the persisted cache)
             # has NEVER actually visited is a genuinely different kind of
             # ask than a known hop: the planner has to discover that
@@ -494,8 +501,10 @@ class Harness:
                         self._nav_planner.has_visited_map(*target_map)
                         and self._nav_planner.has_known_route(*target_map)
                     )
-                    task.budget = self.config.task.default_budget * self._navigate_budget_multiplier(
-                        unknown, self._same_target_fail_streak)
+                    task.budget = self._budget_within_run(
+                        self.config.task.default_budget
+                        * self._navigate_budget_multiplier(
+                            unknown, self._same_target_fail_streak))
 
                 # BACKWARD-STREAK GUARD.
                 #
@@ -551,7 +560,8 @@ class Harness:
                         task = Task(type=TaskType.NAVIGATE, target=forward_name,
                                    reason="backward-streak guard: forcing forward progress",
                                    status=TaskStatus.ACTIVE,
-                                   budget=self.config.task.default_budget * 2)
+                                   budget=self._budget_within_run(
+                                       self.config.task.default_budget * 2))
                     self._backward_streak = 0
             self.current_task = task
             self.replan_count = 0
@@ -595,6 +605,46 @@ class Harness:
         escalating room on repeated failure."""
         multiplier = 1 + (1 if unknown else 0) + same_target_fail_streak
         return min(multiplier, 3)
+
+    def _budget_within_run(self, budget: int) -> int:
+        """Cut `budget` down so the task can still FAIL before the run ends,
+        leaving room for at least one replan.
+
+        _navigate_budget_multiplier caps its multiplier at 3x "so one
+        stubborn task can't quietly eat the whole run's remaining step
+        budget" - but that cap is measured against `default_budget`, not
+        against the steps actually left, so it does not achieve what it
+        says. With default_budget=600, a 2x task gets 1200 steps; a
+        measurement run is 800 steps TOTAL. Any task issued in such a run
+        is therefore mathematically incapable of failing.
+
+        That is not theoretical. Measured 2026-09-02 across 13 real runs
+        (guide_bridge_run.py, 800 steps): **not one task ever failed**, so
+        `replan_on_failure` never fired once - the LLM's own self-correction
+        path was dead code at these settings. The worst case was seed 42,
+        which at step 285 issued `navigate: Viridian City` off the known
+        wrong belief that Pewter is reachable via Route 22, got a 1200-step
+        budget with 515 steps left, and spent the remaining 64% of the run
+        on it with no way to be asked again. It physically walked into
+        Pewter City at step 466 - the place it actually needed - and got no
+        credit, because the task named somewhere else.
+
+        The rule: no task may claim more than MAX_BUDGET_SHARE_OF_RUN of
+        what is left, so there is always room for at least one more
+        decision. MIN_NAVIGATE_BUDGET floors it so the tail of a run cannot
+        churn out a burst of near-zero-budget tasks, each costing a real
+        LLM call for a step or two of work.
+
+        Note this only ever BINDS when the budget is large relative to what
+        remains - which is exactly the pathological case. On a full-length
+        run (max_steps=20000) the cap sits at 10000+ and nothing changes.
+        """
+        remaining = self.config.max_steps - self.total_steps
+        if remaining <= 0:
+            return budget
+        cap = max(self.MIN_NAVIGATE_BUDGET,
+                  int(remaining * self.MAX_BUDGET_SHARE_OF_RUN))
+        return min(budget, cap)
 
     def _resolve_task_map(self, task: Task) -> Optional[tuple]:
         """(bank, num) for a NAVIGATE task's free-text target, via the same

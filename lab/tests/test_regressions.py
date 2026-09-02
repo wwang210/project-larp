@@ -779,6 +779,11 @@ def _bare_llm_harness(seen=()):
     h._nav_planner = _FakeNavPlanner()
     h.task_checker = TaskChecker()
     h.server = None
+    # _budget_within_run reads total_steps against config.max_steps to size
+    # a task so it can still fail in time to be replanned. The real config's
+    # max_steps (20000) leaves that cap far from binding, so these guard
+    # tests see exactly the budgets they always did.
+    h.total_steps = 0
     h.config = ExperimentConfig.from_file("configs/firered_llm.json")
     return h
 
@@ -2572,6 +2577,88 @@ def test_graph_cache_round_trips_through_save_and_load():
             assert isinstance(some_node[2], tuple)
     finally:
         os.unlink(path)
+
+
+def test_task_budget_cannot_outlast_the_run_so_a_replan_stays_possible():
+    """A task's budget is cut to a share of the run's REMAINING steps, so it
+    can always fail in time for the LLM to be asked again.
+
+    The live failure (measured 2026-09-02 across 13 real guide_bridge_run.py
+    runs at 800 steps): NOT ONE task ever failed, so `replan_on_failure`
+    never fired - the self-correction path was dead code. default_budget is
+    600 and an escalated navigate task gets 2x = 1200, which exceeds the
+    whole run, so failure was arithmetically impossible.
+
+    Worst case was seed 42: at step 285 it issued `navigate: Viridian City`
+    off the known-wrong "Pewter is reachable via Route 22" belief, got 1200
+    steps with 515 left, and burned the remaining 64% of the run on it with
+    no way to be asked again.
+
+    _navigate_budget_multiplier's own 3x cap claims to prevent exactly this
+    ("so one stubborn task can't quietly eat the whole run's remaining step
+    budget") but is measured against default_budget, not against what's
+    actually left - so it does not."""
+    from tesserack.harness import Harness
+
+    cap = Harness._budget_within_run
+
+    class FakeCfg:
+        class task:
+            default_budget = 600
+        max_steps = 800
+
+    class FakeHarness:
+        MAX_BUDGET_SHARE_OF_RUN = Harness.MAX_BUDGET_SHARE_OF_RUN
+        MIN_NAVIGATE_BUDGET = Harness.MIN_NAVIGATE_BUDGET
+        config = FakeCfg()
+        total_steps = 0
+
+    h = FakeHarness()
+
+    # The exact seed 42 case: 800-step run, task issued at step 285 with an
+    # escalated 1200-step budget. It must come out able to fail with real
+    # runway left over.
+    h.total_steps = 285
+    got = cap(h, 1200)
+    remaining = 800 - 285
+    assert got < remaining, (
+        f"budget {got} still cannot fail inside the {remaining} steps left - "
+        "this is the exact seed 42 failure")
+    assert got == int(remaining * Harness.MAX_BUDGET_SHARE_OF_RUN) == 257
+    # And the run keeps enough room afterwards for the replan to act.
+    assert remaining - got >= 250
+
+    # A budget that already leaves room is passed through untouched - this
+    # must not quietly shrink ordinary tasks.
+    h.total_steps = 0
+    assert cap(h, 300) == 300, "an already-fitting budget must not be touched"
+
+    # But the default 600 IS more than half of an 800-step run, so it is
+    # cut. That is deliberate, and worth asserting rather than glossing:
+    # the invariant is "no task claims more than half of what's left", which
+    # necessarily binds on the very first task of a short measurement run.
+    # Harmless in practice (the opening navigate tasks measured 26-89 steps)
+    # and it is what guarantees a second decision point even if task one
+    # goes wrong.
+    assert cap(h, 600) == 400
+
+    # The cap never grinds down to near-zero budgets at the tail of a run:
+    # that would churn out a burst of tasks each costing a real LLM call for
+    # a step or two of work.
+    h.total_steps = 780
+    assert cap(h, 1200) == Harness.MIN_NAVIGATE_BUDGET
+
+    # Degenerate: at or past the step limit, don't return a nonsense budget.
+    h.total_steps = 800
+    assert cap(h, 600) == 600
+    h.total_steps = 900
+    assert cap(h, 600) == 600
+
+    # On a full-length run the cap must be inert - it exists for the
+    # pathological case, not to re-tune normal operation.
+    h.config.max_steps = 20000
+    h.total_steps = 0
+    assert cap(h, 1800) == 1800, "the cap must not bind on a full-length run"
 
 
 def test_blocked_moves_do_not_persist_across_runs():
