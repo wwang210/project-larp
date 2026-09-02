@@ -2579,6 +2579,79 @@ def test_graph_cache_round_trips_through_save_and_load():
         os.unlink(path)
 
 
+def _prompt_state(map_name, badges):
+    from tesserack.state import GameState, MAP_NAMES, Pokemon
+    n2m = {n: bn for bn, n in MAP_NAMES.items()}
+    b, n = n2m[map_name]
+    party = [Pokemon(species_id=25, level=10, current_hp=30, max_hp=30,
+                     nickname="PIKACHU", moves=[])]
+    return GameState(map_id=(b << 8) | n, map_bank=b, map_num=n,
+                     player_x=10, player_y=10, party=party, badges=badges,
+                     money=3000, items={}, in_battle=False)
+
+
+def _planner_no_backend():
+    from tesserack.llm import Planner
+    return Planner.__new__(Planner)   # _next_hop touches no backend state
+
+
+def test_next_target_points_at_the_gym_when_a_leader_is_pending():
+    """A pending gym leader outranks the guide's route.
+
+    Live-measured 2026-09-02 by probing the real LLM: standing in Cerulean
+    City - and even INSIDE Cerulean City Gym - with the objective "Defeat
+    Misty (Cascade Badge)", the model emitted `navigate | Route 24` in 10 of
+    10 samples. The information was NOT missing: the strategy hint already
+    said "A Gym Leader battle is here: Gym Leader Misty (Water-type) - win
+    the badge before continuing". But NEXT TARGET is imperative, concrete and
+    deliberately last, and Cerulean's guide `next` is ROUTE 24 (the
+    walkthrough sends you to Bill and back before Misty). Its "unless the
+    objective clearly needs something else" escape hatch was never taken.
+
+    After pointing NEXT TARGET at the gym instead, the same probe returned
+    `battle | Misty` in 10 of 10."""
+    p = _planner_no_backend()
+    assert p._next_hop(_prompt_state("CERULEAN CITY", 0b1)) == "CERULEAN CITY GYM"
+    # Brock, from a badge-0 start.
+    assert p._next_hop(_prompt_state("PEWTER CITY", 0b0)) == "PEWTER CITY GYM"
+
+
+def test_next_target_does_not_resurrect_the_giovanni_badge_order_bug():
+    """The gym override MUST stay badge-order gated.
+
+    Viridian Gym (Giovanni, badge 8) sits right on the route out of Pallet
+    Town. Surfacing it unconditionally once told a badge-0 LLM to go win
+    "badge #1" from Giovanni, seeding the false Route-22-leads-to-Pewter
+    belief that cost a whole task budget - fixed in 80d4b72, and this new
+    override is exactly the kind of change that could bring it back."""
+    p = _planner_no_backend()
+    # Badge 0: Giovanni is seven badges away - follow the route, not the gym.
+    assert p._next_hop(_prompt_state("VIRIDIAN CITY", 0b0)) == "ROUTE 22"
+    # Badge 7: now he genuinely IS next.
+    assert p._next_hop(_prompt_state("VIRIDIAN CITY", 0b1111111)) == "VIRIDIAN CITY GYM"
+
+
+def test_next_target_is_unchanged_where_no_gym_is_pending():
+    """The override must be inert everywhere else - this line is the fix for
+    'the single most expensive mistake this planner makes' (backward targets)
+    and must keep working exactly as before on ordinary routes."""
+    p = _planner_no_backend()
+    assert p._next_hop(_prompt_state("ROUTE 3", 0b1)) == "ROUTE 4"
+
+
+def test_pending_leader_is_only_the_one_whose_badge_is_next():
+    """The shared badge-order helper, directly. It exists so the strategy
+    hint and the NEXT TARGET line cannot disagree about whether a gym is
+    pending here - they did, and the model followed the wrong one."""
+    from tesserack.llm import Planner
+    entry = {"battles": ["Rival", "Gym Leader Misty", "Team Rocket Grunt"]}
+    assert Planner._pending_leader(entry, 1) == "Misty"   # Misty is badge 2
+    assert Planner._pending_leader(entry, 0) is None      # Brock comes first
+    assert Planner._pending_leader(entry, 4) is None      # long since passed
+    assert Planner._pending_leader({"battles": ["Rival"]}, 1) is None
+    assert Planner._pending_leader({}, 0) is None
+
+
 def test_task_budget_cannot_outlast_the_run_so_a_replan_stays_possible():
     """A task's budget is cut to a share of the run's REMAINING steps, so it
     can always fail in time for the LLM to be asked again.

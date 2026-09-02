@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 import json
 
-from .state import GameState
+from .state import GameState, MAP_NAMES
 from .tasks import Task
 from .bundles import build_index, resolve
 from .battle import GYM_LEADER_TYPES, types_effective_against
@@ -240,6 +240,10 @@ GUIDE = _load_guide()
 # for the place they belong to, instead of falling through to no hint at all.
 _GUIDE_INDEX = build_index(GUIDE.keys()) if GUIDE else {}
 
+# Every real map name, for validating a target before the prompt hands it to
+# the planner as a literal string to use (see Planner._next_hop's gym case).
+_MAP_NAME_SET = set(MAP_NAMES.values())
+
 
 class Planner:
     """LLM-based strategic planner."""
@@ -380,6 +384,36 @@ class Planner:
 
         return "\n".join(parts)
 
+    @staticmethod
+    def _pending_leader(entry: dict, badge_count: int) -> Optional[str]:
+        """The Gym Leader standing between the player and their NEXT badge at
+        this guide location, or None.
+
+        Kanto's gyms are strictly ordered, and the guide's `battles` list names
+        whichever leader lives on this map regardless of when they are actually
+        reachable - Viridian Gym (Giovanni, badge 8) sits right on the route
+        out of Pallet Town. Surfacing that unconditionally once told a badge-0
+        LLM to go win "badge #1" from Giovanni and seeded the false
+        Route-22-leads-to-Pewter belief (fixed in 80d4b72). So the leader only
+        counts when their position in the ladder IS the badge the player is
+        about to earn.
+
+        Shared by the strategy hint and the NEXT TARGET line specifically so
+        the two can never disagree about whether a gym is pending here - they
+        did, and the disagreement is what this helper exists to prevent.
+        """
+        for b in (entry.get("battles") or []):
+            if b.startswith("Gym Leader "):
+                who = b[len("Gym Leader "):]
+            elif b.startswith("Leader "):
+                who = b[len("Leader "):]
+            else:
+                continue
+            order = list(GYM_LEADER_TYPES)
+            if who in order and order.index(who) == badge_count:
+                return who
+        return None
+
     def _next_hop(self, state: GameState) -> Optional[str]:
         """The guide's `next` location for wherever the player is standing.
 
@@ -387,11 +421,34 @@ class Planner:
         their parent location's route), and None when the guide has nothing to
         say - in which case the prompt gains no NEXT TARGET line at all rather
         than a misleading one.
+
+        EXCEPTION - a pending gym leader outranks the route. Measured
+        2026-09-02: standing in Cerulean City (and even INSIDE Cerulean City
+        Gym) with the objective "Defeat Misty (Cascade Badge)", the model
+        emitted `navigate | Route 24` in 10 of 10 samples. The prompt was not
+        missing the information - the strategy hint said "A Gym Leader battle
+        is here: Gym Leader Misty (Water-type) - win the badge before
+        continuing" - but the NEXT TARGET line is imperative, concrete, and
+        deliberately LAST, and the guide's `next` for Cerulean is ROUTE 24
+        (the walkthrough sends you to Bill and back before Misty). Its "unless
+        the objective clearly needs something else" escape hatch was never
+        taken in any sample.
+
+        So when a leader is pending here, point the line AT the gym instead of
+        past it. All eight gym maps resolve as navigate targets, so this hands
+        over a string the planner can actually path to, which is the whole
+        reason the NEXT TARGET line exists (see _build_prompt).
         """
         guide_key = resolve(state.map_name, _GUIDE_INDEX) if _GUIDE_INDEX else None
         entry = GUIDE.get(guide_key) if guide_key else None
         if not entry:
             return None
+        if self._pending_leader(entry, state.badge_count):
+            gym = f"{guide_key} GYM"
+            # Only if it is a real map name - never invent a target the
+            # planner will fail to resolve and then burn a replan on.
+            if gym in _MAP_NAME_SET:
+                return gym
         nxt = entry.get("next")
         return nxt if nxt and nxt != guide_key else None
 
@@ -427,7 +484,11 @@ class Planner:
             # names already in the guide file (no walkthrough prose is added -
             # see the guide _meta), and they pair with the battle executor.
             obj_text = " ".join(objectives)
-            leader_order = list(GYM_LEADER_TYPES)
+            # Badge-order gating now lives in _pending_leader, shared with
+            # _next_hop so the hint and the NEXT TARGET line cannot disagree
+            # about whether a gym is pending here. They did: the hint said
+            # "win the badge before continuing" while NEXT TARGET pointed at
+            # ROUTE 24, and the model followed NEXT TARGET 10 times out of 10.
             for b in (entry.get("battles") or []):
                 if not (b.startswith("Leader") or b.startswith("Gym Leader")):
                     continue
@@ -444,7 +505,7 @@ class Planner:
                 # 0, seeding a false Route-22-leads-to-Pewter belief that
                 # later stalled a whole task budget. Only hint the leader who
                 # is actually next.
-                if who in leader_order and leader_order.index(who) != state.badge_count:
+                if who != self._pending_leader(entry, state.badge_count):
                     continue
                 if who not in obj_text:
                     hint = (
