@@ -42,10 +42,12 @@ class Harness:
     # blanket "no backward targets ever" rule.
     BACKWARD_STREAK_LIMIT = 2
 
-    # No single task may claim more than this share of the run's REMAINING
-    # steps, nor be cut below MIN_NAVIGATE_BUDGET. See _budget_within_run
-    # for the live failure this fixes.
-    MAX_BUDGET_SHARE_OF_RUN = 0.5
+    # Steps held back when sizing a task, so a task that fails still leaves
+    # the replan room to act. A FIXED reserve, deliberately not a share of
+    # what remains - see _budget_within_run for what the proportional version
+    # did. MIN_NAVIGATE_BUDGET floors the result so the tail of a run cannot
+    # churn out near-zero-budget tasks.
+    REPLAN_RESERVE = 250
     MIN_NAVIGATE_BUDGET = 150
 
     def __init__(self, config: ExperimentConfig, enable_server: bool = False):
@@ -635,16 +637,34 @@ class Harness:
         churn out a burst of near-zero-budget tasks, each costing a real
         LLM call for a step or two of work.
 
-        Note this only ever BINDS when the budget is large relative to what
-        remains - which is exactly the pathological case. On a full-length
-        run (max_steps=20000) the cap sits at 10000+ and nothing changes.
+        The reserve is FIXED, not a share of what remains. The first version
+        of this took half the remaining steps, and that was wrong in both
+        directions - measured 2026-09-02 on a 4-seed, 2000-step batch:
+
+        * It scaled generosity with run length. The same wrong-world-model
+          task (`navigate: Viridian City`, issued at step 285) got 257 steps
+          in an 800-step run and 857 in a 2000-step one - 3.3x more rope
+          purely because the run was longer. That is why the 2000-step batch
+          scored WORSE than the 800-step one (seed 42: 7/11 -> 6/11).
+
+        * It inverted the escalation ladder. _navigate_budget_multiplier
+          escalates 1x->2x->3x on repeated failure precisely so a struggling
+          task gets MORE room; half-of-remaining overrode it downward, so
+          four consecutive attempts at the same cold leg got 743 -> 372 ->
+          186 -> 150. The task that needed more was given less, every time.
+          Seeds 7 and 1000 both died that way on `navigate: Route 4`, which
+          is the gateway to Mt. Moon and therefore to Cerulean.
+
+        A fixed reserve only binds near the END of a run, where budgets must
+        shrink because there genuinely are not steps left. Everywhere else
+        the ladder escalates as designed. On a full-length run
+        (max_steps=20000) it never binds at all.
         """
         remaining = self.config.max_steps - self.total_steps
         if remaining <= 0:
             return budget
-        cap = max(self.MIN_NAVIGATE_BUDGET,
-                  int(remaining * self.MAX_BUDGET_SHARE_OF_RUN))
-        return min(budget, cap)
+        return max(self.MIN_NAVIGATE_BUDGET,
+                   min(budget, remaining - self.REPLAN_RESERVE))
 
     def _resolve_battle_map(self, task: Task) -> Optional[tuple]:
         """(bank, num) of the GYM a `battle` task's named leader stands in.

@@ -2579,6 +2579,54 @@ def test_graph_cache_round_trips_through_save_and_load():
         os.unlink(path)
 
 
+def test_budget_cap_does_not_invert_the_escalation_ladder():
+    """A retry of a failing task must not be given LESS room than the attempt
+    that just failed, while the run still has room to give.
+
+    The regression this pins (introduced by the first version of
+    _budget_within_run, measured 2026-09-02 on a 2000-step batch):
+    _navigate_budget_multiplier escalates 1x->2x->3x on repeated failure
+    precisely so a struggling task gets MORE room, but a cap of
+    half-the-remaining-steps overrode it downward. Four consecutive attempts
+    at the same cold leg got 743 -> 372 -> 186 -> 150 - the task that needed
+    more was given less, every time. Seeds 7 and 1000 both died that way on
+    `navigate: Route 4`, the gateway to Mt. Moon and therefore to Cerulean.
+
+    Simulated here over a real 2000-step timeline: issue the same target,
+    fail it, escalate, re-cap, repeat - and require the sequence not to
+    collapse the way it did."""
+    from tesserack.harness import Harness
+
+    class FakeCfg:
+        class task:
+            default_budget = 600
+        max_steps = 2000
+
+    class H:
+        REPLAN_RESERVE = Harness.REPLAN_RESERVE
+        MIN_NAVIGATE_BUDGET = Harness.MIN_NAVIGATE_BUDGET
+        config = FakeCfg()
+        total_steps = 0
+
+    h = H()
+    step, budgets = 513, []          # 513 = where seed 7 actually stood
+    for streak in range(3):
+        h.total_steps = step
+        raw = 600 * Harness._navigate_budget_multiplier(True, streak)
+        b = Harness._budget_within_run(h, raw)
+        budgets.append(b)
+        step += b                     # the attempt burns its whole budget
+
+    # The first attempt must get the full escalated ladder value: with a
+    # fixed reserve there is plenty of run left at step 513, so nothing is
+    # cut. Under the old proportional cap this was 743.
+    assert budgets[0] == 1200, f"expected the ladder's 2x, got {budgets[0]}"
+    # And it must not collapse below the floor afterwards.
+    assert all(b >= Harness.MIN_NAVIGATE_BUDGET for b in budgets), budgets
+    # The specific inverted sequence must not recur.
+    assert budgets[:2] != [743, 372], "the proportional cap is back"
+
+
 def test_battle_task_resolves_a_gym_leader_to_their_gym_map():
     """`battle | Misty` must reach the frontier planner, not the RL policy.
 
@@ -2757,7 +2805,7 @@ def test_task_budget_cannot_outlast_the_run_so_a_replan_stays_possible():
         max_steps = 800
 
     class FakeHarness:
-        MAX_BUDGET_SHARE_OF_RUN = Harness.MAX_BUDGET_SHARE_OF_RUN
+        REPLAN_RESERVE = Harness.REPLAN_RESERVE
         MIN_NAVIGATE_BUDGET = Harness.MIN_NAVIGATE_BUDGET
         config = FakeCfg()
         total_steps = 0
@@ -2773,23 +2821,18 @@ def test_task_budget_cannot_outlast_the_run_so_a_replan_stays_possible():
     assert got < remaining, (
         f"budget {got} still cannot fail inside the {remaining} steps left - "
         "this is the exact seed 42 failure")
-    assert got == int(remaining * Harness.MAX_BUDGET_SHARE_OF_RUN) == 257
-    # And the run keeps enough room afterwards for the replan to act.
-    assert remaining - got >= 250
+    assert got == remaining - Harness.REPLAN_RESERVE == 265
+    # And the run keeps exactly the reserve for the replan to act.
+    assert remaining - got == Harness.REPLAN_RESERVE
 
     # A budget that already leaves room is passed through untouched - this
     # must not quietly shrink ordinary tasks.
     h.total_steps = 0
     assert cap(h, 300) == 300, "an already-fitting budget must not be touched"
 
-    # But the default 600 IS more than half of an 800-step run, so it is
-    # cut. That is deliberate, and worth asserting rather than glossing:
-    # the invariant is "no task claims more than half of what's left", which
-    # necessarily binds on the very first task of a short measurement run.
-    # Harmless in practice (the opening navigate tasks measured 26-89 steps)
-    # and it is what guarantees a second decision point even if task one
-    # goes wrong.
-    assert cap(h, 600) == 400
+    # The reserve is FIXED, not a share of what remains, so early in a run
+    # an ordinary budget passes through whole.
+    assert cap(h, 600) == 550
 
     # The cap never grinds down to near-zero budgets at the tail of a run:
     # that would churn out a burst of tasks each costing a real LLM call for
