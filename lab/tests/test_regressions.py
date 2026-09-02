@@ -2579,6 +2579,82 @@ def test_graph_cache_round_trips_through_save_and_load():
         os.unlink(path)
 
 
+def test_battle_task_resolves_a_gym_leader_to_their_gym_map():
+    """`battle | Misty` must reach the frontier planner, not the RL policy.
+
+    Every task type except NAVIGATE fell through to the policy - semi-random
+    presses, since that policy was measured not to out-navigate random
+    weights. It never mattered: 808 of 808 tasks ever issued in this
+    project's history were `navigate`, because 828 of 828 objectives handed
+    to the LLM were "Reach <somewhere>". Once NEXT TARGET stopped pointing
+    past a pending gym the model began emitting `battle | Misty`, which would
+    have flailed.
+
+    The leader -> gym mapping is derived from the guide's own `battles` lists
+    rather than a new table, so it cannot drift from what the prompt reasons
+    about."""
+    from tesserack.tasks import Task, TaskType, TaskStatus
+    from tesserack.state import MAP_NAMES
+    h = _bare_harness_with_checker()
+    n2m = {n: bn for bn, n in MAP_NAMES.items()}
+
+    def battle(target):
+        return Task(type=TaskType.BATTLE, target=target, status=TaskStatus.ACTIVE)
+
+    assert h._resolve_battle_map(battle("Misty")) == n2m["CERULEAN CITY GYM"]
+    assert h._resolve_battle_map(battle("Brock")) == n2m["PEWTER CITY GYM"]
+    # Case/spacing must not matter - the LLM's spelling varies.
+    assert h._resolve_battle_map(battle("  misty ")) == n2m["CERULEAN CITY GYM"]
+
+    # A non-gym trainer has no durable RAM flag to verify against (see
+    # TaskChecker._check_battle) and must stay on the old path.
+    assert h._resolve_battle_map(battle("Team Rocket Grunt")) is None
+    assert h._resolve_battle_map(battle("")) is None
+    # And a NAVIGATE task must never be routed through this.
+    assert h._resolve_battle_map(
+        Task(type=TaskType.NAVIGATE, target="Misty", status=TaskStatus.ACTIVE)) is None
+
+
+def test_planner_walks_out_of_a_target_room_it_is_already_standing_in():
+    """Why a `battle` task hands the last few tiles back to the policy.
+
+    The frontier planner is a map-to-map router: on arriving at its target it
+    clears the target (see act's _explicit_target reset) and reverts to
+    checkpoint-forward exploration, i.e. heads for the nearest exit. So
+    driving it while already inside the gym produces a deterministic in-out
+    loop, because from outside it correctly routes back in.
+
+    This test pins that behaviour so the arrival guard in _execute_task_step
+    is not removed as redundant. It is a statement of a real limitation, not
+    of desired behaviour - engaging the leader needs a tile-level approach to
+    a specific NPC, which needs a production object-event reader and a save
+    state in a gym to verify against. Neither exists yet."""
+    from tesserack.frontier import FrontierPlanner
+    GYM, OUTSIDE = (7, 5), (3, 3)
+    w = _FakeWorld()
+    w.add_map(GYM, {(x, y) for x in range(5) for y in range(6)},
+              warps=[(OUTSIDE, 2, 5)])
+    w.add_map(OUTSIDE, [(0, 0)], warps=[(GYM, 0, 0)])
+    w.cur = (GYM, 2, 1)
+
+    p = FrontierPlanner()
+    left_after = None
+    for i in range(40):
+        st = w.state()
+        if (st.map_bank, st.map_num) != GYM:
+            left_after = i
+            break
+        p.set_target(*GYM)      # re-set every step, exactly as _navigate_step does
+        a = p.act(st, w)
+        if a:
+            w.step(a)
+
+    assert left_after is not None, (
+        "the planner stayed inside its own target map - if this is now true, "
+        "the arrival guard in _execute_task_step may no longer be needed")
+    assert left_after <= 10, f"expected a prompt exit, took {left_after} steps"
+
+
 def _prompt_state(map_name, badges):
     from tesserack.state import GameState, MAP_NAMES, Pokemon
     n2m = {n: bn for bn, n in MAP_NAMES.items()}

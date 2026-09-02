@@ -15,7 +15,7 @@ from .tasks import Task, TaskType, TaskStatus, TaskChecker, parse_task
 from .bundles import normalize
 from .frontier import FrontierPlanner
 from . import battle
-from .llm import Planner, OllamaBackend, OpenAIBackend, LlamaCppBackend, LLMConfig
+from .llm import Planner, OllamaBackend, OpenAIBackend, LlamaCppBackend, LLMConfig, GUIDE
 from .policy import PolicyNetwork, Experience, ACTION_TO_IDX
 from .metrics import MetricsLogger
 from .config import ExperimentConfig, CHECKPOINTS
@@ -646,6 +646,53 @@ class Harness:
                   int(remaining * self.MAX_BUDGET_SHARE_OF_RUN))
         return min(budget, cap)
 
+    def _resolve_battle_map(self, task: Task) -> Optional[tuple]:
+        """(bank, num) of the GYM a `battle` task's named leader stands in.
+
+        Until now every task type except NAVIGATE fell through to the RL
+        policy - i.e. semi-random button presses, since that policy was
+        measured not to out-navigate random weights. That never mattered,
+        because across the whole project's run history 808 of 808 tasks
+        issued were `navigate`; the LLM had never been asked a non-navigation
+        question (828 of 828 objectives were "Reach <somewhere>"). Once the
+        NEXT TARGET line stopped pointing past a pending gym, the model
+        started emitting `battle | Misty` - and it would have flailed.
+
+        A gym-leader battle has a place attached to it, so the honest first
+        step is to reuse the machinery that already works: resolve the leader
+        to their gym map and let the frontier planner walk there, fighting
+        anything that starts on the way (_navigate_step auto-engages trainer
+        battles through the real battle executor).
+
+        The leader -> gym mapping comes from the guide's own `battles` lists
+        rather than a new hand-written table, so it cannot drift from the data
+        the prompt already reasons about. Returns None for a non-gym trainer -
+        those leave no durable RAM flag to verify anyway (see
+        TaskChecker._check_battle) and stay on the old path.
+        """
+        if task.type != TaskType.BATTLE or not task.target:
+            return None
+        wanted = normalize(task.target)
+        if not wanted:
+            return None
+        for key, entry in GUIDE.items():
+            for b in (entry.get("battles") or []):
+                if b.startswith("Gym Leader "):
+                    who = b[len("Gym Leader "):]
+                elif b.startswith("Leader "):
+                    who = b[len("Leader "):]
+                else:
+                    continue
+                # "Misty" must match `battle | Misty`, and the guide's own
+                # "Gym Leader Misty" spelling, without matching a substring
+                # of some other name.
+                if normalize(who) != wanted:
+                    continue
+                val = self.task_checker.location_map.get(normalize(f"{key} GYM"))
+                if val is not None:
+                    return (val >> 8, val & 0xFF)
+        return None
+
     def _resolve_task_map(self, task: Task) -> Optional[tuple]:
         """(bank, num) for a NAVIGATE task's free-text target, via the same
         location table TaskChecker uses to verify completion (all 425 verified
@@ -971,8 +1018,33 @@ class Harness:
         # use_item/talk), and any navigate target the planner can't resolve
         # (a room name, a vague phrase), still runs through the policy exactly
         # as before.
-        nav_target = (self._resolve_task_map(task)
-                     if task.type == TaskType.NAVIGATE else None)
+        # A gym-leader `battle` task resolves to that leader's gym and is
+        # driven by the planner too - see _resolve_battle_map. Everything
+        # still unresolved (a non-gym trainer, catch/train/buy/use_item/talk,
+        # or a navigate target the planner can't place) keeps the old policy
+        # path exactly as before.
+        if task.type == TaskType.NAVIGATE:
+            nav_target = self._resolve_task_map(task)
+        else:
+            nav_target = self._resolve_battle_map(task)
+            # ARRIVED. The planner is a map-to-map router: once standing on
+            # its target map it clears the target and reverts to
+            # checkpoint-forward exploration, which means heading for the
+            # nearest exit. Measured directly against the fake world: given a
+            # gym-shaped room with one exit and the target re-set every step
+            # (as _navigate_step does), it walks OUT in 5 steps. Driving it
+            # here would produce a deterministic in-out loop, since from
+            # outside the gym it correctly routes back in.
+            #
+            # Actually engaging the leader needs a tile-level approach to a
+            # specific NPC - object events are readable at gObjectEvents
+            # (verified, used by scripts/_movement_probe.py) but there is no
+            # production reader yet, and no save state anywhere in or near a
+            # gym to verify such a thing against. So the last few tiles stay
+            # on the old policy path for now: no worse than before this
+            # existed, and strictly better on the whole journey there.
+            if nav_target is not None and nav_target == (state.map_bank, state.map_num):
+                nav_target = None
         if nav_target is not None:
             new_state = self._navigate_step(state, nav_target)
             action = "none"       # only used for the `moved` log line below
