@@ -377,8 +377,29 @@ class FrontierPlanner:
         """Write the learned graph to `path` as JSON, tagged with this code's
         own content hash (see _graph_cache_version). Only the pure map-
         topology structures are saved - _visited/_cur_node/_pending/
-        _explicit_target are per-run/per-task state, not map knowledge, and
-        are deliberately left out."""
+        _explicit_target/_blocked are per-run/per-task state, not map
+        knowledge, and are deliberately left out.
+
+        _blocked belongs in that per-run list even though it looks like map
+        knowledge, and used to be saved here. It is NOT a fact about the
+        ROM: an entry is added after just two consecutive failed presses
+        (see act()), which a transient condition produces routinely - an NPC
+        standing on the tile, a text box eating the presses, the ~16-frame
+        lag before a move shows up in RAM. Persisting those made a momentary
+        stall a permanent, cross-run "this tile is impassable in this
+        direction", and since nothing ever removes an entry the set only
+        ever grew. Measured 2026-09-02: 12 entries on a fresh cache vs 85 on
+        one a handful of runs old (65 of them inside Pewter City buildings
+        the agent had wandered into and stalled in), and the poisoned cache
+        cost 2 checkpoints of story depth on a fixed seed - the same
+        navigate task that finishes in ~181 steps on a fresh cache never
+        completed at all in 565. Note _graph_cache_version does NOT catch
+        this: the poison accrues within a single code version.
+
+        Keeping it per-run preserves what it was actually built for -
+        stopping an exit-crossing oscillation *within* a run (see act() and
+        _exit_step_dir) - while dropping the cross-run accumulation, which
+        was never the point."""
         data = {
             "version": _graph_cache_version(),
             "grid_cache": {
@@ -406,7 +427,6 @@ class FrontierPlanner:
                 json.dumps(node): {json.dumps(dest): eid for dest, eid in edges.items()}
                 for node, edges in self._adj.items()
             },
-            "blocked": sorted(self._blocked),
         }
         Path(path).write_text(json.dumps(data, indent=1), encoding="utf-8")
 
@@ -455,7 +475,14 @@ class FrontierPlanner:
             }
             for node, edges in data.get("adj", {}).items()
         }
-        self._blocked = {_tuplify(b) for b in data.get("blocked", [])}
+        # A "blocked" key is deliberately NOT read, even when the file has
+        # one. Older caches (and any written before 2026-09-02) carry an
+        # accumulated set that is actively harmful to trust - see
+        # save_cache's docstring for the measurement. Ignoring it rather
+        # than migrating the file means an existing poisoned cache heals
+        # itself on the next load: the stale entries are dropped here, and
+        # the next save_cache stops writing them back.
+        self._blocked = set()
         return True
 
     # ---- LLM visibility: a short digest of what this planner has learned -

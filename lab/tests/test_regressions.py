@@ -2560,13 +2560,76 @@ def test_graph_cache_round_trips_through_save_and_load():
         assert p2._node_exits == p._node_exits
         assert p2._exit_dest == p._exit_dest
         assert p2._adj == p._adj
-        assert p2._blocked == p._blocked
+        # _blocked deliberately does NOT round-trip - it is per-run state,
+        # not map topology. See test_blocked_moves_do_not_persist_across_runs
+        # and save_cache's docstring.
+        assert p2._blocked == set()
         # Sanity: at least one node key is a real (bank, num, region) tuple
         # with a nested region tuple, not a list left over from JSON.
         some_node = next(iter(p2._node_exits))
         assert isinstance(some_node, tuple) and len(some_node) == 3
         if some_node[2] is not None:
             assert isinstance(some_node[2], tuple)
+    finally:
+        os.unlink(path)
+
+
+def test_blocked_moves_do_not_persist_across_runs():
+    """A give-up entry is per-RUN state and must never survive into the next
+    run, in either direction: not written by save_cache, and not read back
+    even from a file that already contains one.
+
+    The live failure this reproduces (measured 2026-09-02, seeds 42/7/1000/
+    2024 through guide_bridge_run.py): _blocked entries were persisted and
+    nothing ever removed one, so every run permanently foreclosed more tiles
+    - 12 entries on a fresh cache, 85 after a handful of runs. Most were
+    transient stalls (an NPC in the way, a text box eating presses), not
+    real walls. The accumulated set cost 2 checkpoints of story depth on a
+    fixed seed: `navigate: Pewter City` from Viridian Forest, which finishes
+    in ~181 steps on a fresh cache, never completed at all in 565 steps on
+    the poisoned one.
+
+    Blocking still works WITHIN a run - that is what it was built for (see
+    test_act_marks_a_permanently_blocked_exit_as_tried_instead_of
+    _oscillating). Only the cross-run carry-over is wrong."""
+    import tempfile, os, json
+    from tesserack.frontier import FrontierPlanner
+
+    p = _planner_with_learned_edges()
+    p._blocked.add((3, 1, 5, 5, "up"))
+    p._blocked.add((3, 1, 6, 5, "left"))
+    assert p._blocked, "test setup failed to record a blocked move"
+
+    fd, path = tempfile.mkstemp(suffix=".json")
+    os.close(fd)
+    try:
+        # 1. save_cache does not write it at all.
+        p.save_cache(path)
+        raw = json.loads(open(path, encoding="utf-8").read())
+        assert "blocked" not in raw, \
+            "save_cache still persists _blocked - it is per-run state"
+
+        # The real map topology is of course still saved - this fix must not
+        # cost the planner its actual learned knowledge.
+        assert raw["adj"], "save_cache dropped the learned graph too"
+
+        # 2. A fresh planner loading that file starts with nothing blocked.
+        p2 = FrontierPlanner()
+        assert p2.load_cache(path) is True
+        assert p2._blocked == set()
+        assert p2._adj == p._adj, "the learned graph should still round-trip"
+
+        # 3. The self-healing case: an OLDER cache file that still carries a
+        # "blocked" key (every cache written before this fix) must have it
+        # ignored, not honoured - otherwise an already-poisoned file on disk
+        # would keep poisoning runs forever.
+        raw["blocked"] = [[3, 1, 5, 5, "up"], [3, 1, 6, 5, "left"]]
+        open(path, "w", encoding="utf-8").write(json.dumps(raw))
+        p3 = FrontierPlanner()
+        assert p3.load_cache(path) is True
+        assert p3._blocked == set(), \
+            "load_cache honoured a legacy 'blocked' key - poisoned caches " \
+            "on disk would never heal"
     finally:
         os.unlink(path)
 
