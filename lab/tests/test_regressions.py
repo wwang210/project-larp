@@ -736,6 +736,144 @@ def test_bearing_target_none_once_every_progression_map_is_seen():
     assert h._bearing_target() is None
 
 
+class _FakeLLMPlanner:
+    """Stands in for tesserack.llm.Planner: returns scripted TASK responses
+    in order, one per call, so a test can script exactly what the LLM
+    "says" without a real Ollama call."""
+    def __init__(self, responses):
+        self._responses = list(responses)
+        self.calls = 0
+
+    def get_next_task(self, state, objective, failure_context, map_knowledge):
+        r = self._responses[min(self.calls, len(self._responses) - 1)]
+        self.calls += 1
+        return r
+
+
+class _FakeNavPlanner:
+    """Stands in for FrontierPlanner for _get_next_task's budget-escalation
+    block - always "known", so that logic is a no-op and does not
+    interfere with the backward-streak guard under test."""
+    def has_visited_map(self, bank, num):
+        return True
+
+    def has_known_route(self, bank, num):
+        return True
+
+    def graph_digest(self):
+        return ""
+
+
+def _bare_llm_harness(seen=()):
+    """A Harness with only the fields _get_next_task touches - no emulator,
+    no real LLM, no real FrontierPlanner - mirroring _bare_harness's own
+    "only what the logic under test needs" philosophy."""
+    from tesserack.config import ExperimentConfig
+    h = _bare_harness()
+    h._maps_seen = set(seen)
+    h._reached_checkpoints = set()
+    h.current_task = None
+    h.replan_count = 0
+    h._same_target_fail_streak = 0
+    h._backward_streak = 0
+    h._nav_planner = _FakeNavPlanner()
+    h.task_checker = TaskChecker()
+    h.server = None
+    h.config = ExperimentConfig.from_file("configs/firered_llm.json")
+    return h
+
+
+def test_backward_streak_guard_leaves_one_or_two_revisits_alone():
+    """A single backtrack (heal, buy Poke Balls) - or even two in a row -
+    must sail through untouched. The guard exists for a STREAK, not any
+    one backward target, precisely because this save carries a party of
+    5 and only 2 Poke Balls, so legitimate backtracking is real."""
+    from tesserack.state import GameState
+    h = _bare_llm_harness()
+    route2_bn = h._name_to_map["ROUTE 2"]
+    vcity_bn = h._name_to_map["VIRIDIAN CITY"]
+    h._maps_seen = {route2_bn, vcity_bn}
+    h.planner = _FakeLLMPlanner([
+        "TASK: navigate | Viridian City | heading back to heal",
+        "TASK: navigate | Route 2 | heading back to the mart",
+    ])
+    st = GameState(map_id=0, player_x=0, player_y=0, map_bank=3, map_num=20)
+
+    h._get_next_task(st)
+    assert h.current_task.target == "Viridian City", (
+        "a single revisit was overridden - the guard must not fire on one")
+
+    h._get_next_task(st)
+    assert h.current_task.target == "Route 2", (
+        "two revisits in a row were overridden - BACKWARD_STREAK_LIMIT is 2, "
+        "meaning two must still be allowed through")
+
+
+def test_backward_streak_guard_overrides_the_third_consecutive_revisit():
+    """Live bug (2026-09-01, guide_bridge_run.py seed 2024): believing
+    Pewter City is reachable via Route 22, the LLM issued 5 straight
+    navigate tasks re-targeting maps already visited this run before
+    happening to land on the real route - too late to finish in budget.
+    Two of four seeds in that measurement lost real depth to exactly
+    this. The third consecutive revisited-map target must be overridden
+    with a direct navigate to the real next forward checkpoint instead
+    of whatever the LLM proposed."""
+    from tesserack.state import GameState
+    h = _bare_llm_harness()
+    route2_bn = h._name_to_map["ROUTE 2"]
+    vcity_bn = h._name_to_map["VIRIDIAN CITY"]
+    forest_bn = h._name_to_map["VIRIDIAN FOREST"]
+    h._maps_seen = {route2_bn, vcity_bn, forest_bn}
+    h.planner = _FakeLLMPlanner([
+        "TASK: navigate | Viridian City | wrong belief about Route 22",
+        "TASK: navigate | Route 2 | still chasing the wrong belief",
+        "TASK: navigate | Viridian Forest | still wrong",
+    ])
+    st = GameState(map_id=0, player_x=0, player_y=0, map_bank=3, map_num=20)
+
+    h._get_next_task(st)   # 1st revisit - allowed
+    h._get_next_task(st)   # 2nd revisit - allowed
+    h._get_next_task(st)   # 3rd revisit - must be overridden
+
+    assert h.current_task.target == "PEWTER CITY", (
+        f"expected the guard to override the 3rd consecutive revisit with "
+        f"the real next forward checkpoint (PEWTER CITY) - got "
+        f"{h.current_task.target!r} instead (whatever the LLM proposed), "
+        f"meaning the backward-streak guard did not fire"
+    )
+    assert h._backward_streak == 0, "the streak must reset after firing"
+
+
+def test_backward_streak_guard_resets_on_a_genuinely_new_target():
+    """A revisit followed by real forward progress must not carry a stale
+    streak into later revisits - only CONSECUTIVE revisits count."""
+    from tesserack.state import GameState
+    h = _bare_llm_harness()
+    route2_bn = h._name_to_map["ROUTE 2"]
+    vcity_bn = h._name_to_map["VIRIDIAN CITY"]
+    forest_bn = h._name_to_map["VIRIDIAN FOREST"]
+    h._maps_seen = {route2_bn, vcity_bn, forest_bn}
+    h.planner = _FakeLLMPlanner([
+        "TASK: navigate | Viridian City | revisit 1",
+        "TASK: navigate | Route 2 | revisit 2",
+        "TASK: navigate | Pewter City | genuine forward progress",
+        "TASK: navigate | Viridian Forest | revisit again, streak restarts",
+    ])
+    st = GameState(map_id=0, player_x=0, player_y=0, map_bank=3, map_num=20)
+
+    h._get_next_task(st)
+    h._get_next_task(st)
+    h._get_next_task(st)
+    assert h.current_task.target == "Pewter City", "forward progress must never be overridden"
+    assert h._backward_streak == 0, "a genuinely new target must reset the streak"
+
+    h._get_next_task(st)
+    assert h.current_task.target == "Viridian Forest", (
+        "the streak was not actually reset - a single revisit right after "
+        "real progress was wrongly overridden"
+    )
+
+
 def test_progression_reward_fires_once_per_new_forward_map():
     """Pays only for advancing the frontier: not the start map, not a re-entry,
     not a backtrack to an earlier map - and again when it pushes past."""

@@ -35,6 +35,13 @@ class Harness:
     # recovering ~94% of the 515-step stall that motivated this.
     BATTLE_STALL_LIMIT = 30
 
+    # How many consecutive LLM-issued navigate tasks may target a map
+    # already visited this run before _get_next_task overrides the next
+    # one with a direct forward target. See that method's own comment for
+    # the live failure this guards against and why it is a streak, not a
+    # blanket "no backward targets ever" rule.
+    BACKWARD_STREAK_LIMIT = 2
+
     def __init__(self, config: ExperimentConfig, enable_server: bool = False):
         self.config = config
         self.total_steps = 0
@@ -107,6 +114,11 @@ class Harness:
         # failed - see _get_next_task's budget escalation. A fresh boot
         # (or any different target) starts this at 0.
         self._same_target_fail_streak = 0
+        # How many times IN A ROW the LLM has asked to navigate to a map
+        # already visited this run - see _get_next_task's backward-streak
+        # guard. A fresh boot (or any genuinely new-map target) starts
+        # this at 0.
+        self._backward_streak = 0
         # Guide bridge: NAVIGATE tasks (hierarchical_llm) are driven by the
         # FrontierPlanner rather than the RL policy - measured this session, the
         # trained policy does not reliably navigate even to reward-adjacent
@@ -484,6 +496,63 @@ class Harness:
                     )
                     task.budget = self.config.task.default_budget * self._navigate_budget_multiplier(
                         unknown, self._same_target_fail_streak)
+
+                # BACKWARD-STREAK GUARD.
+                #
+                # Live-measured (2026-09-01, guide_bridge_run.py, seed
+                # 2024): the LLM can reason from a wrong belief about map
+                # connectivity ("Pewter City is reachable via Route 22" -
+                # it is not) and, once wrong, keeps re-targeting maps it
+                # has already stood on this run while chasing the mistake
+                # - 5 straight navigate tasks (Viridian City -> Route 22
+                # -> Route 2 -> Viridian Forest -> Pewter City, the last
+                # one finally correct but too late to finish in budget)
+                # before it happened to land on the real route. Two of
+                # four seeds in that measurement lost real depth to
+                # exactly this.
+                #
+                # The obvious fix - reject any target behind the furthest
+                # point reached - was deliberately NOT taken: this save
+                # carries a party of 5 and only 2 Poke Balls, so a
+                # legitimate need to backtrack (heal at a Center, restock
+                # at a Mart) is real, and a blanket rule would block that
+                # exactly as hard as it blocks the confused case. A
+                # single revisit, or even two in a row, is left
+                # completely alone - only a STREAK is evidence of
+                # unproductive wandering rather than a deliberate errand.
+                #
+                # Deliberately a plain counter, not a verdict rendered to
+                # the LLM about which routes are "good" or "dead ends" -
+                # that exact idea was tried once already for the graph-
+                # memory digest (see Planner Graph Memory notes) and had
+                # to be walked back after two live bugs in the
+                # classification itself. Counting requires no semantic
+                # judgment about the LLM's reasoning at all, so it cannot
+                # repeat that failure mode.
+                #
+                # _bearing_target() - already used by the (currently
+                # dormant) goal-bearing feature - is exactly "the next
+                # forward checkpoint map ahead of the furthest reached",
+                # which is what a forced correction should aim at.
+                # Silently does nothing if it returns None (nowhere
+                # further forward is known yet, or the run reached the
+                # end) rather than substituting a worse guess.
+                if target_map is not None and target_map in self._maps_seen:
+                    self._backward_streak += 1
+                else:
+                    self._backward_streak = 0
+                if self._backward_streak > self.BACKWARD_STREAK_LIMIT:
+                    forward_bn = self._bearing_target()
+                    forward_name = MAP_NAMES.get(forward_bn) if forward_bn else None
+                    if forward_name is not None:
+                        print(f"[BACKWARD-STREAK GUARD] {self._backward_streak} "
+                              f"consecutive revisited-map targets - overriding "
+                              f"with a direct navigate to {forward_name}")
+                        task = Task(type=TaskType.NAVIGATE, target=forward_name,
+                                   reason="backward-streak guard: forcing forward progress",
+                                   status=TaskStatus.ACTIVE,
+                                   budget=self.config.task.default_budget * 2)
+                    self._backward_streak = 0
             self.current_task = task
             self.replan_count = 0
             print(f"[TASK] {task.to_prompt()} (budget: {task.budget})")
