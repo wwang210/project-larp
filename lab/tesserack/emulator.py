@@ -494,6 +494,66 @@ class Emulator:
     # priming dominates the whole call.
     BATTLE_MENU_RETRY_PRESSES = 10
 
+    # The Pokemon Center 1F counter, verified from RAM inside Pewter City's
+    # (scripts/_center_recon and the walkable grid it dumped): the counter is
+    # the unwalkable row y=3 spanning x=4..10, the nurse stands behind it at
+    # (7, 2), and (7, 4) is the walkable tile directly in front. Every
+    # FireRed Pokemon Center 1F shares one layout, but heal_at_counter still
+    # CHECKS for a live NPC on NURSE_TILE before pressing anything rather
+    # than trusting that.
+    NURSE_TILE = (7, 2)
+    NURSE_STAND_TILE = (7, 4)
+
+    def heal_at_counter(self, party_hp, player_xy, face_up, max_settle: int = 60) -> bool:
+        """Talk to the Pokemon Center nurse and rest the party.
+
+        The agent has never healed, by any mechanism. There is no Center
+        handling anywhere, and `Deaths: 0` across every measured run means even
+        the game's own whiteout auto-heal has never fired - so party HP has
+        only ever decreased over a run. 30 runs have ENDED standing inside a
+        Pokemon Center without knowing what to do there.
+
+        Button discipline follows this file's hard-won rule - "A can select
+        into a submenu or confirm something unintended, B only ever dismisses"
+        - so A is pressed exactly twice (open the dialogue, confirm YES on a
+        prompt whose cursor defaults to YES) and everything after is cleared
+        with B. Mashing A here would risk re-opening the nurse's dialogue on a
+        loop, which is the same shape as the documented bug where A near a
+        defeated trainer re-triggers them forever.
+
+        Callables, not a StateReader, for the same reason as escape_battle
+        (state.py imports this module):
+          `party_hp`  -> [(current, max), ...] for the party
+          `player_xy` -> (x, y) in map coordinates
+          `face_up`   -> press up once so the player faces the counter
+
+        Returns True only when RAM says every party member is at full HP -
+        the actual goal state - and False otherwise. It never reports success
+        from "the buttons were pressed".
+        """
+        def _full():
+            hp = party_hp()
+            return bool(hp) and all(cur >= mx for cur, mx in hp)
+
+        if player_xy() != self.NURSE_STAND_TILE:
+            return False
+
+        face_up()
+        # Open the dialogue, then confirm YES.
+        for _ in range(2):
+            self.press("a", hold_frames=6, release_frames=5)
+            self.step(30)
+
+        # Clear the heal animation and the closing line with B only, checking
+        # RAM as we go so this stops the moment the party is actually whole
+        # rather than pressing a fixed number of times.
+        for _ in range(max_settle):
+            if _full():
+                return True
+            self.press("b", hold_frames=5, release_frames=5)
+            self.step(8)
+        return _full()
+
     def escape_battle(self, is_in_battle, can_flee=None, party_hp=None,
                       max_attempts: int = 8) -> bool:
         """Flee a wild battle by selecting RUN.

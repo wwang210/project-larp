@@ -166,6 +166,23 @@ class Addresses:
     # Pewter City, S Viridian City; Pallet -> N Route 1, S Route 21).
     GMAPHEADER = 0x02036DFC
     MAPHEADER_CONNECTIONS_OFF = 0x0C
+
+    # gObjectEvents - the LIVE NPC/player sprite table (not the map's static
+    # event list): 16 slots of 0x24 bytes, slot 0 always the player. Byte 0
+    # bit 0 is the "active" flag; the current tile is a u16 pair at +0x10/+0x12
+    # in BUFFER coordinates, so subtract MAP_OFFSET to get map coordinates
+    # (the same frame as player_x/y and warp tiles).
+    #
+    # Address and layout verified in use by scripts/_movement_probe.py, which
+    # reads this table every step to attribute blocked moves to a standing NPC
+    # rather than to the collision grid. Promoted out of that probe because
+    # talking to a specific NPC - the Pokemon Center nurse, and later a gym
+    # leader - needs to know where they are, and guessing was not acceptable.
+    OBJECT_EVENTS = 0x02036E38
+    OBJECT_EVENT_STRIDE = 0x24
+    OBJECT_EVENT_COUNT = 16
+    OBJECT_EVENT_X_OFF = 0x10
+    OBJECT_EVENT_Y_OFF = 0x12
     CONNECTION_DIR = {1: (0, 1), 2: (0, -1), 3: (-1, 0), 4: (1, 0)}  # dir -> (dx, dy)
 
     # Warps (building/gate/cave entrances), for goal-bearing through gates that
@@ -618,6 +635,33 @@ class StateReader:
             d = self.emu.read_memory(base)
             if d in Addresses.CONNECTION_DIR:
                 out.append((d, self.emu.read_memory(base + 8), self.emu.read_memory(base + 9)))
+        return out
+
+    def read_object_events(self, include_player: bool = False) -> list:
+        """Live NPC positions on the current map: [(slot, x, y), ...] in the
+        player's own map coordinates.
+
+        Slot 0 is the player and is skipped unless `include_player`. Inactive
+        slots are omitted. Empty list rather than an exception if the table
+        looks unpopulated - a caller that cannot find who it wants should
+        decline to act, not crash.
+
+        Exists so an interaction can be aimed at a SPECIFIC person. Pressing A
+        blindly near NPCs is a documented way to break this project (it
+        re-opens a defeated trainer's dialogue forever - see
+        _navigate_step's stale-flag watchdog), so "walk to the nurse and talk"
+        has to mean an actual verified tile, not a remembered map layout.
+        """
+        out = []
+        for i in range(Addresses.OBJECT_EVENT_COUNT):
+            base = Addresses.OBJECT_EVENTS + i * Addresses.OBJECT_EVENT_STRIDE
+            if not (self.emu.read_memory(base) & 1):
+                continue
+            if i == 0 and not include_player:
+                continue
+            x = self.emu.read_u16(base + Addresses.OBJECT_EVENT_X_OFF)
+            y = self.emu.read_u16(base + Addresses.OBJECT_EVENT_Y_OFF)
+            out.append((i, x - Addresses.MAP_OFFSET, y - Addresses.MAP_OFFSET))
         return out
 
     def read_warps(self) -> list:
