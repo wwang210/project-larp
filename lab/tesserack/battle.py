@@ -94,6 +94,48 @@ GYM_LEADER_TYPES = {
 }
 
 
+# Each leader's team as (LOWEST level, ACE level). Same category as
+# GYM_LEADER_TYPES above - well-known public game facts, hand-transcribed, not
+# read from ROM and not the guide's prose.
+#
+# CONFIDENCE IS NOT UNIFORM, and callers should know it:
+#   * Brock (Geodude 12, Onix 14) and Misty (Staryu 18, Starmie 21) are the
+#     two this project actually uses today, and are long-established FR/LG
+#     numbers.
+#   * The later six are transcribed from general knowledge and have NOT been
+#     checked against a Bulbapedia/Serebii-grade source or against the ROM.
+#     Treat them as approximate. They only feed a "keep fighting or flee"
+#     heuristic, so being a level or two out costs some grinding, not
+#     correctness - but do not build anything precise on them unverified.
+#
+# The honest fix for the tail of this table is the one this project always
+# reaches for: read it from RAM. enemy_party is fully readable once a battle
+# starts (that is how the Route 3 freeze was diagnosed), so the first time the
+# agent actually stands in each gym, these can be replaced with measurements.
+# Tracked in the vault as the "guide richness - level table" item.
+GYM_LEADER_TEAM_LEVELS = {
+    "Brock": (12, 14),
+    "Misty": (18, 21),
+    "Lt. Surge": (18, 24),
+    "Erika": (24, 29),
+    "Koga": (37, 43),
+    "Sabrina": (37, 43),
+    "Blaine": (40, 47),
+    "Giovanni": (42, 50),
+}
+
+
+def next_gym_leader(badge_count: int):
+    """The leader standing between the player and their next badge, or None
+    once all eight are earned. Kanto's gyms are strictly ordered, so the badge
+    count IS the index - the same rule Planner._pending_leader uses to keep a
+    badge-0 agent from being sent to Giovanni (see 80d4b72)."""
+    order = list(GYM_LEADER_TYPES)
+    if 0 <= badge_count < len(order):
+        return order[badge_count]
+    return None
+
+
 def types_effective_against(defender_type: str) -> list:
     """Attacker types that hit `defender_type` for a 2x multiplier - i.e. what
     a player would want on their team BEFORE walking into a gym of that type.

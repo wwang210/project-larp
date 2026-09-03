@@ -1579,6 +1579,25 @@ class Harness:
             # Out of balls, or it broke free every time - fall through and
             # leave rather than stand in the encounter collecting penalties.
 
+        # TRAIN-BY-FIGHTING. A wild encounter is the only XP the agent can
+        # get - trainer battles are ~5 per deep run - and fleeing every one of
+        # them is why the party has never gained a level. When the Pokemon
+        # that actually answers the NEXT gym is below that leader's WEAKEST
+        # team member, stay in and fight instead of running.
+        #
+        # Returning False (rather than fighting here) hands the encounter to
+        # the caller's _handle_trainer_battle via _navigate_step, which picks
+        # moves by type effectiveness and STAB - the same executor that fights
+        # trainers, and now protected by the forced-switch watchdog. Nothing
+        # about a wild battle needs different handling once we decide not to
+        # run: can_flee is only ever consulted by escape_battle.
+        #
+        # Gated on the COUNTER, not the whole party, on purpose: this save
+        # carries a Lv4 Caterpie and a Lv4 Kakuna that would never clear any
+        # threshold, so "every member is under-levelled" would train forever.
+        if self._should_train_by_fighting(state):
+            return False
+
         if self.config.auto_escape_battles and state.can_flee:
             self.emulator.escape_battle(
                 is_in_battle=lambda: self.state_reader.read().in_battle,
@@ -1588,6 +1607,60 @@ class Harness:
             return True
 
         return False
+
+    def _should_train_by_fighting(self, state: GameState) -> bool:
+        """Is the party too weak for the next gym to justify fleeing?
+
+        The measured problem: `auto_escape_battles` runs from every wild
+        encounter, so the ONLY XP a run ever sees is ~5 unavoidable trainer
+        battles. The natural fixture's Pikachu - the Electric answer to
+        Misty's Water team - sits at Lv10 against a Starmie at Lv21 and has
+        never gained a level in any run.
+
+        The threshold is the leader's WEAKEST member, not their ace: clearing
+        the ace is a much longer grind, and being able to beat the lead-off is
+        the point at which fighting stops being hopeless.
+
+        Which Pokemon is measured matters. This asks about the best TYPE
+        COUNTER in the party (Electric/Grass for Misty, via
+        types_effective_against - the same table the prompt's counter hint
+        uses), falling back to the party's strongest member when nothing
+        counters. Measuring the whole party instead would never terminate on
+        this save: it carries a Lv4 Caterpie and a Lv4 Kakuna.
+
+        KNOWN LIMIT, worth stating rather than hiding: XP goes only to the
+        Pokemon that actually fights, and this executor always sends out the
+        first healthy slot. So fighting levels the LEAD, which is not
+        necessarily the counter this method is asking about. Deliberate
+        lead-with-the-counter switching does not exist yet (only reactive
+        switch-on-faint), so on the natural fixture this raises Mankey before
+        it raises Pikachu. It still converts a run that gained nothing into a
+        run that gains levels; closing the gap properly needs voluntary
+        switching.
+        """
+        if not getattr(self.config, "train_when_underleveled", True):
+            return False
+        if not state.can_flee:
+            return False          # trainer/Safari battle - no choice anyway
+        leader = battle.next_gym_leader(state.badge_count)
+        if leader is None:
+            return False
+        levels = battle.GYM_LEADER_TEAM_LEVELS.get(leader)
+        if not levels:
+            return False
+        threshold = levels[0]
+        counters = set(battle.types_effective_against(
+            battle.GYM_LEADER_TYPES[leader]))
+        counter_levels = [
+            p.level for p in state.party
+            if p.current_hp > 0
+            and counters.intersection(battle.species_types(p.species_id))
+        ]
+        best = max(counter_levels, default=None)
+        if best is None:
+            best = max((p.level for p in state.party if p.current_hp > 0),
+                       default=0)
+        return best < threshold
 
     def _checkpoint_satisfied(self, cp: dict, state: GameState) -> bool:
         """Whether a checkpoint's conditions all hold.

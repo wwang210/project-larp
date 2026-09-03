@@ -2579,6 +2579,92 @@ def test_graph_cache_round_trips_through_save_and_load():
         os.unlink(path)
 
 
+def test_train_by_fighting_engages_while_the_counter_is_under_levelled():
+    """Wild encounters are the only XP a run can get, and fleeing all of them
+    is why the party has never gained a level in any measured run.
+
+    The natural fixture's Pikachu - the Electric answer to Misty's Water team
+    - is Lv10 against a Starmie at Lv21, and `auto_escape_battles` runs from
+    every wild encounter, so only ~5 unavoidable trainer battles per deep run
+    ever produce XP.
+
+    The threshold is the leader's WEAKEST member (Staryu 18), not the ace,
+    and it is measured on the TYPE COUNTER rather than the whole party -
+    this save carries a Lv4 Caterpie and a Lv4 Kakuna that would never clear
+    any threshold, so a whole-party rule would never terminate."""
+    from tesserack.harness import Harness
+    from tesserack import battle
+
+    class Mon:
+        def __init__(self, species, level, hp=20):
+            self.species_id, self.level, self.current_hp = species, level, hp
+            self.max_hp = 20
+
+    PIKACHU, MANKEY, CHARMANDER, CATERPIE = 25, 56, 4, 10
+
+    def st(party, badges=1, can_flee=True):
+        return type("S", (), {"party": party, "badge_count": badges,
+                              "can_flee": can_flee})()
+
+    h = Harness.__new__(Harness)
+    h.config = type("C", (), {"train_when_underleveled": True})()
+
+    # The real fixture party: Pikachu Lv10 vs Misty's weakest at Lv18 -> train.
+    fixture = [Mon(MANKEY, 12), Mon(CATERPIE, 4), Mon(CHARMANDER, 13),
+               Mon(PIKACHU, 10)]
+    assert h._should_train_by_fighting(st(fixture)) is True
+
+    # Once the counter clears the threshold, stop training and resume fleeing.
+    trained = [Mon(MANKEY, 12), Mon(CATERPIE, 4), Mon(CHARMANDER, 13),
+               Mon(PIKACHU, 18)]
+    assert h._should_train_by_fighting(st(trained)) is False, (
+        "training must terminate once the counter reaches the leader's "
+        "weakest member, or the agent grinds forever")
+
+    # Dead weight must not hold it hostage: the Lv4s stay under threshold
+    # forever, and a whole-party rule would never terminate. Covered by the
+    # `trained` case above returning False despite CATERPIE Lv4 being present.
+
+    # A fainted counter does not count - it cannot fight.
+    fainted_counter = [Mon(MANKEY, 12), Mon(PIKACHU, 20, hp=0)]
+    assert h._should_train_by_fighting(st(fainted_counter)) is True
+
+    # No counter at all -> fall back to the party's best member, so a party
+    # with no Electric/Grass still trains while it is plainly too weak...
+    no_counter_weak = [Mon(MANKEY, 10), Mon(CHARMANDER, 12)]
+    assert h._should_train_by_fighting(st(no_counter_weak)) is True
+    # ...and stops once that best member clears the threshold, even though it
+    # is not a counter. Beating Misty with a neutral type is the player's
+    # problem; grinding forever is this method's.
+    no_counter_strong = [Mon(MANKEY, 20), Mon(CHARMANDER, 19)]
+    assert h._should_train_by_fighting(st(no_counter_strong)) is False
+
+    # Never overrides a battle that cannot be fled anyway.
+    assert h._should_train_by_fighting(st(fixture, can_flee=False)) is False
+
+    # All eight badges: no next leader, nothing to train for.
+    assert h._should_train_by_fighting(st(fixture, badges=8)) is False
+
+    # And the config switch must actually switch it off.
+    h.config = type("C", (), {"train_when_underleveled": False})()
+    assert h._should_train_by_fighting(st(fixture)) is False
+
+
+def test_gym_leader_level_table_covers_every_leader_in_order():
+    """The level table must line up with the type table, since next_gym_leader
+    indexes the ordered leaders by badge count - a mismatch would silently
+    train against the wrong gym."""
+    from tesserack import battle
+    assert list(battle.GYM_LEADER_TEAM_LEVELS) == list(battle.GYM_LEADER_TYPES)
+    assert battle.next_gym_leader(0) == "Brock"
+    assert battle.next_gym_leader(1) == "Misty"
+    assert battle.next_gym_leader(7) == "Giovanni"
+    assert battle.next_gym_leader(8) is None
+    assert battle.next_gym_leader(-1) is None
+    for name, (lowest, ace) in battle.GYM_LEADER_TEAM_LEVELS.items():
+        assert 0 < lowest <= ace, f"{name} has a nonsensical level pair"
+
+
 def test_forced_switch_watchdog_recovers_a_frozen_trainer_battle():
     """A missed forced switch must be recovered by stall detection.
 

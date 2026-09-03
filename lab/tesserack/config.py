@@ -165,6 +165,17 @@ class ExperimentConfig:
     # unreachable - a party never grows if every encounter is fled. Narrowly
     # gated so the agent does not simply stop fleeing everything.
     catch_when_rewarded: bool = True
+    # Fight wild encounters instead of fleeing while the party's answer to the
+    # NEXT gym leader is below that leader's weakest team member. See
+    # Harness._should_train_by_fighting. Wild battles are the only XP source a
+    # run has (trainer battles are ~5 per deep run), and fleeing all of them is
+    # why the party has never gained a level.
+    # DEFAULT OFF - the decision logic is correct and tested, but the
+    # execution path behind it is not: declining to flee leaves the agent in a
+    # wild battle that never resolves (measured 2026-09-02: one encounter,
+    # 600 steps, zero damage on either side). See
+    # Harness._should_train_by_fighting. Turn on only to work on that.
+    train_when_underleveled: bool = False
 
     # Watch/stream frame rate for --server mode ONLY, as BROWSER frames per
     # second. 0 keeps the historical behaviour (uncapped, one frame per 6th
@@ -223,6 +234,7 @@ class ExperimentConfig:
             # auto_escape_battles explicitly.
             auto_escape_battles=data.get("auto_escape_battles", True),
             catch_when_rewarded=data.get("catch_when_rewarded", True),
+            train_when_underleveled=data.get("train_when_underleveled", False),
             novelty_reward=data.get("novelty_reward", 0.0),
             progression_reward=data.get("progression_reward", 0.0),
             watch_fps=data.get("watch_fps", 0),
