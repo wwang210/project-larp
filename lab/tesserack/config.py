@@ -170,11 +170,29 @@ class ExperimentConfig:
     # Harness._should_train_by_fighting. Wild battles are the only XP source a
     # run has (trainer battles are ~5 per deep run), and fleeing all of them is
     # why the party has never gained a level.
-    # DEFAULT OFF - the decision logic is correct and tested, but the
-    # execution path behind it is not: declining to flee leaves the agent in a
-    # wild battle that never resolves (measured 2026-09-02: one encounter,
-    # 600 steps, zero damage on either side). See
-    # Harness._should_train_by_fighting. Turn on only to work on that.
+    # DEFAULT OFF. The decision logic is correct and tested; turning this on
+    # produces a hang that is REAL but NOT YET EXPLAINED.
+    #
+    # Observed twice (2026-09-02): with this on, the agent enters a wild battle
+    # on Route 1 and never leaves - `in_battle` stays True for 400 and 600
+    # steps across two runs, every later navigate leg fails, party and enemy HP
+    # both frozen, stale-flag watchdog silent (there IS a live enemy, so it is
+    # correctly not firing).
+    #
+    # What it is NOT: "the wild-battle fight path is broken". Checked directly
+    # afterwards - a wild encounter driven only through _navigate_step resolved
+    # in ONE call (Mankey attacked, the Rattata fainted). fight_with_move
+    # handles wild battles fine.
+    #
+    # The difference between the working and hanging cases is that the hang
+    # goes through _handle_battle FIRST, whose leading branch is attempt_catch.
+    # Suggestive but UNCONFIRMED: in the hung state the party contained a
+    # freshly caught RATTATA Lv3 and enemy_party still read that same RATTATA
+    # at 15/15 - consistent with `in_battle` pinning True after a SUCCESSFUL
+    # catch, which the stale-flag watchdog structurally cannot detect because
+    # it only trips when every enemy reads 0 HP and a caught Pokemon does not.
+    # A probe written to confirm that did not reproduce the encounter at all,
+    # so it stays a hypothesis. Reproduce before believing it.
     train_when_underleveled: bool = False
 
     # Watch/stream frame rate for --server mode ONLY, as BROWSER frames per
