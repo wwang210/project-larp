@@ -2579,6 +2579,74 @@ def test_graph_cache_round_trips_through_save_and_load():
         os.unlink(path)
 
 
+def test_forced_switch_watchdog_recovers_a_frozen_trainer_battle():
+    """A missed forced switch must be recovered by stall detection.
+
+    fight_with_move sends out a replacement only when the fainted count rises
+    WITHIN one of its own calls. That edge is missed when the lead faints at a
+    call boundary: the prompt persists, but the next call recomputes
+    `fainted_before` with the lead already down, so the counts match and the
+    send-out never fires.
+
+    Measured live 2026-09-02 on Route 3, and this test reproduces that exact
+    state: MANKEY 0/35 with four healthy Pokemon behind it, against a CATERPIE
+    and METAPOD with two of the trainer's four already knocked out. The real
+    run sat byte-identical for 300+ steps in a battle it was winning; all four
+    cold seeds died this way.
+    """
+    from tesserack.harness import Harness
+
+    class Mon:
+        def __init__(self, hp, mx=30, species=1, level=10):
+            self.current_hp, self.max_hp = hp, mx
+            self.species_id, self.level, self.moves = species, level, [(1, 30)]
+
+    class FakeEmu:
+        def __init__(self): self.sent = 0
+        def send_out_healthy(self, party_hp): self.sent += 1; return True
+        def fight_with_move(self, *a, **k): pass
+        def press(self, *a, **k): pass
+        def step(self, *a, **k): pass
+
+    # The frozen state: lead fainted, four healthy behind it, enemies alive.
+    party = [Mon(0, 35), Mon(17, 17), Mon(33, 33), Mon(18, 18), Mon(30, 30)]
+    enemy = [Mon(0, 26), Mon(0, 27), Mon(27, 27), Mon(28, 28)]
+
+    class St:
+        def __init__(self): self.party, self.enemy_party = party, enemy
+        in_battle = True
+
+    h = Harness.__new__(Harness)
+    h.emulator = FakeEmu()
+    h._battle_sig, h._battle_no_progress = None, 0
+    h.config = type("C", (), {"emulator": type("E", (), {
+        "action_hold_frames": 16, "action_release_frames": 6})()})()
+    state = St()
+    h.state_reader = type("R", (), {"read": staticmethod(lambda: state)})()
+
+    # Drive the same unchanging battle repeatedly, as the real loop does.
+    for _ in range(Harness.FORCED_SWITCH_STALL_LIMIT + 2):
+        h._handle_trainer_battle(state)
+
+    assert h.emulator.sent >= 1, (
+        "the battle sat completely unchanged with a fainted lead and healthy "
+        "Pokemon on the bench, and no replacement was ever sent out - this is "
+        "the 300-step Route 3 freeze")
+
+    # It must NOT fire on an ordinary turn. Real turns change HP, so the
+    # signature moves and the stall counter never builds.
+    h2 = Harness.__new__(Harness)
+    h2.emulator = FakeEmu()
+    h2._battle_sig, h2._battle_no_progress = None, 0
+    h2.config, h2.state_reader = h.config, h.state_reader
+    for i in range(10):
+        enemy[2].current_hp = 27 - i          # damage landing every turn
+        h2._handle_trainer_battle(state)
+    assert h2.emulator.sent == 0, (
+        "the watchdog fired during a normal, progressing battle - it must key "
+        "on a COMPLETELY unchanged battle, not merely on someone being fainted")
+
+
 def test_budget_cap_does_not_invert_the_escalation_ladder():
     """A retry of a failing task must not be given LESS room than the attempt
     that just failed, while the run still has room to give.

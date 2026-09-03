@@ -50,6 +50,13 @@ class Harness:
     REPLAN_RESERVE = 250
     MIN_NAVIGATE_BUDGET = 150
 
+    # Consecutive trainer-battle turns with NOTHING changing on either side
+    # before _handle_trainer_battle treats it as a missed forced switch. Small
+    # enough to recover fast (the measured freeze burned 300+ steps), large
+    # enough that an ordinary turn - which always changes some HP, or ends the
+    # battle - can never reach it.
+    FORCED_SWITCH_STALL_LIMIT = 4
+
     def __init__(self, config: ExperimentConfig, enable_server: bool = False):
         self.config = config
         self.total_steps = 0
@@ -138,6 +145,11 @@ class Harness:
         # Stale-in_battle watchdog state - see _navigate_step.
         self._battle_stall = 0
         self._battle_stale = False
+        # Forced-switch watchdog state - see _handle_trainer_battle. A
+        # signature of both sides' HP, and how many turns it has been
+        # identical.
+        self._battle_sig = None
+        self._battle_no_progress = 0
 
     def _init_seeds(self):
         """Initialize random seeds for reproducibility."""
@@ -767,6 +779,51 @@ class Harness:
                 release_frames=self.config.emulator.action_release_frames,
             )
             self.emulator.step(24)
+            return self.state_reader.read()
+
+        # FORCED-SWITCH WATCHDOG.
+        #
+        # fight_with_move sends out a replacement only when the fainted count
+        # goes UP *within one of its own calls* (`fainted_now >
+        # fainted_before`). That edge is missed whenever the lead faints at a
+        # call boundary - on the enemy's action, or after that call took its
+        # snapshot. The prompt persists across calls, but the next call
+        # recomputes `fainted_before` with the lead already down, so the
+        # counts match and the send-out never fires.
+        #
+        # Measured live 2026-09-02 on Route 3: MANKEY 0/35 with CHARMANDER
+        # 33/33, PIKACHU 30/30, RATTATA 15/15 and KAKUNA 18/18 all healthy,
+        # against a CATERPIE 9 and METAPOD 9 with two of the trainer's four
+        # already knocked out. Byte-identical state at steps 145, 245, 345 and
+        # final - 300+ steps frozen in a battle it was winning. All four cold
+        # seeds died this way, which is what actually blocks Cerulean.
+        #
+        # Deliberately a STALL detector, not "any member is fainted". That
+        # level-triggered condition was tried twice before and is documented
+        # in fight_with_move/escape_battle as wrong: it stays true for the
+        # rest of the battle once anyone has fainted, so it fires every turn
+        # and tries to switch into the Pokemon already on the field, which
+        # the game refuses - the party screen never advances. Requiring the
+        # WHOLE battle to sit unchanged for several turns cannot mistake a
+        # normal turn for a stuck prompt, and matches the idiom already
+        # proven by _battle_watchdog: detect the stall, never assume the
+        # screen.
+        sig = (tuple(p.current_hp for p in state.party),
+               tuple(e.current_hp for e in state.enemy_party))
+        if sig == self._battle_sig:
+            self._battle_no_progress += 1
+        else:
+            self._battle_sig, self._battle_no_progress = sig, 0
+        if (self._battle_no_progress >= self.FORCED_SWITCH_STALL_LIMIT
+                and any(p.current_hp == 0 for p in state.party)
+                and any(p.current_hp > 0 for p in state.party)):
+            print("  [FORCED-SWITCH] battle unchanged for "
+                  f"{self._battle_no_progress} turns with a fainted member - "
+                  "sending out a healthy replacement")
+            self.emulator.send_out_healthy(
+                lambda: [p.current_hp for p in self.state_reader.read().party])
+            self._battle_no_progress = 0
+            self._battle_sig = None
             return self.state_reader.read()
 
         player_mon, enemy_mon = state.party[p_idx], state.enemy_party[e_idx]
