@@ -1207,6 +1207,53 @@ class FrontierPlanner:
                 opts.sort()
                 action = opts[0][1]
 
+            # BOXED IN BY OUR OWN GIVE-UPS. Every direction is now a wall or a
+            # _blocked entry, so even the last resort has nothing and act()
+            # would return None - forever, since nothing else moves the player
+            # and therefore nothing ever changes.
+            #
+            # Measured 2026-09-03 on MT MOON B 2F (36,6): down and right are
+            # real walls, up and left are walkable non-warp tiles that were
+            # both learned blocked (34 blocked entries on that map). The agent
+            # sat there for 350+ steps with in_battle False and an empty enemy
+            # party. _navigate_step's only recovery is _clear_stuck_dialog,
+            # which presses A to clear DIALOGUE and cannot help a planner that
+            # has no move.
+            #
+            # _blocked is a heuristic: an entry lands after two consecutive
+            # failed presses, which a transient (an NPC in the way, a battle
+            # interrupting, the ~16-frame position lag) produces routinely.
+            # That is why persisting it across runs was removed in 3b122ec -
+            # but WITHIN a run it still only ever grows. If those guesses have
+            # boxed us in completely, at least one of them is wrong, so drop
+            # this map's entries and let them be re-learned. Strictly better
+            # than freezing: the worst case is re-walking a genuinely blocked
+            # edge once and re-marking it.
+            #
+            # Clears the whole MAP's entries, not just this tile's. Clearing
+            # only the tile was tried and measured WORSE (4 seeds, 2000 steps):
+            # 7/9/9/9 vs 9/9/9/9, with MORE box-ins (114 vs 103) and 57
+            # forced-switch firings on the seed that regressed - stepping out
+            # of a one-tile clear just re-blocks and comes straight back.
+            #
+            # KNOWN LIMITATION, do not read this as healthy: ~100 box-ins per
+            # 2000-step run is not a rare recovery, it means _blocked is
+            # accumulating very fast in Mt. Moon. Leading suspect, UNTESTED: a
+            # move press interrupted by a wild encounter does not move the
+            # player, two of those in a row mark the edge blocked, and Mt.
+            # Moon's encounter rate makes that constant. This unfreezes the
+            # planner; it does not fix whatever generates the entries.
+            if action is None and blocked_here:
+                print(f"  [UNBLOCK] boxed in at {(px, py)} on "
+                      f"{MAP_NAMES.get(cur, cur)} - clearing "
+                      f"{len(blocked_here)} learned-blocked moves for this map")
+                self._blocked = {b for b in self._blocked if (b[0], b[1]) != cur}
+                for name, (dx, dy) in DIRS.items():
+                    nb = (px + dx, py + dy)
+                    if nb in walkable and nb not in warp_tiles:
+                        action = name
+                        break
+
         self._prev_xy = (px, py)
         self._prev = (cur, (px, py), action, step_through)
         return action

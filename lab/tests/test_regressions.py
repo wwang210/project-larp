@@ -2579,6 +2579,45 @@ def test_graph_cache_round_trips_through_save_and_load():
         os.unlink(path)
 
 
+def test_planner_unblocks_itself_when_its_own_give_ups_box_it_in():
+    """act() must never return None forever because of its own _blocked set.
+
+    Measured 2026-09-03 on MT MOON B 2F (36,6): down and right are real walls,
+    up and left are walkable non-warp tiles that had BOTH been learned blocked
+    (34 blocked entries on that map). Every direction was therefore
+    wall-or-blocked, the last-resort fallback found no options, and act()
+    returned None for 350+ consecutive steps with in_battle False and an empty
+    enemy party. _navigate_step's only recovery is _clear_stuck_dialog, which
+    presses A to clear DIALOGUE and cannot help a planner with no move.
+
+    _blocked is heuristic - an entry lands after two consecutive failed
+    presses, which transients produce routinely - which is why persisting it
+    ACROSS runs was removed in 3b122ec. Within a run it still only grows, so
+    when it boxes the agent in completely at least one entry must be wrong."""
+    from tesserack.frontier import FrontierPlanner
+
+    GYM = (1, 3)
+    w = _FakeWorld()
+    # A 1-wide corridor: only up/down are ever walkable from (0,1).
+    w.add_map(GYM, {(0, 0), (0, 1), (0, 2)})
+    w.cur = (GYM, 0, 1)
+
+    p = FrontierPlanner()
+    st = w.state()
+    # Both viable moves learned-blocked - the measured Mt. Moon state.
+    p._blocked.add((GYM[0], GYM[1], 0, 1, "up"))
+    p._blocked.add((GYM[0], GYM[1], 0, 1, "down"))
+
+    a = p.act(st, w)
+    assert a is not None, (
+        "act() returned None with every direction wall-or-blocked - this is "
+        "the 350-step Mt. Moon B2F freeze, and nothing else can recover it")
+    assert a in ("up", "down")
+    # The bad entries for this map must be gone, so it cannot immediately
+    # re-box itself on the next step.
+    assert not [b for b in p._blocked if (b[0], b[1]) == GYM]
+
+
 def test_stale_flag_detected_even_when_the_enemy_still_looks_alive():
     """A stale in_battle flag accompanied by a LIVE-looking enemy must still
     be caught.
