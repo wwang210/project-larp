@@ -2579,6 +2579,43 @@ def test_graph_cache_round_trips_through_save_and_load():
         os.unlink(path)
 
 
+def test_dialog_clearing_drops_the_false_blocks_the_dialog_caused():
+    """A text box eating directional input must not leave permanent walls.
+
+    The two thresholds are in the wrong order: frontier.act learns a block
+    after 2 consecutive failed presses, while harness._navigate_step only
+    calls _clear_stuck_dialog after 3 stuck steps. So whenever a dialogue is
+    up, the edges get marked blocked BEFORE anything tries to clear the text -
+    and only A/B advance text, directions do nothing against it.
+
+    Measured 2026-09-04: a whiteout ends with "You scurried to a Pokemon
+    Center!" on screen and the player placed at (7,4) in front of the counter.
+    Three false blocks land there, the tile is boxed in (the counter row above
+    is a real wall), and the run ends thrashing in the Pokemon Center -
+    wasting the free full heal the whiteout just granted. Walking to that same
+    tile with NO dialogue up exits cleanly in 5 steps, so the room is not a
+    trap; the false blocks are."""
+    from tesserack.frontier import FrontierPlanner
+
+    p = FrontierPlanner()
+    BANK, NUM = 6, 5                      # PEWTER CITY POKEMON CENTER 1F
+    for d in ("down", "left", "right"):
+        p._blocked.add((BANK, NUM, 7, 4, d))
+    p._blocked.add((BANK, NUM, 9, 9, "up"))        # unrelated, must survive
+    p._blocked.add((3, 2, 7, 4, "down"))           # same tile, OTHER map
+
+    dropped = p.forget_blocked_at(BANK, NUM, 7, 4)
+    assert dropped == 3, dropped
+    assert not [b for b in p._blocked
+                if (b[0], b[1], b[2], b[3]) == (BANK, NUM, 7, 4)]
+    # Only that tile on that map - never a blanket wipe.
+    assert (BANK, NUM, 9, 9, "up") in p._blocked
+    assert (3, 2, 7, 4, "down") in p._blocked
+
+    # Idempotent, and honest about having found nothing.
+    assert p.forget_blocked_at(BANK, NUM, 7, 4) == 0
+
+
 def test_planner_unblocks_itself_when_its_own_give_ups_box_it_in():
     """act() must never return None forever because of its own _blocked set.
 

@@ -329,6 +329,32 @@ class FrontierPlanner:
     def clear_target(self):
         self._explicit_target = None
 
+    def forget_blocked_at(self, bank: int, num: int, x: int, y: int) -> int:
+        """Drop every learned-blocked move recorded at one tile. Returns how
+        many were dropped.
+
+        For the caller to use after it clears a DIALOG. The two thresholds are
+        in the wrong order: a block is learned after 2 consecutive failed
+        presses (see act), but harness._navigate_step only calls
+        _clear_stuck_dialog after 3 stuck steps - so whenever a text box is
+        eating directional input, the edges get marked blocked BEFORE anything
+        tries to clear the text. Only A/B advance text; directions do nothing
+        against it, which is documented all over emulator.py.
+
+        Measured 2026-09-04: a whiteout ends with "You scurried to a Pokemon
+        Center!" on screen and the player placed at (7,4) in front of the
+        counter. Three false blocks land there, the tile is boxed in (the
+        counter row above is a real wall), and the run ends thrashing in the
+        Pokemon Center - throwing away the free full heal the whiteout just
+        granted. Walking to that same tile with no dialogue up exits cleanly
+        in 5 steps, so the room is not a trap; the false blocks are.
+        """
+        before = len(self._blocked)
+        self._blocked = {b for b in self._blocked
+                         if not (b[0] == bank and b[1] == num
+                                 and b[2] == x and b[3] == y)}
+        return before - len(self._blocked)
+
     def has_visited_map(self, bank: int, num: int) -> bool:
         """Is `(bank, num)`'s walkable grid already known - to THIS planner,
         or to whichever prior run wrote the persisted cache this one loaded?

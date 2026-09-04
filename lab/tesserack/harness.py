@@ -1038,6 +1038,26 @@ class Harness:
             if self._nav_stuck_steps >= 3:
                 new_state = self._clear_stuck_dialog(new_state)
                 self._nav_stuck_steps = 0
+                # Those stuck steps were almost certainly a text box eating
+                # directional input, and the planner already recorded them as
+                # BLOCKED - it learns a block after 2 failed presses while
+                # this clearer only runs after 3 stuck steps, so false blocks
+                # always land first. Drop this tile's, or a dialogue leaves
+                # permanent phantom walls behind it.
+                #
+                # Measured 2026-09-04: a whiteout ends with "You scurried to a
+                # Pokemon Center!" on screen and the player at (7,4) in front
+                # of the counter; three false blocks box that tile in (the
+                # counter above is a real wall) and the run ends thrashing
+                # there, wasting the free full heal the whiteout just granted.
+                # Walking to the same tile with no dialogue up leaves cleanly
+                # in 5 steps, so the room is not a trap - the false blocks are.
+                if self._nav_planner is not None:
+                    dropped = self._nav_planner.forget_blocked_at(
+                        new_state.map_bank, new_state.map_num, *before)
+                    if dropped:
+                        print(f"  [DIALOG-UNBLOCK] dropped {dropped} block(s) "
+                              f"learned at {before} while text was up")
         else:
             self._nav_stuck_steps = 0
 
