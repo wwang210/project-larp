@@ -186,13 +186,19 @@ class ExperimentConfig:
     #
     # The difference between the working and hanging cases is that the hang
     # goes through _handle_battle FIRST, whose leading branch is attempt_catch.
-    # Suggestive but UNCONFIRMED: in the hung state the party contained a
-    # freshly caught RATTATA Lv3 and enemy_party still read that same RATTATA
-    # at 15/15 - consistent with `in_battle` pinning True after a SUCCESSFUL
-    # catch, which the stale-flag watchdog structurally cannot detect because
-    # it only trips when every enemy reads 0 HP and a caught Pokemon does not.
-    # A probe written to confirm that did not reproduce the encounter at all,
-    # so it stays a hypothesis. Reproduce before believing it.
+    #
+    # The obvious suspect - "in_battle pins TRUE after a successful catch" -
+    # is DISPROVED (2026-09-03). Forced a guaranteed catch by writing a Master
+    # Ball into the bag: on capture, in_battle goes False immediately and
+    # enemy_party comes back EMPTY, and stays that way over 480 idle frames.
+    #
+    # That also kills the evidence it rested on. The hung state showed a
+    # RATTATA in the party AND a RATTATA at 15/15 in enemy_party, which looked
+    # like one caught Pokemon stuck in the enemy slot - but a real catch empties
+    # enemy_party, so those were two different Rattata and the match was
+    # coincidence. The hang is a genuine LIVE wild battle that does not
+    # progress; why fight_with_move lands no attack there, while working in
+    # isolation, is still open.
     train_when_underleveled: bool = False
 
     # Watch/stream frame rate for --server mode ONLY, as BROWSER frames per
