@@ -150,6 +150,10 @@ class Harness:
         # identical.
         self._battle_sig = None
         self._battle_no_progress = 0
+        # Previous (party HP, enemy HP, player x/y) seen by _battle_watchdog,
+        # so it can detect a battle in which literally nothing moves - see the
+        # comment there.
+        self._battle_sig_wd = None
 
     def _init_seeds(self):
         """Initialize random seeds for reproducibility."""
@@ -909,8 +913,33 @@ class Harness:
         A real battle ALWAYS has at least one live enemy. That is the clean
         discriminator, and it is what the latch keys off.
         """
+        # The signature this method's own docstring describes: "nothing about
+        # the battle has changed - no HP moving on either side, no position
+        # change". Until 2026-09-02 the code did NOT implement that; it keyed
+        # only on "every enemy is at 0 HP", so a stale flag accompanied by a
+        # LIVE-LOOKING enemy reset the latch every single step and could never
+        # be counted.
+        #
+        # That hole is not hypothetical. Measured twice while testing the
+        # training gate: in_battle=True with enemy RATTATA reading 15/15, both
+        # sides' HP frozen and the player pinned for 400 and 600 steps. The
+        # forced-switch watchdog in _handle_trainer_battle missed it too - that
+        # one requires a FAINTED party member, and nothing had fainted. So a
+        # stale flag with an apparently live enemy was invisible to both.
+        #
+        # What creates such a flag is still unknown (a successful catch is the
+        # leading suspect - a caught Pokemon stays in enemy_party at full HP -
+        # but the probe written to confirm that never got a catch to land, so
+        # it stays a hypothesis). This does not depend on the cause: a battle
+        # in which NOTHING moves for BATTLE_STALL_LIMIT steps is not a battle.
+        sig = (tuple(p.current_hp for p in state.party),
+               tuple(p.current_hp for p in state.enemy_party),
+               state.player_x, state.player_y)
+        frozen = (sig == self._battle_sig_wd)
+        self._battle_sig_wd = sig
+
         live_enemy = any(p.current_hp > 0 for p in state.enemy_party)
-        if live_enemy or not state.in_battle:
+        if not state.in_battle or (live_enemy and not frozen):
             # A genuine battle is running (or the flag cleared honestly): drop
             # any latch, so a real fight later is never skipped even while the
             # underlying flag remains broken.

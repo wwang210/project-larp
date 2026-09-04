@@ -2579,6 +2579,76 @@ def test_graph_cache_round_trips_through_save_and_load():
         os.unlink(path)
 
 
+def test_stale_flag_detected_even_when_the_enemy_still_looks_alive():
+    """A stale in_battle flag accompanied by a LIVE-looking enemy must still
+    be caught.
+
+    _battle_watchdog's docstring has always described the right discriminator
+    - "nothing about the battle has changed - no HP moving on either side, no
+    position change" - but the code keyed only on "every enemy is at 0 HP".
+    So a stale flag with an enemy reading full HP reset the latch on every
+    single step and could never be counted.
+
+    Measured twice on 2026-09-02 while testing the training gate:
+    in_battle=True with enemy RATTATA at 15/15, both sides' HP frozen, the
+    player pinned for 400 and 600 steps. The forced-switch watchdog missed it
+    too - that one requires a FAINTED party member and nothing had fainted -
+    so the state was invisible to both.
+
+    What CREATES such a flag is still unknown (a successful catch is the
+    leading suspect and is unconfirmed). This does not depend on the cause."""
+    from tesserack.harness import Harness
+
+    class Mon:
+        def __init__(self, hp): self.current_hp, self.max_hp = hp, 20
+
+    class St:
+        def __init__(self, php, ehp, x=5, y=5):
+            self.party = [Mon(h) for h in php]
+            self.enemy_party = [Mon(h) for h in ehp]
+            self.player_x, self.player_y = x, y
+            self.in_battle = True
+
+    class Emu:
+        def press(self, *a, **k): pass
+        def step(self, *a, **k): pass
+
+    def fresh():
+        h = Harness.__new__(Harness)
+        h._battle_stall, h._battle_stale, h._battle_sig_wd = 0, False, None
+        h.emulator = Emu()
+        h.state_reader = None
+        return h
+
+    # FROZEN battle, enemy apparently alive: must latch stale.
+    h = fresh()
+    frozen = St([31, 17], [15])
+    h.state_reader = type("R", (), {"read": staticmethod(lambda: frozen)})()
+    for _ in range(Harness.BATTLE_STALL_LIMIT + 2):
+        h._battle_watchdog(frozen)
+    assert h._battle_stale is True, (
+        "a battle where NOTHING moved for %d steps was not detected as stale, "
+        "even though the enemy only looked alive" % Harness.BATTLE_STALL_LIMIT)
+
+    # A genuinely progressing battle must NEVER latch, however long it runs.
+    h2 = fresh()
+    for i in range(Harness.BATTLE_STALL_LIMIT * 3):
+        s = St([31, 17], [15 - (i % 15)])      # enemy HP actually moving
+        h2.state_reader = type("R", (), {"read": staticmethod(lambda s=s: s)})()
+        h2._battle_watchdog(s)
+    assert h2._battle_stale is False, (
+        "the watchdog latched during a battle that was visibly progressing")
+
+    # Movement alone also counts as progress (a battle cursor does not move
+    # the player, so position changing is strong evidence of the overworld).
+    h3 = fresh()
+    for i in range(Harness.BATTLE_STALL_LIMIT * 2):
+        s = St([31, 17], [15], x=5 + (i % 4))
+        h3.state_reader = type("R", (), {"read": staticmethod(lambda s=s: s)})()
+        h3._battle_watchdog(s)
+    assert h3._battle_stale is False
+
+
 def test_train_by_fighting_engages_while_the_counter_is_under_levelled():
     """Wild encounters are the only XP a run can get, and fleeing all of them
     is why the party has never gained a level in any measured run.
@@ -3179,6 +3249,9 @@ def _stalled_harness(state):
     h._nav_stuck_steps = 0
     h._battle_stall = 0
     h._battle_stale = False
+    # _battle_watchdog also tracks a (party HP, enemy HP, position) signature
+    # so it can spot a battle in which nothing moves at all - see its comment.
+    h._battle_sig_wd = None
     h.calls = {"trainer": 0, "planner_act": 0}
 
     class _Planner:
