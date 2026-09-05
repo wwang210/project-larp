@@ -319,6 +319,7 @@ class FrontierPlanner:
                                           # neither resets the other
         self._explicit_target = None     # (bank, num) override, e.g. an LLM task
         self._arrived_from = None        # node we entered the current map from
+        self._arrived_at = None          # entry tile, retained while walking this map
 
     def set_target(self, bank: int, num: int):
         """Override the checkpoint-derived forward target with an explicit
@@ -757,10 +758,24 @@ class FrontierPlanner:
         if src is not None and src[:2] != node[:2] and not any(
                 self._exit_dmap.get((src, e)) == target
                 for e in self._node_exits.get(src, ())):
-            for eid, tiles, dmap in exits:
-                if dmap == src[:2]:
-                    arrived_door = eid
-                    break
+            # Several stairs can all name the same destination MAP while
+            # leading to different regions. The first matching map is not
+            # necessarily the entrance we used (Mt. Moon B2F: 31,11 versus
+            # 25,21). Match the observed arrival tile, allowing the one-tile
+            # automatic step a doorway can take, and decline ambiguous ties.
+            arrival = self._arrived_at
+            if arrival is not None:
+                candidates = []
+                for eid, tiles, dmap in exits:
+                    if dmap == src[:2] and tiles:
+                        distance = min(abs(x - arrival[0]) + abs(y - arrival[1])
+                                       for x, y in tiles)
+                        if distance <= 1:
+                            candidates.append((distance, eid))
+                candidates.sort()
+                if candidates and (len(candidates) == 1
+                                   or candidates[0][0] < candidates[1][0]):
+                    arrived_door = candidates[0][1]
 
         scored = []
         for eid, tiles, dmap in exits:
@@ -1115,6 +1130,7 @@ class FrontierPlanner:
         prev_node = self._cur_node
         if prev_node is not None and prev_node[:2] != cur:
             self._arrived_from = prev_node
+            self._arrived_at = (px, py)
         # Right after crossing an exit the arrival tile can be off the walkable
         # grid for a frame or two (mid-transition), giving region=None. Do NOT
         # learn or persist a degenerate (map, None) node - an earlier attempt

@@ -297,6 +297,10 @@ MOVE_DATA = {
     182: ("grass", 55, 95),    # Giga Drain
     202: ("dark", 60, 100),    # Crunch (approx; also used for Bite-likes)
     231: ("water", 95, 100),   # Surf already covered as 57 - kept for clarity
+    # Metal Claw is present on the natural fixture's Charmander. Omitting it
+    # made the Mt. Moon Onix fight fall back to resisted Scratch at empty Ember
+    # PP. FireRed data: pret/pokefirered src/data/battle_moves.h, MOVE_METAL_CLAW.
+    232: ("steel", 50, 95),    # Metal Claw
     247: ("steel", 100, 75),   # Iron Tail
     331: ("dragon", 40, 100),  # Dragon Breath - approx slot, not authoritative
 }

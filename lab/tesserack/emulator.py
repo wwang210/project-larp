@@ -865,6 +865,14 @@ class Emulator:
             self.step(20)
 
             # Navigate to the chosen move slot.
+            # This cursor remembers the LAST MOVE, independently of the main
+            # menu cursor. Mt. Moon (5,10): requested slot 0 (Scratch), but
+            # the cursor stayed on slot 2 (Ember, 0 PP), so no turn happened.
+            # Anchor the move grid before applying the requested offset.
+            for _ in range(2):
+                self.press("up", hold_frames=8, release_frames=6)
+            for _ in range(2):
+                self.press("left", hold_frames=8, release_frames=6)
             if move_slot in (1, 3):
                 self.press("right", hold_frames=8, release_frames=6)
                 self.step(6)

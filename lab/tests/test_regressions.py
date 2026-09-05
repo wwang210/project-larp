@@ -1594,6 +1594,62 @@ def test_fight_with_move_reaches_FIGHT_from_every_cursor_position():
             f"{cell}, not FIGHT")
 
 
+def test_charmeleon_uses_metal_claw_against_onix_when_ember_is_empty():
+    from tesserack.battle import choose_move_index
+    moves = ((10, 32), (45, 40), (52, 0), (232, 35))
+    assert choose_move_index(moves, ('fire',), ('rock', 'ground'),
+                             attacker_level=17, defender_hp=17) == 3
+
+
+def test_arrival_door_uses_actual_staircase_when_destinations_share_a_map():
+    """B2F's three staircases all declare B1F, but enter different regions.
+
+    Returning via (25,21) must not immediately take that same staircase back
+    just because (31,11) happens to be first in the RAM-derived exit list.
+    """
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    node, src = (1, 3, (2, 8)), (1, 2, (2, 3))
+    p._arrived_from = src
+    p._arrived_at = (25, 21)
+    p.set_target(3, 3)
+    walkable = {(x, y) for x in range(40) for y in range(30)}
+    exits = [(('W', (1, 2), xy), {xy}, (1, 2))
+             for xy in [(31, 11), (25, 21), (5, 10)]]
+    p._exit_dest[(node, exits[0][0])] = (1, 2, (16, 4))
+    for pos in [(25, 21), (25, 20)]:
+        goals = p._choose_goals(node, exits, walkable, walkable, pos)
+        assert goals[0][0] == exits[2][0], goals
+    # If the arrival region has a confirmed direct lead to the target,
+    # backtracking is useful and must remain allowed.
+    p._node_exits[src] = {('C', 4)}
+    p._exit_dmap[(src, ('C', 4))] = (3, 3)
+    assert p._choose_goals(node, exits, walkable, walkable, (25, 21))[0][0] == exits[1][0]
+
+
+def test_fight_selects_requested_move_from_every_remembered_move_cursor():
+    """Mt. Moon: requesting Scratch selected remembered, empty-PP Ember.
+
+    The move cursor persists independently of the main FIGHT menu cursor.
+    Check all requested/remembered pairs, including subsequent retries.
+    """
+    for slot in range(4):
+        keys = _record_keys('fight_with_move', move_slot=slot,
+                            is_in_battle=lambda: True, max_attempts=2)
+        for start in _MENU_CELLS.values():
+            cell = start
+            in_moves = False
+            selected = []
+            for key in keys:
+                if key == 'a':
+                    if in_moves:
+                        selected.append(cell)
+                    in_moves = not in_moves
+                elif in_moves:
+                    cell = _menu_move(cell, key)
+            assert selected == [(slot % 2, slot // 2)] * 2, (slot, start, selected)
+
+
 def test_attempt_catch_reaches_BAG_from_every_cursor_position():
     """Same latent bug, found by auditing after the fight_with_move fix: a
     single RIGHT only reaches BAG from FIGHT. From RUN it does nothing (no
