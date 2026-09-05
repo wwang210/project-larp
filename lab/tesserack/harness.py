@@ -150,6 +150,9 @@ class Harness:
         # identical.
         self._battle_sig = None
         self._battle_no_progress = 0
+        # Whether the forced-switch watchdog has already fired in the CURRENT
+        # battle - see _handle_trainer_battle. Reset when the battle ends.
+        self._fs_fired_this_battle = False
         # Previous (party HP, enemy HP, player x/y) seen by _battle_watchdog,
         # so it can detect a battle in which literally nothing moves - see the
         # comment there.
@@ -830,7 +833,29 @@ class Harness:
         # toward its limit (stall 6 -> 18 of 30) while this thrashed. So
         # require a LIVE enemy: a forced switch only exists in a battle still
         # being fought.
+        # ONCE PER BATTLE. A genuine forced switch needs exactly one send-out;
+        # anything beyond that is this watchdog fighting the game.
+        #
+        # Screenshot-diagnosed 2026-09-04 on MT MOON 1F: the screen was an
+        # ORDINARY battle menu - "What will CHARMELEON do?", cursor on FIGHT,
+        # Charmeleon out at 18/47 against a lone ONIX on 17 HP. No forced
+        # switch existed. But two party members had fainted EARLIER, so the
+        # guard below matched, and send_out_healthy's cursor walk (UP x6,
+        # LEFT x2, then DOWN x n) lands on POKEMON in the 2x2 menu - so every
+        # ~5 steps it reopened the switch screen and fight_with_move never
+        # landed an attack. 91 clustered firings per run: the freeze it
+        # detected was the freeze it caused.
+        #
+        # Measured with it fully disabled: depth is UNCHANGED (9/11 on all
+        # four seeds, same final maps), so it is not load-bearing for the
+        # cases these runs hit. Kept anyway, capped, because the bug it covers
+        # is real and screenshot-verified - fight_with_move's faint detection
+        # is edge-triggered within one call, so a faint at a call boundary
+        # leaves the prompt up with nobody sent out (555 of 600 steps on one
+        # Route 3 tile, cc6f3ba). Four seeds not hitting it is not proof it
+        # cannot happen.
         if (self._battle_no_progress >= self.FORCED_SWITCH_STALL_LIMIT
+                and not self._fs_fired_this_battle
                 and any(e.current_hp > 0 for e in state.enemy_party)
                 and any(p.current_hp == 0 for p in state.party)
                 and any(p.current_hp > 0 for p in state.party)):
@@ -839,6 +864,7 @@ class Harness:
                   "sending out a healthy replacement")
             self.emulator.send_out_healthy(
                 lambda: [p.current_hp for p in self.state_reader.read().party])
+            self._fs_fired_this_battle = True
             self._battle_no_progress = 0
             self._battle_sig = None
             return self.state_reader.read()
@@ -952,6 +978,8 @@ class Harness:
         self._battle_sig_wd = sig
 
         live_enemy = any(p.current_hp > 0 for p in state.enemy_party)
+        if not state.in_battle:
+            self._fs_fired_this_battle = False
         if not state.in_battle or (live_enemy and not frozen):
             # A genuine battle is running (or the flag cleared honestly): drop
             # any latch, so a real fight later is never skipped even while the

@@ -2811,6 +2811,58 @@ def test_gym_leader_level_table_covers_every_leader_in_order():
         assert 0 < lowest <= ace, f"{name} has a nonsensical level pair"
 
 
+def test_forced_switch_watchdog_fires_at_most_once_per_battle():
+    """One send-out is all a genuine forced switch needs; more is this
+    watchdog fighting the game.
+
+    Screenshot-diagnosed 2026-09-04 on MT MOON 1F: the screen was an ORDINARY
+    battle menu - "What will CHARMELEON do?", cursor on FIGHT, Charmeleon out
+    at 18/47 against a lone ONIX on 17 HP. No forced switch existed. But two
+    party members had fainted earlier, so the guard matched, and
+    send_out_healthy's cursor walk (UP x6, LEFT x2, then DOWN x n) lands on
+    POKEMON in the 2x2 menu - reopening the switch screen every ~5 steps so
+    fight_with_move never landed an attack. 91 clustered firings per run: the
+    freeze it detected was the freeze it caused."""
+    from tesserack.harness import Harness
+
+    class Mon:
+        def __init__(self, hp, mx=30):
+            self.current_hp, self.max_hp = hp, mx
+            self.species_id, self.level, self.moves = 1, 10, [(1, 30)]
+
+    class FakeEmu:
+        def __init__(self): self.sent = 0
+        def send_out_healthy(self, party_hp): self.sent += 1; return True
+        def fight_with_move(self, *a, **k): pass
+        def press(self, *a, **k): pass
+        def step(self, *a, **k): pass
+
+    # The measured state: fainted AND healthy party members, enemy alive.
+    party = [Mon(0, 35), Mon(0, 21), Mon(18, 47), Mon(18, 18), Mon(30, 30)]
+    enemy = [Mon(0, 26), Mon(0, 26), Mon(17, 40)]
+
+    class St:
+        def __init__(self): self.party, self.enemy_party = party, enemy
+        in_battle = True
+
+    h = Harness.__new__(Harness)
+    h.emulator = FakeEmu()
+    h._battle_sig, h._battle_no_progress = None, 0
+    h._fs_fired_this_battle = False
+    h.config = type("C", (), {"emulator": type("E", (), {
+        "action_hold_frames": 16, "action_release_frames": 6})()})()
+    state = St()
+    h.state_reader = type("R", (), {"read": staticmethod(lambda: state)})()
+
+    for _ in range(Harness.FORCED_SWITCH_STALL_LIMIT * 8):
+        h._handle_trainer_battle(state)
+
+    assert h.emulator.sent == 1, (
+        "fired %d times in one battle - a genuine forced switch needs exactly "
+        "one send-out, and repeat firings reopen the POKEMON menu so no attack "
+        "ever lands" % h.emulator.sent)
+
+
 def test_forced_switch_watchdog_ignores_a_battle_already_won():
     """A stale in_battle flag on a WON battle is not a forced switch.
 
@@ -2846,6 +2898,7 @@ def test_forced_switch_watchdog_ignores_a_battle_already_won():
     h = Harness.__new__(Harness)
     h.emulator = FakeEmu()
     h._battle_sig, h._battle_no_progress = None, 0
+    h._fs_fired_this_battle = False
     h.config = type("C", (), {"emulator": type("E", (), {
         "action_hold_frames": 16, "action_release_frames": 6})()})()
     state = St()
@@ -2899,6 +2952,7 @@ def test_forced_switch_watchdog_recovers_a_frozen_trainer_battle():
     h = Harness.__new__(Harness)
     h.emulator = FakeEmu()
     h._battle_sig, h._battle_no_progress = None, 0
+    h._fs_fired_this_battle = False
     h.config = type("C", (), {"emulator": type("E", (), {
         "action_hold_frames": 16, "action_release_frames": 6})()})()
     state = St()
