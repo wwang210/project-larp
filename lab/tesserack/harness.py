@@ -818,7 +818,20 @@ class Harness:
             self._battle_no_progress += 1
         else:
             self._battle_sig, self._battle_no_progress = sig, 0
+        # A WON battle is not a forced switch. Screenshot-diagnosed
+        # 2026-09-04 on MT MOON 1F: every enemy at 0 HP (RATTATA 0/26,
+        # RATTATA 0/26, ZUBAT 0/28) with in_battle still True - a stale flag
+        # on a battle already won. Fainted members present and healthy ones
+        # present, so the guard below matched and this fired into a finished
+        # battle every ~5 steps: 91 CLUSTERED firings per run on three of
+        # four seeds, each one pressing the party screen at nothing.
+        #
+        # _battle_watchdog already owns that case and was visibly counting
+        # toward its limit (stall 6 -> 18 of 30) while this thrashed. So
+        # require a LIVE enemy: a forced switch only exists in a battle still
+        # being fought.
         if (self._battle_no_progress >= self.FORCED_SWITCH_STALL_LIMIT
+                and any(e.current_hp > 0 for e in state.enemy_party)
                 and any(p.current_hp == 0 for p in state.party)
                 and any(p.current_hp > 0 for p in state.party)):
             print("  [FORCED-SWITCH] battle unchanged for "

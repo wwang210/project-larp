@@ -2811,6 +2811,54 @@ def test_gym_leader_level_table_covers_every_leader_in_order():
         assert 0 < lowest <= ace, f"{name} has a nonsensical level pair"
 
 
+def test_forced_switch_watchdog_ignores_a_battle_already_won():
+    """A stale in_battle flag on a WON battle is not a forced switch.
+
+    Screenshot-diagnosed 2026-09-04 on MT MOON 1F: every enemy at 0 HP
+    (RATTATA 0/26, RATTATA 0/26, ZUBAT 0/28) with in_battle still True. Fainted
+    party members present AND healthy ones present, so the watchdog's guard
+    matched and it fired into a finished battle every ~5 steps - 91 CLUSTERED
+    firings per run on three of four seeds, each pressing the party screen at
+    nothing. _battle_watchdog already owns the stale-flag case and was visibly
+    counting toward its limit (stall 6 -> 18 of 30) while this thrashed."""
+    from tesserack.harness import Harness
+
+    class Mon:
+        def __init__(self, hp, mx=30):
+            self.current_hp, self.max_hp = hp, mx
+            self.species_id, self.level, self.moves = 1, 10, [(1, 30)]
+
+    class FakeEmu:
+        def __init__(self): self.sent = 0
+        def send_out_healthy(self, party_hp): self.sent += 1; return True
+        def fight_with_move(self, *a, **k): pass
+        def press(self, *a, **k): pass
+        def step(self, *a, **k): pass
+
+    # The measured state: fainted AND healthy party members, every enemy down.
+    party = [Mon(0, 35), Mon(0, 21), Mon(12, 38), Mon(18, 18), Mon(30, 30)]
+    enemy = [Mon(0, 26), Mon(0, 26), Mon(0, 28)]
+
+    class St:
+        def __init__(self): self.party, self.enemy_party = party, enemy
+        in_battle = True
+
+    h = Harness.__new__(Harness)
+    h.emulator = FakeEmu()
+    h._battle_sig, h._battle_no_progress = None, 0
+    h.config = type("C", (), {"emulator": type("E", (), {
+        "action_hold_frames": 16, "action_release_frames": 6})()})()
+    state = St()
+    h.state_reader = type("R", (), {"read": staticmethod(lambda: state)})()
+
+    for _ in range(Harness.FORCED_SWITCH_STALL_LIMIT + 4):
+        h._handle_trainer_battle(state)
+
+    assert h.emulator.sent == 0, (
+        "fired a forced switch into a battle whose enemies are ALL fainted - "
+        "that is a stale flag on a won battle, owned by _battle_watchdog")
+
+
 def test_forced_switch_watchdog_recovers_a_frozen_trainer_battle():
     """A missed forced switch must be recovered by stall detection.
 

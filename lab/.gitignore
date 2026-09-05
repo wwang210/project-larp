@@ -17,3 +17,10 @@ venv/
 # Python
 __pycache__/
 *.pyc
+
+# Diagnostic screenshots and scratch dumps from probe scripts. These are how
+# every menu bug in this project has been found (see the notes on screenshot
+# diagnosis), but they are throwaway - 200+ accumulated in one session. The
+# durable record of a run is its tracked measurement_report.md.
+runs/*.png
+runs/_diag/
