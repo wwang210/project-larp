@@ -3962,6 +3962,45 @@ def test_choose_move_skips_status_moves_and_empty_pp():
     assert idx == 3  # Pound - the only damaging move with PP
 
 
+def test_move_data_ids_match_the_firered_move_table():
+    """The five Gen-3 move IDs that were wrong until 2026-09-05.
+
+    Each row here is a MOVE_* constant from pret/pokefirered
+    src/data/battle_moves.h - the same source the Metal Claw entry cites, and
+    the reason we know the old rows were misplaced: MOVE_IRON_TAIL (231) and
+    MOVE_METAL_CLAW (232) are adjacent, so 232 being right made the "Surf" at
+    231 provably wrong. Pinned by ID because the failure was silent: a move
+    scored with a stranger's type and power still returns a plausible number.
+    """
+    from tesserack.battle import MOVE_DATA
+    expected = {
+        182: ("normal", 0),    # Protect - status, must stay unselectable
+        202: ("grass", 60),    # Giga Drain
+        225: ("dragon", 60),   # Dragon Breath
+        231: ("steel", 100),   # Iron Tail
+        232: ("steel", 50),    # Metal Claw
+        242: ("dark", 80),     # Crunch
+        247: ("ghost", 80),    # Shadow Ball
+        331: ("grass", 10),    # Bullet Seed
+    }
+    for mid, (mtype, power) in expected.items():
+        assert mid in MOVE_DATA, "move id %d missing from MOVE_DATA" % mid
+        got_type, got_power, _acc = MOVE_DATA[mid]
+        assert (got_type, got_power) == (mtype, power), (
+            "move id %d is %r, expected %r" % (mid, (got_type, got_power),
+                                               (mtype, power)))
+
+
+def test_protect_is_never_chosen_as_an_attack():
+    """The concrete cost of the ID bug: Protect (182) used to carry Giga
+    Drain's "grass, 55 power", and _score only rejects power <= 0 - so it was
+    selectable as an attack and would burn the turn doing nothing, the same
+    shape as the empty-PP Ember that caused the Mt. Moon (5,10) freeze."""
+    from tesserack.battle import choose_move_index
+    moves = ((182, 30), (10, 20))          # Protect with PP, Scratch with PP
+    assert choose_move_index(moves, ("fire",), ("normal",)) == 1
+
+
 def test_choose_move_falls_back_to_any_pp_when_nothing_scores():
     """All status/unknown moves: still returns a move with PP rather than
     freezing (the game's own Struggle-on-empty-PP handles the true dead end)."""

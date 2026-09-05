@@ -294,15 +294,27 @@ MOVE_DATA = {
     163: ("normal", 0, 100), 164: ("normal", 0, 100), 165: ("normal", 50, 100),
     # A handful of common Gen 2/3 additions that show up on FR/LG TM-taught or
     # gym-leader teams even though they fall outside the original 165.
-    182: ("grass", 55, 95),    # Giga Drain
-    202: ("dark", 60, 100),    # Crunch (approx; also used for Bite-likes)
-    231: ("water", 95, 100),   # Surf already covered as 57 - kept for clarity
+    # IDs below are the MOVE_* constants in pret/pokefirered
+    # src/data/battle_moves.h, the same source the Metal Claw entry cites.
+    # They were wrong here until 2026-09-05: five moves sat on ID slots
+    # belonging to OTHER moves, so a Pokemon that knew the move actually
+    # occupying the slot was scored with a stranger's type and power. The
+    # worst shape is a STATUS move carrying nonzero power - _score only
+    # rejects a move at power <= 0, so Protect at "grass 55" would be picked
+    # as an attack and waste the turn, exactly like the empty-PP Ember the
+    # (5,10) freeze selected. Latent when found (nothing in the party knew
+    # any of them), corrected before it stopped being latent.
+    182: ("normal", 0, 100),   # Protect - status. WAS Giga Drain's data.
+    202: ("grass", 60, 100),   # Giga Drain - its real ID.
+    225: ("dragon", 60, 100),  # Dragon Breath - its real ID.
+    231: ("steel", 100, 75),   # Iron Tail - its real ID.
     # Metal Claw is present on the natural fixture's Charmander. Omitting it
     # made the Mt. Moon Onix fight fall back to resisted Scratch at empty Ember
     # PP. FireRed data: pret/pokefirered src/data/battle_moves.h, MOVE_METAL_CLAW.
     232: ("steel", 50, 95),    # Metal Claw
-    247: ("steel", 100, 75),   # Iron Tail
-    331: ("dragon", 40, 100),  # Dragon Breath - approx slot, not authoritative
+    242: ("dark", 80, 100),    # Crunch - its real ID.
+    247: ("ghost", 80, 100),   # Shadow Ball. WAS holding Iron Tail's data.
+    331: ("grass", 10, 100),   # Bullet Seed. WAS labelled Dragon Breath.
 }
 
 # 165 = Struggle (used automatically by the game when no move has PP; the
