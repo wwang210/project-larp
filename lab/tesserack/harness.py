@@ -34,6 +34,9 @@ class Harness:
     # steps - measured resolving in 4. 30 is comfortably past that while
     # recovering ~94% of the 515-step stall that motivated this.
     BATTLE_STALL_LIMIT = 30
+    # While the stale latch is held but an enemy is alive, re-test it
+    # by fighting for one step this often - see _battle_watchdog.
+    STALE_RECHECK_INTERVAL = 60
 
     # How many consecutive LLM-issued navigate tasks may target a map
     # already visited this run before _get_next_task overrides the next
@@ -145,6 +148,7 @@ class Harness:
         # Stale-in_battle watchdog state - see _navigate_step.
         self._battle_stall = 0
         self._battle_stale = False
+        self._battle_stale_steps = 0
         # Forced-switch watchdog state - see _handle_trainer_battle. A
         # signature of both sides' HP, and how many turns it has been
         # identical.
@@ -986,7 +990,36 @@ class Harness:
             # underlying flag remains broken.
             self._battle_stale = False
             self._battle_stall = 0
+            self._battle_stale_steps = 0
         elif state.in_battle:
+            # THE LATCH MUST NOT BE ABLE TO SEAL ITSELF IN.
+            #
+            # Release needs `live_enemy and not frozen`. A REAL battle whose
+            # menu is stuck is frozen by definition - no HP moves - so it
+            # latches at BATTLE_STALL_LIMIT even with a live enemy. Once
+            # latched, _navigate_step skips _handle_trainer_battle, which is
+            # the only code that would press anything at that menu, so nothing
+            # changes, so `frozen` stays true: the latch creates the very
+            # condition that sustains it. Screenshot-confirmed on MT MOON 1F
+            # (17,17) - live trainer battle, ZUBAT 28/28, party screen stuck
+            # on "already in battle!", 221 steps and climbing.
+            #
+            # There is NO local signal that separates that from the genuinely
+            # stale flag this latch exists for: both read in_battle=True with
+            # a live-looking enemy and everything frozen, including position
+            # (the measured stale cases had the player pinned too). So do not
+            # try to tell them apart - TEST the hypothesis periodically
+            # instead. While latched with a live enemy, spend ONE step every
+            # STALE_RECHECK_INTERVAL inside the real battle handler. If the
+            # flag really is stale that costs ~1.7% of steps (against the
+            # 515/600 this latch was introduced to stop). If the battle is
+            # real, that press moves HP, `frozen` goes false on the next step,
+            # and the release above un-latches on its own.
+            if self._battle_stale and live_enemy:
+                self._battle_stale_steps += 1
+                if self._battle_stale_steps >= self.STALE_RECHECK_INTERVAL:
+                    self._battle_stale_steps = 0
+                    return self._handle_trainer_battle(state)
             # in_battle set with every enemy at 0 HP. Briefly this is just the
             # battle-end sequence, which resolves on its own in a few steps, so
             # it is counted rather than acted on immediately.

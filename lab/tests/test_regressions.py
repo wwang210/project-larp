@@ -1741,6 +1741,103 @@ def test_send_out_healthy_reaches_the_target_slot_from_every_start():
                 f"send_out_healthy's keys {dirs} land on slot {slot}")
 
 
+def test_send_out_healthy_refuses_to_resend_the_active_pokemon():
+    """MT MOON 1F (17,17), screenshot-confirmed 2026-09-07.
+
+    `target` is "first slot with HP > 0"; battle.active_slot defines the
+    ACTIVE battler with the identical expression, deliberately, so the two
+    stay in sync. The consequence is that with nobody fainted they always
+    name the SAME slot - so this method selected the Pokemon already out,
+    the game answered "<name> is already in battle!", and the party screen
+    stayed open forever. Live state: a real trainer battle, ZUBAT alive at
+    28/28, all six party members healthy.
+
+    With nobody fainted there is no replacement to send: back out with B and
+    report no switch. B is safe here precisely because this is NOT the
+    forced-switch screen (which B cannot cancel) - the game is not demanding
+    a replacement at all."""
+    from tesserack.emulator import Emulator
+
+    class _Recorder(Emulator):
+        def __init__(self):
+            self.keys = []
+
+        def press(self, key, **kw):
+            self.keys.append(key)
+
+        def step(self, n=0):
+            pass
+
+    # The exact live party: every member healthy, so first-healthy == active.
+    emu = _Recorder()
+    assert emu.send_out_healthy(lambda: [16, 17, 33, 18, 30, 15]) is False
+    assert "a" not in emu.keys, (
+        "must not CONFIRM a selection when nobody has fainted - that is what "
+        "earns 'is already in battle!' and wedges the party screen: %s"
+        % emu.keys)
+    assert emu.keys and set(emu.keys) == {"b"}, emu.keys
+
+    # A genuine forced switch (the active one fainted) must still work.
+    emu = _Recorder()
+    assert emu.send_out_healthy(lambda: [0, 22, 30, 0, 0, 0]) is True
+    assert "a" in emu.keys
+
+
+def test_stale_latch_cannot_seal_itself_in_against_a_live_enemy():
+    """The other half of the MT MOON 1F (17,17) deadlock.
+
+    Release needs `live_enemy and not frozen`. A REAL battle with a stuck menu
+    is frozen by definition, so it latches even with a live enemy - and once
+    latched, _navigate_step skips _handle_trainer_battle, the only code that
+    would press anything at that menu. Nothing changes, `frozen` stays true,
+    and the latch sustains itself. Measured: 221 steps and climbing.
+
+    No local signal separates that from the genuinely stale flag the latch
+    exists for, so the fix TESTS the hypothesis instead of guessing: while
+    latched with a live enemy, spend one step in the real battle handler every
+    STALE_RECHECK_INTERVAL."""
+    from tesserack.harness import Harness
+
+    class Mon:
+        def __init__(self, hp): self.current_hp, self.max_hp = hp, 28
+
+    class St:
+        def __init__(self, php, ehp):
+            self.party = [Mon(h) for h in php]
+            self.enemy_party = [Mon(h) for h in ehp]
+            self.player_x, self.player_y = 17, 17
+            self.in_battle = True
+
+    class Emu:
+        def press(self, *a, **k): pass
+        def step(self, *a, **k): pass
+
+    # The live state: nothing fainted, ZUBAT alive, everything frozen.
+    st = St([16, 17, 33, 18, 30, 15], [0, 0, 28])
+    h = Harness.__new__(Harness)
+    h._battle_stall, h._battle_stale, h._battle_sig_wd = 0, False, None
+    h._battle_stale_steps = 0
+    h.emulator = Emu()
+    h.state_reader = type("R", (), {"read": staticmethod(lambda: st)})()
+    fought = []
+    h._handle_trainer_battle = lambda state: (fought.append(1), state)[1]
+
+    for _ in range(Harness.BATTLE_STALL_LIMIT + 2):
+        h._battle_watchdog(st)
+    assert h._battle_stale, "a frozen battle should still latch"
+    assert not fought, "no recheck is due yet"
+
+    # Held across many more steps, it must keep re-testing rather than give up.
+    for _ in range(Harness.STALE_RECHECK_INTERVAL * 3):
+        h._battle_watchdog(st)
+    assert len(fought) >= 2, (
+        "the latch must re-test a live enemy periodically, not seal itself in; "
+        "handler ran %d times in %d steps" % (len(fought),
+                                              Harness.STALE_RECHECK_INTERVAL * 3))
+    # ...and not so often that it recreates the 515/600 spin it replaced.
+    assert len(fought) <= 5, len(fought)
+
+
 def test_fight_with_move_does_not_resend_the_already_active_survivor():
     """Live bug (2026-08-31), screenshot-confirmed
     (lab/runs/_r3stuck_*.png): once every other party member has fainted,

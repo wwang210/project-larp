@@ -416,6 +416,33 @@ class Emulator:
         if target is None:
             return False  # whiteout - nothing to send out
 
+        # NOTHING HAS FAINTED -> there is no replacement to send, and the one
+        # this method would pick is the Pokemon ALREADY OUT.
+        #
+        # `target` is "first slot with HP > 0", and battle.active_slot defines
+        # the active battler with the identical expression - deliberately, so
+        # the two stay in sync. The consequence is that when no member has
+        # fainted the two ALWAYS name the same slot, and selecting it earns
+        # "<name> is already in battle!" with the party screen still open.
+        # Nothing here closes it, HP therefore never moves, and
+        # harness._battle_watchdog reads the frozen fight as a stale flag -
+        # which disables the only handler that could have pressed B. Live,
+        # screenshot-confirmed on MT MOON 1F (17,17): a real trainer battle,
+        # ZUBAT alive at 28/28, all six party members healthy, the party
+        # screen stuck on "MANKEY is already in battle!" for the whole budget.
+        #
+        # So back out instead of selecting. B is safe here specifically
+        # BECAUSE this is not the forced-switch screen (which B cannot
+        # cancel - see this method's docstring): with nobody fainted the game
+        # is not demanding a replacement, so B dismisses the message and
+        # closes the menu, returning control to the battle. Returning False
+        # tells the caller no switch happened.
+        if not any(hp == 0 for hp in hps):
+            for _ in range(8):
+                self.press("b", hold_frames=6, release_frames=5)
+            self.step(10)
+            return False
+
         # Clear any lingering "<name> fainted!" text before touching the
         # cursor at all. Live-confirmed (2026-08-31, screenshot): a stray
         # faint message can still be showing when this is called - directly
