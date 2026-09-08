@@ -108,7 +108,7 @@ def _tuplify(x):
     return x
 
 
-def bfs_first_step(walkable, start, goals, blocked=None):
+def bfs_first_step(walkable, start, goals, blocked=None, *, path_out=None):
     """4-connected BFS over `walkable` cells from `start` to the nearest cell in
     `goals`. Returns the action name for the FIRST step of the shortest path, or
     None if already on a goal or no goal is reachable. `blocked` is a set of
@@ -131,8 +131,12 @@ def bfs_first_step(walkable, start, goals, blocked=None):
             if nb in goals:
                 # walk the path back to recover the first step from `start`
                 node, first = nb, name
+                path = [nb]
                 while prev[node] is not None:
                     node, first = prev[node]
+                    path.append(node)
+                if path_out is not None:
+                    path_out.extend(reversed(path))
                 return first
             q.append(nb)
     return None
@@ -168,6 +172,28 @@ def bfs_distance(walkable, start, goals, blocked=None):
             if nb in goals:
                 return dist[nb]
             q.append(nb)
+    return None
+
+
+def interaction_first_step(walkable, start, goals, npc_tiles, blocked):
+    """Prefer any walking detour over talking to an unnecessary NPC."""
+    import heapq
+    queue = [(0, 0, start, None)]
+    seen = set()
+    order = 0
+    while queue:
+        cost, _, xy, first = heapq.heappop(queue)
+        if xy in seen:
+            continue
+        seen.add(xy)
+        if xy in goals:
+            return first
+        for action, (dx, dy) in DIRS.items():
+            nb = (xy[0] + dx, xy[1] + dy)
+            if nb in walkable and nb not in seen and (*xy, action) not in blocked:
+                order += 1
+                heapq.heappush(queue, (cost + 1 + (10000 if nb in npc_tiles else 0),
+                                      order, nb, first or action))
     return None
 
 
@@ -293,6 +319,7 @@ class FrontierPlanner:
     def __init__(self):
         self._name_to_map = {name: bn for bn, name in MAP_NAMES.items()}
         self._grid_cache = {}            # map -> frozenset of walkable (x, y)
+        self._terrain_cache = {}         # immutable directed ledge constraints
         self._bounds_cache = {}          # map -> real (min_x,min_y,max_x,max_y)
         self._grid_retry = {}            # map -> mid-transition read attempts
         self._grid_settled = set()       # maps already given their settle wait
@@ -320,15 +347,43 @@ class FrontierPlanner:
         self._explicit_target = None     # (bank, num) override, e.g. an LLM task
         self._arrived_from = None        # node we entered the current map from
         self._arrived_at = None          # entry tile, retained while walking this map
+        self._walking_path = []
+        self._walking_key = None
+        self._tile_target = None
 
-    def set_target(self, bank: int, num: int):
+    def _path_step(self, key, walkable, start, goals, blocked):
+        """Keep a route through camera culling; replan at actual obstructions.
+
+        NPC slots outside the camera disappear. Recomputing a shortest route
+        on every frame can therefore alternate between two valid detours.
+        A chosen route remains useful until its next edge is blocked, its
+        destination changes, or the player leaves it (warp, ledge, etc.).
+        """
+        path = self._walking_path
+        if (self._walking_key == key and path and path[-1] in goals
+                and start in path):
+            path = path[path.index(start):]
+            if len(path) > 1 and path[1] in walkable:
+                delta = (path[1][0] - start[0], path[1][1] - start[1])
+                action = next((a for a, d in DIRS.items() if d == delta), None)
+                if action and (*start, action) not in blocked:
+                    self._walking_path = path
+                    return action
+        self._walking_path = []
+        self._walking_key = key
+        return bfs_first_step(walkable, start, goals, blocked,
+                              path_out=self._walking_path)
+
+    def set_target(self, bank: int, num: int, x=None, y=None):
         """Override the checkpoint-derived forward target with an explicit
         destination map - e.g. an LLM-issued `navigate` task names a place, not
         "whatever's forward on the checkpoint ladder"."""
         self._explicit_target = (bank, num)
+        self._tile_target = (x, y) if x is not None and y is not None else None
 
     def clear_target(self):
         self._explicit_target = None
+        self._tile_target = None
 
     def forget_blocked_at(self, bank: int, num: int, x: int, y: int) -> int:
         """Drop every learned-blocked move recorded at one tile. Returns how
@@ -443,6 +498,8 @@ class FrontierPlanner:
             "bounds_cache": {
                 json.dumps(m): list(b) for m, b in self._bounds_cache.items()
             },
+            "terrain_cache": {json.dumps(m): sorted(edges)
+                              for m, edges in self._terrain_cache.items()},
             "node_exits": {
                 json.dumps(node): sorted(exits) for node, exits in self._node_exits.items()
             },
@@ -487,6 +544,10 @@ class FrontierPlanner:
         self._bounds_cache = {
             _tuplify(json.loads(m)): tuple(b)
             for m, b in data.get("bounds_cache", {}).items()
+        }
+        self._terrain_cache = {
+            _tuplify(json.loads(m)): {tuple(edge) for edge in edges}
+            for m, edges in data.get('terrain_cache', {}).items()
         }
         self._node_exits = {
             _tuplify(json.loads(node)): {_tuplify(eid) for eid in exits}
@@ -1116,6 +1177,7 @@ class FrontierPlanner:
             # Pallet <-> Route 1 oscillation stays fixed, and the Pewter route
             # still works, on the root-cause fix alone.
             self._grid_cache[cur] = wk
+            self._terrain_cache[cur] = set(getattr(state_reader, 'terrain_blocks', ()))
             self._comp_cache[cur] = connected_components(wk)
         walkable = self._grid_cache[cur]
 
@@ -1199,6 +1261,7 @@ class FrontierPlanner:
         warp_tiles = {(wx, wy) for _, _, wx, wy in warps}
         blocked_here = {(x, y, a) for (b, n, x, y, a) in self._blocked
                         if (b, n) == cur}
+        blocked_here |= self._terrain_cache.get(cur, set())
 
         # LIVE NPC TILES. The collision grid describes TERRAIN only, so a
         # person standing in a corridor is invisible to BFS - it routes
@@ -1230,10 +1293,42 @@ class FrontierPlanner:
             npc_tiles = set()   # reader unavailable: behave exactly as before
 
         action, step_through = None, False
+        interaction_route = False
         if region is not None:
-            for exit_id, goals in self._choose_goals(node, exits, walkable, region_tiles, (px, py)):
-                nav = walkable - (warp_tiles - goals) - (npc_tiles - goals)
-                a = bfs_first_step(nav, (px, py), goals, blocked_here)
+            tile_target = getattr(self, '_tile_target', None)
+            # Exact destinations use the same collision, NPC and blocked-edge
+            # handling as map navigation. Callers decide when to interact.
+            local_target = tile_target is not None and self._explicit_target in (None, cur)
+            if local_target:
+                if (px, py) == tile_target:
+                    self._prev = None
+                    return None
+                choices = [(None, {tile_target})]
+            else:
+                choices = self._choose_goals(node, exits, walkable, region_tiles, (px, py))
+            obstructed_exit = None
+            for exit_id, goals in choices:
+                if exit_id is None and not local_target and obstructed_exit is not None:
+                    # Exhaust reachable exits before speaking to a blocker,
+                    # but do not wander the tile frontier forever when a real
+                    # exit is behind a story interaction (Mt. Moon fossils).
+                    _, blocked_goals = obstructed_exit
+                    a = interaction_first_step(walkable - (warp_tiles - blocked_goals),
+                                               (px, py), blocked_goals, npc_tiles, blocked_here)
+                    if a is not None:
+                        action, interaction_route = a, True
+                        break
+                nav = walkable - (warp_tiles - goals) - (npc_tiles - goals if local_target else npc_tiles)
+                a = self._path_step((node, exit_id), nav, (px, py), goals, blocked_here)
+                if a is None and exit_id is not None and (px, py) not in goals:
+                    if obstructed_exit is None:
+                        obstructed_exit = (exit_id, goals)
+                if a is None and local_target and (px, py) not in goals:
+                    # An explicit approach may require speaking to a person
+                    # blocking a corridor. Only use that route when avoidance
+                    # cannot reach the requested tile.
+                    a = interaction_first_step(walkable - (warp_tiles - goals),
+                                               (px, py), goals, npc_tiles, blocked_here)
                 if a is not None:
                     action = a
                     break
@@ -1318,16 +1413,25 @@ class FrontierPlanner:
             # player, two of those in a row mark the edge blocked, and Mt.
             # Moon's encounter rate makes that constant. This unfreezes the
             # planner; it does not fix whatever generates the entries.
-            if action is None and blocked_here:
+            learned_here = {(x, y, a) for b, n, x, y, a in self._blocked if (b, n) == cur}
+            if action is None and learned_here:
                 print(f"  [UNBLOCK] boxed in at {(px, py)} on "
                       f"{MAP_NAMES.get(cur, cur)} - clearing "
-                      f"{len(blocked_here)} learned-blocked moves for this map")
+                      f"{len(learned_here)} learned-blocked moves for this map")
                 self._blocked = {b for b in self._blocked if (b[0], b[1]) != cur}
                 for name, (dx, dy) in DIRS.items():
                     nb = (px + dx, py + dy)
-                    if nb in walkable and nb not in warp_tiles:
+                    if (nb in walkable and nb not in warp_tiles and nb not in npc_tiles
+                            and (px, py, name) not in self._terrain_cache.get(cur, set())):
                         action = name
                         break
+
+        if (getattr(self, '_tile_target', None) is not None or interaction_route) and action in DIRS:
+            dx, dy = DIRS[action]
+            if (px + dx, py + dy) in npc_tiles:
+                facing = getattr(state_reader, 'read_player_facing', lambda: None)()
+                if facing == action:
+                    action = 'a'
 
         self._prev_xy = (px, py)
         self._prev = (cur, (px, py), action, step_through)

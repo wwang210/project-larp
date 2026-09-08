@@ -1,0 +1,2490 @@
+{
+  "source": "https://raw.githubusercontent.com/pret/pokefirered/c75f352304d529f6ba92d4f74b9cf8b5c3810788/",
+  "moves": {
+    "0": {
+      "name": "NONE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 0
+    },
+    "1": {
+      "name": "POUND",
+      "type": "normal",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 35
+    },
+    "2": {
+      "name": "KARATE_CHOP",
+      "type": "fighting",
+      "power": 50,
+      "accuracy": 100,
+      "pp": 25
+    },
+    "3": {
+      "name": "DOUBLE_SLAP",
+      "type": "normal",
+      "power": 15,
+      "accuracy": 85,
+      "pp": 10
+    },
+    "4": {
+      "name": "COMET_PUNCH",
+      "type": "normal",
+      "power": 18,
+      "accuracy": 85,
+      "pp": 15
+    },
+    "5": {
+      "name": "MEGA_PUNCH",
+      "type": "normal",
+      "power": 80,
+      "accuracy": 85,
+      "pp": 20
+    },
+    "6": {
+      "name": "PAY_DAY",
+      "type": "normal",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "7": {
+      "name": "FIRE_PUNCH",
+      "type": "fire",
+      "power": 75,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "8": {
+      "name": "ICE_PUNCH",
+      "type": "ice",
+      "power": 75,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "9": {
+      "name": "THUNDER_PUNCH",
+      "type": "electric",
+      "power": 75,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "10": {
+      "name": "SCRATCH",
+      "type": "normal",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 35
+    },
+    "11": {
+      "name": "VICE_GRIP",
+      "type": "normal",
+      "power": 55,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "12": {
+      "name": "GUILLOTINE",
+      "type": "normal",
+      "power": 1,
+      "accuracy": 30,
+      "pp": 5
+    },
+    "13": {
+      "name": "RAZOR_WIND",
+      "type": "normal",
+      "power": 80,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "14": {
+      "name": "SWORDS_DANCE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 30
+    },
+    "15": {
+      "name": "CUT",
+      "type": "normal",
+      "power": 50,
+      "accuracy": 95,
+      "pp": 30
+    },
+    "16": {
+      "name": "GUST",
+      "type": "flying",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 35
+    },
+    "17": {
+      "name": "WING_ATTACK",
+      "type": "flying",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 35
+    },
+    "18": {
+      "name": "WHIRLWIND",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "19": {
+      "name": "FLY",
+      "type": "flying",
+      "power": 70,
+      "accuracy": 95,
+      "pp": 15
+    },
+    "20": {
+      "name": "BIND",
+      "type": "normal",
+      "power": 15,
+      "accuracy": 75,
+      "pp": 20
+    },
+    "21": {
+      "name": "SLAM",
+      "type": "normal",
+      "power": 80,
+      "accuracy": 75,
+      "pp": 20
+    },
+    "22": {
+      "name": "VINE_WHIP",
+      "type": "grass",
+      "power": 35,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "23": {
+      "name": "STOMP",
+      "type": "normal",
+      "power": 65,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "24": {
+      "name": "DOUBLE_KICK",
+      "type": "fighting",
+      "power": 30,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "25": {
+      "name": "MEGA_KICK",
+      "type": "normal",
+      "power": 120,
+      "accuracy": 75,
+      "pp": 5
+    },
+    "26": {
+      "name": "JUMP_KICK",
+      "type": "fighting",
+      "power": 70,
+      "accuracy": 95,
+      "pp": 25
+    },
+    "27": {
+      "name": "ROLLING_KICK",
+      "type": "fighting",
+      "power": 60,
+      "accuracy": 85,
+      "pp": 15
+    },
+    "28": {
+      "name": "SAND_ATTACK",
+      "type": "ground",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "29": {
+      "name": "HEADBUTT",
+      "type": "normal",
+      "power": 70,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "30": {
+      "name": "HORN_ATTACK",
+      "type": "normal",
+      "power": 65,
+      "accuracy": 100,
+      "pp": 25
+    },
+    "31": {
+      "name": "FURY_ATTACK",
+      "type": "normal",
+      "power": 15,
+      "accuracy": 85,
+      "pp": 20
+    },
+    "32": {
+      "name": "HORN_DRILL",
+      "type": "normal",
+      "power": 1,
+      "accuracy": 30,
+      "pp": 5
+    },
+    "33": {
+      "name": "TACKLE",
+      "type": "normal",
+      "power": 35,
+      "accuracy": 95,
+      "pp": 35
+    },
+    "34": {
+      "name": "BODY_SLAM",
+      "type": "normal",
+      "power": 85,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "35": {
+      "name": "WRAP",
+      "type": "normal",
+      "power": 15,
+      "accuracy": 85,
+      "pp": 20
+    },
+    "36": {
+      "name": "TAKE_DOWN",
+      "type": "normal",
+      "power": 90,
+      "accuracy": 85,
+      "pp": 20
+    },
+    "37": {
+      "name": "THRASH",
+      "type": "normal",
+      "power": 90,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "38": {
+      "name": "DOUBLE_EDGE",
+      "type": "normal",
+      "power": 120,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "39": {
+      "name": "TAIL_WHIP",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "40": {
+      "name": "POISON_STING",
+      "type": "poison",
+      "power": 15,
+      "accuracy": 100,
+      "pp": 35
+    },
+    "41": {
+      "name": "TWINEEDLE",
+      "type": "bug",
+      "power": 25,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "42": {
+      "name": "PIN_MISSILE",
+      "type": "bug",
+      "power": 14,
+      "accuracy": 85,
+      "pp": 20
+    },
+    "43": {
+      "name": "LEER",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "44": {
+      "name": "BITE",
+      "type": "dark",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 25
+    },
+    "45": {
+      "name": "GROWL",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 40
+    },
+    "46": {
+      "name": "ROAR",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "47": {
+      "name": "SING",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 55,
+      "pp": 15
+    },
+    "48": {
+      "name": "SUPERSONIC",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 55,
+      "pp": 20
+    },
+    "49": {
+      "name": "SONIC_BOOM",
+      "type": "normal",
+      "power": 1,
+      "accuracy": 90,
+      "pp": 20
+    },
+    "50": {
+      "name": "DISABLE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 55,
+      "pp": 20
+    },
+    "51": {
+      "name": "ACID",
+      "type": "poison",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "52": {
+      "name": "EMBER",
+      "type": "fire",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 25
+    },
+    "53": {
+      "name": "FLAMETHROWER",
+      "type": "fire",
+      "power": 95,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "54": {
+      "name": "MIST",
+      "type": "ice",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 30
+    },
+    "55": {
+      "name": "WATER_GUN",
+      "type": "water",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 25
+    },
+    "56": {
+      "name": "HYDRO_PUMP",
+      "type": "water",
+      "power": 120,
+      "accuracy": 80,
+      "pp": 5
+    },
+    "57": {
+      "name": "SURF",
+      "type": "water",
+      "power": 95,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "58": {
+      "name": "ICE_BEAM",
+      "type": "ice",
+      "power": 95,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "59": {
+      "name": "BLIZZARD",
+      "type": "ice",
+      "power": 120,
+      "accuracy": 70,
+      "pp": 5
+    },
+    "60": {
+      "name": "PSYBEAM",
+      "type": "psychic",
+      "power": 65,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "61": {
+      "name": "BUBBLE_BEAM",
+      "type": "water",
+      "power": 65,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "62": {
+      "name": "AURORA_BEAM",
+      "type": "ice",
+      "power": 65,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "63": {
+      "name": "HYPER_BEAM",
+      "type": "normal",
+      "power": 150,
+      "accuracy": 90,
+      "pp": 5
+    },
+    "64": {
+      "name": "PECK",
+      "type": "flying",
+      "power": 35,
+      "accuracy": 100,
+      "pp": 35
+    },
+    "65": {
+      "name": "DRILL_PECK",
+      "type": "flying",
+      "power": 80,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "66": {
+      "name": "SUBMISSION",
+      "type": "fighting",
+      "power": 80,
+      "accuracy": 80,
+      "pp": 25
+    },
+    "67": {
+      "name": "LOW_KICK",
+      "type": "fighting",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "68": {
+      "name": "COUNTER",
+      "type": "fighting",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "69": {
+      "name": "SEISMIC_TOSS",
+      "type": "fighting",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "70": {
+      "name": "STRENGTH",
+      "type": "normal",
+      "power": 80,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "71": {
+      "name": "ABSORB",
+      "type": "grass",
+      "power": 20,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "72": {
+      "name": "MEGA_DRAIN",
+      "type": "grass",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "73": {
+      "name": "LEECH_SEED",
+      "type": "grass",
+      "power": 0,
+      "accuracy": 90,
+      "pp": 10
+    },
+    "74": {
+      "name": "GROWTH",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 40
+    },
+    "75": {
+      "name": "RAZOR_LEAF",
+      "type": "grass",
+      "power": 55,
+      "accuracy": 95,
+      "pp": 25
+    },
+    "76": {
+      "name": "SOLAR_BEAM",
+      "type": "grass",
+      "power": 120,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "77": {
+      "name": "POISON_POWDER",
+      "type": "poison",
+      "power": 0,
+      "accuracy": 75,
+      "pp": 35
+    },
+    "78": {
+      "name": "STUN_SPORE",
+      "type": "grass",
+      "power": 0,
+      "accuracy": 75,
+      "pp": 30
+    },
+    "79": {
+      "name": "SLEEP_POWDER",
+      "type": "grass",
+      "power": 0,
+      "accuracy": 75,
+      "pp": 15
+    },
+    "80": {
+      "name": "PETAL_DANCE",
+      "type": "grass",
+      "power": 70,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "81": {
+      "name": "STRING_SHOT",
+      "type": "bug",
+      "power": 0,
+      "accuracy": 95,
+      "pp": 40
+    },
+    "82": {
+      "name": "DRAGON_RAGE",
+      "type": "dragon",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "83": {
+      "name": "FIRE_SPIN",
+      "type": "fire",
+      "power": 15,
+      "accuracy": 70,
+      "pp": 15
+    },
+    "84": {
+      "name": "THUNDER_SHOCK",
+      "type": "electric",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "85": {
+      "name": "THUNDERBOLT",
+      "type": "electric",
+      "power": 95,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "86": {
+      "name": "THUNDER_WAVE",
+      "type": "electric",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "87": {
+      "name": "THUNDER",
+      "type": "electric",
+      "power": 120,
+      "accuracy": 70,
+      "pp": 10
+    },
+    "88": {
+      "name": "ROCK_THROW",
+      "type": "rock",
+      "power": 50,
+      "accuracy": 90,
+      "pp": 15
+    },
+    "89": {
+      "name": "EARTHQUAKE",
+      "type": "ground",
+      "power": 100,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "90": {
+      "name": "FISSURE",
+      "type": "ground",
+      "power": 1,
+      "accuracy": 30,
+      "pp": 5
+    },
+    "91": {
+      "name": "DIG",
+      "type": "ground",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "92": {
+      "name": "TOXIC",
+      "type": "poison",
+      "power": 0,
+      "accuracy": 85,
+      "pp": 10
+    },
+    "93": {
+      "name": "CONFUSION",
+      "type": "psychic",
+      "power": 50,
+      "accuracy": 100,
+      "pp": 25
+    },
+    "94": {
+      "name": "PSYCHIC",
+      "type": "psychic",
+      "power": 90,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "95": {
+      "name": "HYPNOSIS",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 60,
+      "pp": 20
+    },
+    "96": {
+      "name": "MEDITATE",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 40
+    },
+    "97": {
+      "name": "AGILITY",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 30
+    },
+    "98": {
+      "name": "QUICK_ATTACK",
+      "type": "normal",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "99": {
+      "name": "RAGE",
+      "type": "normal",
+      "power": 20,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "100": {
+      "name": "TELEPORT",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "101": {
+      "name": "NIGHT_SHADE",
+      "type": "ghost",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "102": {
+      "name": "MIMIC",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "103": {
+      "name": "SCREECH",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 85,
+      "pp": 40
+    },
+    "104": {
+      "name": "DOUBLE_TEAM",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 15
+    },
+    "105": {
+      "name": "RECOVER",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "106": {
+      "name": "HARDEN",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 30
+    },
+    "107": {
+      "name": "MINIMIZE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "108": {
+      "name": "SMOKESCREEN",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "109": {
+      "name": "CONFUSE_RAY",
+      "type": "ghost",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "110": {
+      "name": "WITHDRAW",
+      "type": "water",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 40
+    },
+    "111": {
+      "name": "DEFENSE_CURL",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 40
+    },
+    "112": {
+      "name": "BARRIER",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 30
+    },
+    "113": {
+      "name": "LIGHT_SCREEN",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 30
+    },
+    "114": {
+      "name": "HAZE",
+      "type": "ice",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 30
+    },
+    "115": {
+      "name": "REFLECT",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "116": {
+      "name": "FOCUS_ENERGY",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 30
+    },
+    "117": {
+      "name": "BIDE",
+      "type": "normal",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "118": {
+      "name": "METRONOME",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "119": {
+      "name": "MIRROR_MOVE",
+      "type": "flying",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "120": {
+      "name": "SELF_DESTRUCT",
+      "type": "normal",
+      "power": 200,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "121": {
+      "name": "EGG_BOMB",
+      "type": "normal",
+      "power": 100,
+      "accuracy": 75,
+      "pp": 10
+    },
+    "122": {
+      "name": "LICK",
+      "type": "ghost",
+      "power": 20,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "123": {
+      "name": "SMOG",
+      "type": "poison",
+      "power": 20,
+      "accuracy": 70,
+      "pp": 20
+    },
+    "124": {
+      "name": "SLUDGE",
+      "type": "poison",
+      "power": 65,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "125": {
+      "name": "BONE_CLUB",
+      "type": "ground",
+      "power": 65,
+      "accuracy": 85,
+      "pp": 20
+    },
+    "126": {
+      "name": "FIRE_BLAST",
+      "type": "fire",
+      "power": 120,
+      "accuracy": 85,
+      "pp": 5
+    },
+    "127": {
+      "name": "WATERFALL",
+      "type": "water",
+      "power": 80,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "128": {
+      "name": "CLAMP",
+      "type": "water",
+      "power": 35,
+      "accuracy": 75,
+      "pp": 10
+    },
+    "129": {
+      "name": "SWIFT",
+      "type": "normal",
+      "power": 60,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "130": {
+      "name": "SKULL_BASH",
+      "type": "normal",
+      "power": 100,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "131": {
+      "name": "SPIKE_CANNON",
+      "type": "normal",
+      "power": 20,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "132": {
+      "name": "CONSTRICT",
+      "type": "normal",
+      "power": 10,
+      "accuracy": 100,
+      "pp": 35
+    },
+    "133": {
+      "name": "AMNESIA",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "134": {
+      "name": "KINESIS",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 80,
+      "pp": 15
+    },
+    "135": {
+      "name": "SOFT_BOILED",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "136": {
+      "name": "HI_JUMP_KICK",
+      "type": "fighting",
+      "power": 85,
+      "accuracy": 90,
+      "pp": 20
+    },
+    "137": {
+      "name": "GLARE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 75,
+      "pp": 30
+    },
+    "138": {
+      "name": "DREAM_EATER",
+      "type": "psychic",
+      "power": 100,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "139": {
+      "name": "POISON_GAS",
+      "type": "poison",
+      "power": 0,
+      "accuracy": 55,
+      "pp": 40
+    },
+    "140": {
+      "name": "BARRAGE",
+      "type": "normal",
+      "power": 15,
+      "accuracy": 85,
+      "pp": 20
+    },
+    "141": {
+      "name": "LEECH_LIFE",
+      "type": "bug",
+      "power": 20,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "142": {
+      "name": "LOVELY_KISS",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 75,
+      "pp": 10
+    },
+    "143": {
+      "name": "SKY_ATTACK",
+      "type": "flying",
+      "power": 140,
+      "accuracy": 90,
+      "pp": 5
+    },
+    "144": {
+      "name": "TRANSFORM",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "145": {
+      "name": "BUBBLE",
+      "type": "water",
+      "power": 20,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "146": {
+      "name": "DIZZY_PUNCH",
+      "type": "normal",
+      "power": 70,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "147": {
+      "name": "SPORE",
+      "type": "grass",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "148": {
+      "name": "FLASH",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 70,
+      "pp": 20
+    },
+    "149": {
+      "name": "PSYWAVE",
+      "type": "psychic",
+      "power": 1,
+      "accuracy": 80,
+      "pp": 15
+    },
+    "150": {
+      "name": "SPLASH",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 40
+    },
+    "151": {
+      "name": "ACID_ARMOR",
+      "type": "poison",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 40
+    },
+    "152": {
+      "name": "CRABHAMMER",
+      "type": "water",
+      "power": 90,
+      "accuracy": 85,
+      "pp": 10
+    },
+    "153": {
+      "name": "EXPLOSION",
+      "type": "normal",
+      "power": 250,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "154": {
+      "name": "FURY_SWIPES",
+      "type": "normal",
+      "power": 18,
+      "accuracy": 80,
+      "pp": 15
+    },
+    "155": {
+      "name": "BONEMERANG",
+      "type": "ground",
+      "power": 50,
+      "accuracy": 90,
+      "pp": 10
+    },
+    "156": {
+      "name": "REST",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "157": {
+      "name": "ROCK_SLIDE",
+      "type": "rock",
+      "power": 75,
+      "accuracy": 90,
+      "pp": 10
+    },
+    "158": {
+      "name": "HYPER_FANG",
+      "type": "normal",
+      "power": 80,
+      "accuracy": 90,
+      "pp": 15
+    },
+    "159": {
+      "name": "SHARPEN",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 30
+    },
+    "160": {
+      "name": "CONVERSION",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 30
+    },
+    "161": {
+      "name": "TRI_ATTACK",
+      "type": "normal",
+      "power": 80,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "162": {
+      "name": "SUPER_FANG",
+      "type": "normal",
+      "power": 1,
+      "accuracy": 90,
+      "pp": 10
+    },
+    "163": {
+      "name": "SLASH",
+      "type": "normal",
+      "power": 70,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "164": {
+      "name": "SUBSTITUTE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "165": {
+      "name": "STRUGGLE",
+      "type": "normal",
+      "power": 50,
+      "accuracy": 100,
+      "pp": 1
+    },
+    "166": {
+      "name": "SKETCH",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 1
+    },
+    "167": {
+      "name": "TRIPLE_KICK",
+      "type": "fighting",
+      "power": 10,
+      "accuracy": 90,
+      "pp": 10
+    },
+    "168": {
+      "name": "THIEF",
+      "type": "dark",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "169": {
+      "name": "SPIDER_WEB",
+      "type": "bug",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "170": {
+      "name": "MIND_READER",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "171": {
+      "name": "NIGHTMARE",
+      "type": "ghost",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "172": {
+      "name": "FLAME_WHEEL",
+      "type": "fire",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 25
+    },
+    "173": {
+      "name": "SNORE",
+      "type": "normal",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "174": {
+      "name": "CURSE",
+      "type": "mystery",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "175": {
+      "name": "FLAIL",
+      "type": "normal",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "176": {
+      "name": "CONVERSION_2",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "177": {
+      "name": "AEROBLAST",
+      "type": "flying",
+      "power": 100,
+      "accuracy": 95,
+      "pp": 5
+    },
+    "178": {
+      "name": "COTTON_SPORE",
+      "type": "grass",
+      "power": 0,
+      "accuracy": 85,
+      "pp": 40
+    },
+    "179": {
+      "name": "REVERSAL",
+      "type": "fighting",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "180": {
+      "name": "SPITE",
+      "type": "ghost",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "181": {
+      "name": "POWDER_SNOW",
+      "type": "ice",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 25
+    },
+    "182": {
+      "name": "PROTECT",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "183": {
+      "name": "MACH_PUNCH",
+      "type": "fighting",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "184": {
+      "name": "SCARY_FACE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 90,
+      "pp": 10
+    },
+    "185": {
+      "name": "FAINT_ATTACK",
+      "type": "dark",
+      "power": 60,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "186": {
+      "name": "SWEET_KISS",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 75,
+      "pp": 10
+    },
+    "187": {
+      "name": "BELLY_DRUM",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "188": {
+      "name": "SLUDGE_BOMB",
+      "type": "poison",
+      "power": 90,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "189": {
+      "name": "MUD_SLAP",
+      "type": "ground",
+      "power": 20,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "190": {
+      "name": "OCTAZOOKA",
+      "type": "water",
+      "power": 65,
+      "accuracy": 85,
+      "pp": 10
+    },
+    "191": {
+      "name": "SPIKES",
+      "type": "ground",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "192": {
+      "name": "ZAP_CANNON",
+      "type": "electric",
+      "power": 100,
+      "accuracy": 50,
+      "pp": 5
+    },
+    "193": {
+      "name": "FORESIGHT",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 40
+    },
+    "194": {
+      "name": "DESTINY_BOND",
+      "type": "ghost",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 5
+    },
+    "195": {
+      "name": "PERISH_SONG",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 5
+    },
+    "196": {
+      "name": "ICY_WIND",
+      "type": "ice",
+      "power": 55,
+      "accuracy": 95,
+      "pp": 15
+    },
+    "197": {
+      "name": "DETECT",
+      "type": "fighting",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 5
+    },
+    "198": {
+      "name": "BONE_RUSH",
+      "type": "ground",
+      "power": 25,
+      "accuracy": 80,
+      "pp": 10
+    },
+    "199": {
+      "name": "LOCK_ON",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "200": {
+      "name": "OUTRAGE",
+      "type": "dragon",
+      "power": 90,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "201": {
+      "name": "SANDSTORM",
+      "type": "rock",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "202": {
+      "name": "GIGA_DRAIN",
+      "type": "grass",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "203": {
+      "name": "ENDURE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "204": {
+      "name": "CHARM",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "205": {
+      "name": "ROLLOUT",
+      "type": "rock",
+      "power": 30,
+      "accuracy": 90,
+      "pp": 20
+    },
+    "206": {
+      "name": "FALSE_SWIPE",
+      "type": "normal",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 40
+    },
+    "207": {
+      "name": "SWAGGER",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 90,
+      "pp": 15
+    },
+    "208": {
+      "name": "MILK_DRINK",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "209": {
+      "name": "SPARK",
+      "type": "electric",
+      "power": 65,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "210": {
+      "name": "FURY_CUTTER",
+      "type": "bug",
+      "power": 10,
+      "accuracy": 95,
+      "pp": 20
+    },
+    "211": {
+      "name": "STEEL_WING",
+      "type": "steel",
+      "power": 70,
+      "accuracy": 90,
+      "pp": 25
+    },
+    "212": {
+      "name": "MEAN_LOOK",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "213": {
+      "name": "ATTRACT",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "214": {
+      "name": "SLEEP_TALK",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "215": {
+      "name": "HEAL_BELL",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 5
+    },
+    "216": {
+      "name": "RETURN",
+      "type": "normal",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "217": {
+      "name": "PRESENT",
+      "type": "normal",
+      "power": 1,
+      "accuracy": 90,
+      "pp": 15
+    },
+    "218": {
+      "name": "FRUSTRATION",
+      "type": "normal",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "219": {
+      "name": "SAFEGUARD",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 25
+    },
+    "220": {
+      "name": "PAIN_SPLIT",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "221": {
+      "name": "SACRED_FIRE",
+      "type": "fire",
+      "power": 100,
+      "accuracy": 95,
+      "pp": 5
+    },
+    "222": {
+      "name": "MAGNITUDE",
+      "type": "ground",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "223": {
+      "name": "DYNAMIC_PUNCH",
+      "type": "fighting",
+      "power": 100,
+      "accuracy": 50,
+      "pp": 5
+    },
+    "224": {
+      "name": "MEGAHORN",
+      "type": "bug",
+      "power": 120,
+      "accuracy": 85,
+      "pp": 10
+    },
+    "225": {
+      "name": "DRAGON_BREATH",
+      "type": "dragon",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "226": {
+      "name": "BATON_PASS",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 40
+    },
+    "227": {
+      "name": "ENCORE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "228": {
+      "name": "PURSUIT",
+      "type": "dark",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "229": {
+      "name": "RAPID_SPIN",
+      "type": "normal",
+      "power": 20,
+      "accuracy": 100,
+      "pp": 40
+    },
+    "230": {
+      "name": "SWEET_SCENT",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "231": {
+      "name": "IRON_TAIL",
+      "type": "steel",
+      "power": 100,
+      "accuracy": 75,
+      "pp": 15
+    },
+    "232": {
+      "name": "METAL_CLAW",
+      "type": "steel",
+      "power": 50,
+      "accuracy": 95,
+      "pp": 35
+    },
+    "233": {
+      "name": "VITAL_THROW",
+      "type": "fighting",
+      "power": 70,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "234": {
+      "name": "MORNING_SUN",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 5
+    },
+    "235": {
+      "name": "SYNTHESIS",
+      "type": "grass",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 5
+    },
+    "236": {
+      "name": "MOONLIGHT",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 5
+    },
+    "237": {
+      "name": "HIDDEN_POWER",
+      "type": "normal",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "238": {
+      "name": "CROSS_CHOP",
+      "type": "fighting",
+      "power": 100,
+      "accuracy": 80,
+      "pp": 5
+    },
+    "239": {
+      "name": "TWISTER",
+      "type": "dragon",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "240": {
+      "name": "RAIN_DANCE",
+      "type": "water",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 5
+    },
+    "241": {
+      "name": "SUNNY_DAY",
+      "type": "fire",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 5
+    },
+    "242": {
+      "name": "CRUNCH",
+      "type": "dark",
+      "power": 80,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "243": {
+      "name": "MIRROR_COAT",
+      "type": "psychic",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "244": {
+      "name": "PSYCH_UP",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "245": {
+      "name": "EXTREME_SPEED",
+      "type": "normal",
+      "power": 80,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "246": {
+      "name": "ANCIENT_POWER",
+      "type": "rock",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "247": {
+      "name": "SHADOW_BALL",
+      "type": "ghost",
+      "power": 80,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "248": {
+      "name": "FUTURE_SIGHT",
+      "type": "psychic",
+      "power": 80,
+      "accuracy": 90,
+      "pp": 15
+    },
+    "249": {
+      "name": "ROCK_SMASH",
+      "type": "fighting",
+      "power": 20,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "250": {
+      "name": "WHIRLPOOL",
+      "type": "water",
+      "power": 15,
+      "accuracy": 70,
+      "pp": 15
+    },
+    "251": {
+      "name": "BEAT_UP",
+      "type": "dark",
+      "power": 10,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "252": {
+      "name": "FAKE_OUT",
+      "type": "normal",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "253": {
+      "name": "UPROAR",
+      "type": "normal",
+      "power": 50,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "254": {
+      "name": "STOCKPILE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "255": {
+      "name": "SPIT_UP",
+      "type": "normal",
+      "power": 100,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "256": {
+      "name": "SWALLOW",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "257": {
+      "name": "HEAT_WAVE",
+      "type": "fire",
+      "power": 100,
+      "accuracy": 90,
+      "pp": 10
+    },
+    "258": {
+      "name": "HAIL",
+      "type": "ice",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 10
+    },
+    "259": {
+      "name": "TORMENT",
+      "type": "dark",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "260": {
+      "name": "FLATTER",
+      "type": "dark",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "261": {
+      "name": "WILL_O_WISP",
+      "type": "fire",
+      "power": 0,
+      "accuracy": 75,
+      "pp": 15
+    },
+    "262": {
+      "name": "MEMENTO",
+      "type": "dark",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "263": {
+      "name": "FACADE",
+      "type": "normal",
+      "power": 70,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "264": {
+      "name": "FOCUS_PUNCH",
+      "type": "fighting",
+      "power": 150,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "265": {
+      "name": "SMELLING_SALT",
+      "type": "normal",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "266": {
+      "name": "FOLLOW_ME",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "267": {
+      "name": "NATURE_POWER",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "268": {
+      "name": "CHARGE",
+      "type": "electric",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "269": {
+      "name": "TAUNT",
+      "type": "dark",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "270": {
+      "name": "HELPING_HAND",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "271": {
+      "name": "TRICK",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "272": {
+      "name": "ROLE_PLAY",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "273": {
+      "name": "WISH",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "274": {
+      "name": "ASSIST",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "275": {
+      "name": "INGRAIN",
+      "type": "grass",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "276": {
+      "name": "SUPERPOWER",
+      "type": "fighting",
+      "power": 120,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "277": {
+      "name": "MAGIC_COAT",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "278": {
+      "name": "RECYCLE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "279": {
+      "name": "REVENGE",
+      "type": "fighting",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "280": {
+      "name": "BRICK_BREAK",
+      "type": "fighting",
+      "power": 75,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "281": {
+      "name": "YAWN",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "282": {
+      "name": "KNOCK_OFF",
+      "type": "dark",
+      "power": 20,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "283": {
+      "name": "ENDEAVOR",
+      "type": "normal",
+      "power": 1,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "284": {
+      "name": "ERUPTION",
+      "type": "fire",
+      "power": 150,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "285": {
+      "name": "SKILL_SWAP",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "286": {
+      "name": "IMPRISON",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "287": {
+      "name": "REFRESH",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "288": {
+      "name": "GRUDGE",
+      "type": "ghost",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "289": {
+      "name": "SNATCH",
+      "type": "dark",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "290": {
+      "name": "SECRET_POWER",
+      "type": "normal",
+      "power": 70,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "291": {
+      "name": "DIVE",
+      "type": "water",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "292": {
+      "name": "ARM_THRUST",
+      "type": "fighting",
+      "power": 15,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "293": {
+      "name": "CAMOUFLAGE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "294": {
+      "name": "TAIL_GLOW",
+      "type": "bug",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "295": {
+      "name": "LUSTER_PURGE",
+      "type": "psychic",
+      "power": 70,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "296": {
+      "name": "MIST_BALL",
+      "type": "psychic",
+      "power": 70,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "297": {
+      "name": "FEATHER_DANCE",
+      "type": "flying",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "298": {
+      "name": "TEETER_DANCE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "299": {
+      "name": "BLAZE_KICK",
+      "type": "fire",
+      "power": 85,
+      "accuracy": 90,
+      "pp": 10
+    },
+    "300": {
+      "name": "MUD_SPORT",
+      "type": "ground",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "301": {
+      "name": "ICE_BALL",
+      "type": "ice",
+      "power": 30,
+      "accuracy": 90,
+      "pp": 20
+    },
+    "302": {
+      "name": "NEEDLE_ARM",
+      "type": "grass",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "303": {
+      "name": "SLACK_OFF",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "304": {
+      "name": "HYPER_VOICE",
+      "type": "normal",
+      "power": 90,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "305": {
+      "name": "POISON_FANG",
+      "type": "poison",
+      "power": 50,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "306": {
+      "name": "CRUSH_CLAW",
+      "type": "normal",
+      "power": 75,
+      "accuracy": 95,
+      "pp": 10
+    },
+    "307": {
+      "name": "BLAST_BURN",
+      "type": "fire",
+      "power": 150,
+      "accuracy": 90,
+      "pp": 5
+    },
+    "308": {
+      "name": "HYDRO_CANNON",
+      "type": "water",
+      "power": 150,
+      "accuracy": 90,
+      "pp": 5
+    },
+    "309": {
+      "name": "METEOR_MASH",
+      "type": "steel",
+      "power": 100,
+      "accuracy": 85,
+      "pp": 10
+    },
+    "310": {
+      "name": "ASTONISH",
+      "type": "ghost",
+      "power": 30,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "311": {
+      "name": "WEATHER_BALL",
+      "type": "normal",
+      "power": 50,
+      "accuracy": 100,
+      "pp": 10
+    },
+    "312": {
+      "name": "AROMATHERAPY",
+      "type": "grass",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 5
+    },
+    "313": {
+      "name": "FAKE_TEARS",
+      "type": "dark",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "314": {
+      "name": "AIR_CUTTER",
+      "type": "flying",
+      "power": 55,
+      "accuracy": 95,
+      "pp": 25
+    },
+    "315": {
+      "name": "OVERHEAT",
+      "type": "fire",
+      "power": 140,
+      "accuracy": 90,
+      "pp": 5
+    },
+    "316": {
+      "name": "ODOR_SLEUTH",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 40
+    },
+    "317": {
+      "name": "ROCK_TOMB",
+      "type": "rock",
+      "power": 50,
+      "accuracy": 80,
+      "pp": 10
+    },
+    "318": {
+      "name": "SILVER_WIND",
+      "type": "bug",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "319": {
+      "name": "METAL_SOUND",
+      "type": "steel",
+      "power": 0,
+      "accuracy": 85,
+      "pp": 40
+    },
+    "320": {
+      "name": "GRASS_WHISTLE",
+      "type": "grass",
+      "power": 0,
+      "accuracy": 55,
+      "pp": 15
+    },
+    "321": {
+      "name": "TICKLE",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "322": {
+      "name": "COSMIC_POWER",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "323": {
+      "name": "WATER_SPOUT",
+      "type": "water",
+      "power": 150,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "324": {
+      "name": "SIGNAL_BEAM",
+      "type": "bug",
+      "power": 75,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "325": {
+      "name": "SHADOW_PUNCH",
+      "type": "ghost",
+      "power": 60,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "326": {
+      "name": "EXTRASENSORY",
+      "type": "psychic",
+      "power": 80,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "327": {
+      "name": "SKY_UPPERCUT",
+      "type": "fighting",
+      "power": 85,
+      "accuracy": 90,
+      "pp": 15
+    },
+    "328": {
+      "name": "SAND_TOMB",
+      "type": "ground",
+      "power": 15,
+      "accuracy": 70,
+      "pp": 15
+    },
+    "329": {
+      "name": "SHEER_COLD",
+      "type": "ice",
+      "power": 1,
+      "accuracy": 30,
+      "pp": 5
+    },
+    "330": {
+      "name": "MUDDY_WATER",
+      "type": "water",
+      "power": 95,
+      "accuracy": 85,
+      "pp": 10
+    },
+    "331": {
+      "name": "BULLET_SEED",
+      "type": "grass",
+      "power": 10,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "332": {
+      "name": "AERIAL_ACE",
+      "type": "flying",
+      "power": 60,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "333": {
+      "name": "ICICLE_SPEAR",
+      "type": "ice",
+      "power": 10,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "334": {
+      "name": "IRON_DEFENSE",
+      "type": "steel",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 15
+    },
+    "335": {
+      "name": "BLOCK",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 5
+    },
+    "336": {
+      "name": "HOWL",
+      "type": "normal",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 40
+    },
+    "337": {
+      "name": "DRAGON_CLAW",
+      "type": "dragon",
+      "power": 80,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "338": {
+      "name": "FRENZY_PLANT",
+      "type": "grass",
+      "power": 150,
+      "accuracy": 90,
+      "pp": 5
+    },
+    "339": {
+      "name": "BULK_UP",
+      "type": "fighting",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "340": {
+      "name": "BOUNCE",
+      "type": "flying",
+      "power": 85,
+      "accuracy": 85,
+      "pp": 5
+    },
+    "341": {
+      "name": "MUD_SHOT",
+      "type": "ground",
+      "power": 55,
+      "accuracy": 95,
+      "pp": 15
+    },
+    "342": {
+      "name": "POISON_TAIL",
+      "type": "poison",
+      "power": 50,
+      "accuracy": 100,
+      "pp": 25
+    },
+    "343": {
+      "name": "COVET",
+      "type": "normal",
+      "power": 40,
+      "accuracy": 100,
+      "pp": 40
+    },
+    "344": {
+      "name": "VOLT_TACKLE",
+      "type": "electric",
+      "power": 120,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "345": {
+      "name": "MAGICAL_LEAF",
+      "type": "grass",
+      "power": 60,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "346": {
+      "name": "WATER_SPORT",
+      "type": "water",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "347": {
+      "name": "CALM_MIND",
+      "type": "psychic",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "348": {
+      "name": "LEAF_BLADE",
+      "type": "grass",
+      "power": 70,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "349": {
+      "name": "DRAGON_DANCE",
+      "type": "dragon",
+      "power": 0,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "350": {
+      "name": "ROCK_BLAST",
+      "type": "rock",
+      "power": 25,
+      "accuracy": 80,
+      "pp": 10
+    },
+    "351": {
+      "name": "SHOCK_WAVE",
+      "type": "electric",
+      "power": 60,
+      "accuracy": 0,
+      "pp": 20
+    },
+    "352": {
+      "name": "WATER_PULSE",
+      "type": "water",
+      "power": 60,
+      "accuracy": 100,
+      "pp": 20
+    },
+    "353": {
+      "name": "DOOM_DESIRE",
+      "type": "steel",
+      "power": 120,
+      "accuracy": 85,
+      "pp": 5
+    },
+    "354": {
+      "name": "PSYCHO_BOOST",
+      "type": "psychic",
+      "power": 140,
+      "accuracy": 90,
+      "pp": 5
+    }
+  }
+}

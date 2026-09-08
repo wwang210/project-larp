@@ -531,22 +531,59 @@ class Emulator:
     NURSE_TILE = (7, 2)
     NURSE_STAND_TILE = (7, 4)
 
-    def heal_at_counter(self, party_hp, player_xy, face_up, max_settle: int = 60) -> bool:
+    def set_party_lead(self, slot, party_species) -> bool:
+        """Move an overworld party member into slot zero using SWITCH.
+
+        FireRed 1.0 menu cursors were located by controlled 0/1/2/1 menu
+        movements and checked against screenshots. No party RAM is written.
+        """
+        before = list(party_species())
+        if not 0 <= slot < len(before):
+            return False
+        if slot == 0:
+            return True
+        for _ in range(4):
+            self.press('b', 8, 12)
+        self.step(120)
+        self.press('start', 8, 12)
+        self.step(100)
+        for _ in range(9):
+            cursor = self.read_memory(0x020370F4)
+            if cursor == 1:  # POKEMON, with Pokedex present
+                break
+            self.press('up' if cursor > 1 else 'down', 8, 12)
+        self.press('a', 8, 12)
+        self.step(180)
+        if self.read_u32(0x030030F4) != 0x0811EBA1:
+            return False  # CB2_UpdatePartyMenu was not reached
+        for _ in range(8):
+            cursor = self.read_memory(0x0203B0A9)
+            if cursor == slot:
+                break
+            self.press('up' if cursor > slot else 'down', 8, 12)
+        self.press('a', 8, 12)
+        self.step(60)
+        self.press('down', 8, 12)  # SUMMARY -> SWITCH
+        self.press('a', 8, 12)
+        self.step(60)
+        for _ in range(slot):
+            self.press('up', 8, 12)
+        self.press('a', 8, 12)
+        self.step(180)
+        for _ in range(4):
+            self.press('b', 8, 12)
+        self.step(60)
+        after = list(party_species())
+        return bool(after) and after[0] == before[slot]
+
+    def heal_at_counter(self, party_hp, player_xy, face_up, max_settle: int = 60,
+                        party_ready=None) -> bool:
         """Talk to the Pokemon Center nurse and rest the party.
 
-        The agent has never healed, by any mechanism. There is no Center
-        handling anywhere, and `Deaths: 0` across every measured run means even
-        the game's own whiteout auto-heal has never fired - so party HP has
-        only ever decreased over a run. 30 runs have ENDED standing inside a
-        Pokemon Center without knowing what to do there.
-
-        Button discipline follows this file's hard-won rule - "A can select
-        into a submenu or confirm something unintended, B only ever dismisses"
-        - so A is pressed exactly twice (open the dialogue, confirm YES on a
-        prompt whose cursor defaults to YES) and everything after is cleared
-        with B. Mashing A here would risk re-opening the nurse's dialogue on a
-        loop, which is the same shape as the documented bug where A near a
-        defeated trainer re-triggers them forever.
+        Confirm the nurse dialogue with A until the supplied readiness check
+        observes healing. The harness then dismisses closing text with B.
+        Two A presses were insufficient: the second often only finished
+        printing the welcome text, and subsequent B cancelled the yes/no prompt.
 
         Callables, not a StateReader, for the same reason as escape_battle
         (state.py imports this module):
@@ -559,6 +596,8 @@ class Emulator:
         from "the buttons were pressed".
         """
         def _full():
+            if party_ready is not None:
+                return party_ready()
             hp = party_hp()
             return bool(hp) and all(cur >= mx for cur, mx in hp)
 
@@ -566,19 +605,15 @@ class Emulator:
             return False
 
         face_up()
-        # Open the dialogue, then confirm YES.
-        for _ in range(2):
-            self.press("a", hold_frames=6, release_frames=5)
-            self.step(30)
-
-        # Clear the heal animation and the closing line with B only, checking
-        # RAM as we go so this stops the moment the party is actually whole
-        # rather than pressing a fixed number of times.
+        # The welcome text may consume more than two A presses. Poll the
+        # actual HP result and leave time for each text/animation stage.
+        # B at the yes/no prompt cancels healing, so it is only used after
+        # the heal is observed, never as a substitute for confirmation.
         for _ in range(max_settle):
             if _full():
                 return True
-            self.press("b", hold_frames=5, release_frames=5)
-            self.step(8)
+            self.press("a", hold_frames=6, release_frames=6)
+            self.step(90)
         return _full()
 
     def escape_battle(self, is_in_battle, can_flee=None, party_hp=None,
@@ -806,8 +841,23 @@ class Emulator:
 
         return party_size() > start_party
 
+    def resolve_move_learning(self, replacement_slot: int) -> bool:
+        """Handle the verified move-forgetting summary screen explicitly.
+
+        CB2 0x08137EE9 was measured on the Quick Attack learning screen.
+        The normal battle menu driver must never send its FIGHT sequence here.
+        """
+        if self.read_u32(0x030030F4) != 0x08137EE9 or not self.read_memory(0x03003529) & 2:
+            return False
+        self.step(120)
+        for _ in range(replacement_slot):
+            self.press('down', 8, 12)
+        self.press('a', 8, 12)
+        self.step(150)
+        return True
+
     def fight_with_move(self, move_slot: int, is_in_battle, party_hp=None,
-                        max_attempts: int = 6) -> bool:
+                        max_attempts: int = 6, replacement_slot=None) -> bool:
         """Select and use the FIGHT menu's move at `move_slot` (0-3): a real
         attack, not the A-mash every trainer/Safari battle used before this.
 
@@ -842,6 +892,8 @@ class Emulator:
         if not is_in_battle():
             return False
         for attempt in range(max_attempts):
+            if replacement_slot is not None and self.resolve_move_learning(replacement_slot()):
+                return True
             if not is_in_battle():
                 return True
 
@@ -890,6 +942,8 @@ class Emulator:
             # Open FIGHT.
             self.press("a", hold_frames=8, release_frames=6)
             self.step(20)
+            if replacement_slot is not None and self.resolve_move_learning(replacement_slot()):
+                return True
 
             # Navigate to the chosen move slot.
             # This cursor remembers the LAST MOVE, independently of the main

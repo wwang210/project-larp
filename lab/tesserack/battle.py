@@ -4,12 +4,9 @@ drives the actual button presses, tesserack/harness.py composes the two.
 
 Gen 3 (unlike Gen 4+) splits physical/special PURELY by elemental type, not
 per move, so move data only needs (type, power, accuracy) - no separate
-category field. Data below is hand-transcribed from the well-established
-Gen 1-3 move/species tables (not read from ROM - no verified address for
-FireRed's move-data table was found). Coverage is the original ~165 Gen-1-era
-moves and the Kanto #1-151 species, which is the overwhelming majority of what
-a Kanto playthrough actually uses; anything outside that falls back to "score
-0, do not prefer" rather than crashing - see choose_move_index.
+category field. Move data is generated from a pinned pret/pokefirered source
+revision (355 entries); species types cover the Kanto #1-151. See
+scripts/generate_move_data.py for reproducible generation and provenance.
 
 VERIFIED against a live battle (this session): a wild Route-2 Caterpie
 decrypted as species 10, level 5, 20/20 HP, moves [(33, Tackle, 35pp),
@@ -236,86 +233,31 @@ def species_types(species_id: int) -> tuple:
 # Gen-1-era move list (ids 1-165), which is the large majority of what a
 # Kanto FireRed playthrough actually uses. A move id outside this table
 # scores as unusable (see choose_move_index) rather than crashing.
-MOVE_DATA = {
-    1: ("normal", 40, 100), 2: ("fighting", 50, 100), 3: ("normal", 15, 85),
-    4: ("normal", 18, 85), 5: ("normal", 80, 85), 6: ("normal", 40, 100),
-    7: ("fire", 75, 100), 8: ("ice", 75, 100), 9: ("electric", 75, 100),
-    10: ("normal", 40, 100), 11: ("normal", 55, 100), 12: ("normal", 0, 30),
-    13: ("normal", 80, 75), 14: ("normal", 0, 100), 15: ("normal", 50, 95),
-    16: ("normal", 40, 100), 17: ("flying", 60, 100), 18: ("normal", 0, 100),
-    19: ("flying", 70, 95), 20: ("normal", 15, 85), 21: ("normal", 80, 75),
-    22: ("grass", 35, 100), 23: ("normal", 65, 100), 24: ("normal", 100, 85),
-    25: ("fighting", 70, 95), 26: ("normal", 60, 100), 27: ("fighting", 60, 85),
-    28: ("ground", 0, 100), 29: ("normal", 70, 100), 30: ("normal", 65, 100),
-    31: ("normal", 15, 85), 32: ("normal", 0, 30), 33: ("normal", 35, 95),
-    34: ("normal", 85, 100), 35: ("normal", 15, 90), 36: ("normal", 90, 85),
-    37: ("normal", 90, 100), 38: ("normal", 120, 100), 39: ("normal", 0, 100),
-    40: ("poison", 15, 100), 41: ("bug", 25, 100), 42: ("bug", 14, 85),
-    43: ("normal", 0, 100), 44: ("dark", 60, 100), 45: ("normal", 0, 100),
-    46: ("normal", 0, 100), 47: ("normal", 0, 55), 48: ("normal", 0, 55),
-    49: ("normal", 20, 90), 50: ("normal", 0, 55), 51: ("poison", 40, 100),
-    52: ("fire", 40, 100), 53: ("fire", 95, 100), 54: ("ice", 0, 100),
-    55: ("water", 40, 100), 56: ("water", 120, 80), 57: ("water", 95, 100),
-    58: ("ice", 95, 100), 59: ("ice", 120, 70), 60: ("psychic", 65, 100),
-    61: ("water", 65, 100), 62: ("ice", 65, 100), 63: ("normal", 150, 90),
-    64: ("flying", 35, 100), 65: ("flying", 80, 100), 66: ("fighting", 80, 80),
-    67: ("fighting", 50, 100), 68: ("fighting", 0, 100), 69: ("fighting", 0, 100),
-    70: ("normal", 80, 100), 71: ("grass", 20, 100), 72: ("grass", 40, 100),
-    73: ("grass", 0, 90), 74: ("grass", 0, 100), 75: ("grass", 55, 95),
-    76: ("grass", 120, 100), 77: ("poison", 0, 75), 78: ("grass", 0, 75),
-    79: ("grass", 0, 75), 80: ("grass", 70, 100), 81: ("bug", 0, 95),
-    82: ("normal", 0, 100), 83: ("flying", 60, 100), 84: ("psychic", 0, 100),
-    85: ("psychic", 0, 100), 86: ("psychic", 0, 100), 87: ("normal", 20, 100),
-    88: ("psychic", 0, 100), 89: ("ground", 100, 100), 90: ("ground", 0, 30),
-    91: ("ground", 60, 100), 92: ("poison", 20, 85), 93: ("normal", 0, 100),
-    94: ("psychic", 90, 100), 95: ("normal", 0, 75), 96: ("normal", 0, 75),
-    97: ("normal", 0, 100), 98: ("normal", 0, 100), 99: ("water", 15, 100),
-    100: ("electric", 0, 100), 101: ("electric", 0, 100), 102: ("normal", 40, 100),
-    103: ("water", 20, 100), 104: ("normal", 0, 100), 105: ("normal", 0, 100),
-    106: ("normal", 0, 100), 107: ("normal", 0, 100), 108: ("normal", 0, 100),
-    109: ("normal", 0, 100), 110: ("normal", 0, 100), 111: ("rock", 100, 80),
-    112: ("normal", 0, 100), 113: ("normal", 0, 100), 114: ("bug", 20, 95),
-    115: ("bug", 0, 100), 116: ("water", 0, 30), 117: ("normal", 0, 100),
-    118: ("normal", 20, 100), 119: ("normal", 0, 100), 120: ("normal", 200, 100),
-    121: ("water", 15, 100), 122: ("normal", 0, 100), 123: ("bug", 15, 85),
-    124: ("normal", 60, 100), 125: ("normal", 0, 90), 126: ("fire", 100, 90),
-    127: ("water", 40, 100), 128: ("normal", 0, 100), 129: ("normal", 60, 100),
-    130: ("water", 15, 100), 131: ("water", 40, 70), 132: ("normal", 0, 100),
-    133: ("psychic", 0, 100), 134: ("normal", 0, 100), 135: ("normal", 0, 100),
-    136: ("normal", 0, 75), 137: ("normal", 20, 100), 138: ("rock", 50, 100),
-    139: ("normal", 0, 100), 140: ("water", 40, 100), 141: ("normal", 60, 100),
-    142: ("normal", 0, 100), 143: ("normal", 0, 100), 144: ("ice", 30, 70),
-    145: ("normal", 0, 100), 146: ("psychic", 40, 100), 147: ("normal", 40, 100),
-    148: ("normal", 0, 100), 149: ("fire", 60, 100), 150: ("psychic", 100, 90),
-    151: ("normal", 0, 100), 152: ("normal", 0, 90), 153: ("normal", 200, 100),
-    154: ("water", 0, 70), 155: ("normal", 0, 100), 156: ("psychic", 0, 100),
-    157: ("rock", 75, 90), 158: ("fighting", 50, 100), 159: ("fire", 15, 85),
-    160: ("dragon", 40, 100), 161: ("dragon", 90, 100), 162: ("normal", 0, 75),
-    163: ("normal", 0, 100), 164: ("normal", 0, 100), 165: ("normal", 50, 100),
-    # A handful of common Gen 2/3 additions that show up on FR/LG TM-taught or
-    # gym-leader teams even though they fall outside the original 165.
-    # IDs below are the MOVE_* constants in pret/pokefirered
-    # src/data/battle_moves.h, the same source the Metal Claw entry cites.
-    # They were wrong here until 2026-09-05: five moves sat on ID slots
-    # belonging to OTHER moves, so a Pokemon that knew the move actually
-    # occupying the slot was scored with a stranger's type and power. The
-    # worst shape is a STATUS move carrying nonzero power - _score only
-    # rejects a move at power <= 0, so Protect at "grass 55" would be picked
-    # as an attack and waste the turn, exactly like the empty-PP Ember the
-    # (5,10) freeze selected. Latent when found (nothing in the party knew
-    # any of them), corrected before it stopped being latent.
-    182: ("normal", 0, 100),   # Protect - status. WAS Giga Drain's data.
-    202: ("grass", 60, 100),   # Giga Drain - its real ID.
-    225: ("dragon", 60, 100),  # Dragon Breath - its real ID.
-    231: ("steel", 100, 75),   # Iron Tail - its real ID.
-    # Metal Claw is present on the natural fixture's Charmander. Omitting it
-    # made the Mt. Moon Onix fight fall back to resisted Scratch at empty Ember
-    # PP. FireRed data: pret/pokefirered src/data/battle_moves.h, MOVE_METAL_CLAW.
-    232: ("steel", 50, 95),    # Metal Claw
-    242: ("dark", 80, 100),    # Crunch - its real ID.
-    247: ("ghost", 80, 100),   # Shadow Ball. WAS holding Iron Tail's data.
-    331: ("grass", 10, 100),   # Bullet Seed. WAS labelled Dragon Breath.
-}
+# Generated from pinned pret/pokefirered definitions; never align IDs by hand.
+import json
+from pathlib import Path
+_MOVE_ROWS = json.loads((Path(__file__).resolve().parent.parent / 'data' / 'firered_moves.json').read_text())['moves']
+MOVE_DATA = {int(i): (m['type'], m['power'], m['accuracy']) for i, m in _MOVE_ROWS.items()}
+MOVE_PP = {int(i): m['pp'] for i, m in _MOVE_ROWS.items()}
+
+
+def needs_healing(party):
+    return any(p.current_hp < p.max_hp or p.status
+               or any(mid and pp < MOVE_PP.get(mid, pp) for mid, pp in p.moves)
+               for p in party)
+
+
+def move_to_forget(mon):
+    """Replace a low-value status move before a usable STAB attack."""
+    types = species_types(mon.species_id)
+    def value(item):
+        slot, (mid, _pp) = item
+        mtype, power, accuracy = MOVE_DATA.get(mid, ('normal', 0, 100))
+        if mid in (15, 19, 57, 70, 148, 249, 127, 291):
+            return (10000, slot)  # HMs cannot be forgotten here
+        utility = 20 if mid == 86 else 0  # keep Thunder Wave over Growl
+        return (max(utility, power * (1.5 if mtype in types else 1) * (accuracy or 100)/100), slot)
+    return min(enumerate(mon.moves), key=value)[0] if mon.moves else 0
 
 # 165 = Struggle (used automatically by the game when no move has PP; the
 # executor never needs to choose it, but it is not a crash if it is seen).
@@ -369,7 +311,7 @@ def _score(move_id: int, pp: int, attacker_types: tuple, defender_types: tuple) 
     if eff <= 0.0:
         return -1.0  # never pick a move the target is immune to
     stab = 1.5 if mtype in attacker_types else 1.0
-    return power * eff * stab * (accuracy / 100.0)
+    return power * eff * stab * ((accuracy or 100) / 100.0)
 
 
 # A move at or below this PP is "running out": if a comparably strong option
@@ -430,7 +372,7 @@ def choose_move_index(attacker_moves: tuple, attacker_types: tuple,
 
     # Layer 1: secure a likely KO with the most reliable move that gets it.
     if attacker_level is not None and defender_hp is not None and defender_hp > 0:
-        ko = [(MOVE_DATA[mid][2], pp, i) for i, mid, pp, _s in usable
+        ko = [(MOVE_DATA[mid][2] or 100, pp, i) for i, mid, pp, _s in usable
               if estimate_damage(mid, attacker_level, attacker_types,
                                  defender_types) >= defender_hp]
         if ko:

@@ -165,41 +165,10 @@ class ExperimentConfig:
     # unreachable - a party never grows if every encounter is fled. Narrowly
     # gated so the agent does not simply stop fleeing everything.
     catch_when_rewarded: bool = True
-    # Fight wild encounters instead of fleeing while the party's answer to the
-    # NEXT gym leader is below that leader's weakest team member. See
-    # Harness._should_train_by_fighting. Wild battles are the only XP source a
-    # run has (trainer battles are ~5 per deep run), and fleeing all of them is
-    # why the party has never gained a level.
-    # DEFAULT OFF. The decision logic is correct and tested; turning this on
-    # produces a hang that is REAL but NOT YET EXPLAINED.
-    #
-    # Observed twice (2026-09-02): with this on, the agent enters a wild battle
-    # on Route 1 and never leaves - `in_battle` stays True for 400 and 600
-    # steps across two runs, every later navigate leg fails, party and enemy HP
-    # both frozen, stale-flag watchdog silent (there IS a live enemy, so it is
-    # correctly not firing).
-    #
-    # What it is NOT: "the wild-battle fight path is broken". Checked directly
-    # afterwards - a wild encounter driven only through _navigate_step resolved
-    # in ONE call (Mankey attacked, the Rattata fainted). fight_with_move
-    # handles wild battles fine.
-    #
-    # The difference between the working and hanging cases is that the hang
-    # goes through _handle_battle FIRST, whose leading branch is attempt_catch.
-    #
-    # The obvious suspect - "in_battle pins TRUE after a successful catch" -
-    # is DISPROVED (2026-09-03). Forced a guaranteed catch by writing a Master
-    # Ball into the bag: on capture, in_battle goes False immediately and
-    # enemy_party comes back EMPTY, and stays that way over 480 idle frames.
-    #
-    # That also kills the evidence it rested on. The hung state showed a
-    # RATTATA in the party AND a RATTATA at 15/15 in enemy_party, which looked
-    # like one caught Pokemon stuck in the enemy slot - but a real catch empties
-    # enemy_party, so those were two different Rattata and the match was
-    # coincidence. The hang is a genuine LIVE wild battle that does not
-    # progress; why fight_with_move lands no attack there, while working in
-    # isolation, is still open.
-    train_when_underleveled: bool = False
+    # Fight wild encounters with a healthy gym counter in the lead. Recovery
+    # trips flee encounters. Misty's preparation also selects the counter,
+    # visits the nurse, and walks in RAM-identified grass for experience.
+    train_when_underleveled: bool = True
 
     # Watch/stream frame rate for --server mode ONLY, as BROWSER frames per
     # second. 0 keeps the historical behaviour (uncapped, one frame per 6th
@@ -258,7 +227,7 @@ class ExperimentConfig:
             # auto_escape_battles explicitly.
             auto_escape_battles=data.get("auto_escape_battles", True),
             catch_when_rewarded=data.get("catch_when_rewarded", True),
-            train_when_underleveled=data.get("train_when_underleveled", False),
+            train_when_underleveled=data.get("train_when_underleveled", True),
             novelty_reward=data.get("novelty_reward", 0.0),
             progression_reward=data.get("progression_reward", 0.0),
             watch_fps=data.get("watch_fps", 0),

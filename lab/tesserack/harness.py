@@ -589,6 +589,8 @@ class Harness:
                                        self.config.task.default_budget * 2))
                     self._backward_streak = 0
             self.current_task = task
+            if task.type == TaskType.BATTLE and normalize(task.target) == 'MISTY':
+                task.budget = max(task.budget, min(10000, self.config.max_steps - self.total_steps))
             self.replan_count = 0
             print(f"[TASK] {task.to_prompt()} (budget: {task.budget})")
 
@@ -689,6 +691,66 @@ class Harness:
         return max(self.MIN_NAVIGATE_BUDGET,
                    min(budget, remaining - self.REPLAN_RESERVE))
 
+    def _prepare_misty_step(self, state: GameState):
+        """Heal and train the Water counter before attempting Cascade Badge.
+
+        Uses the same navigator and battle executor as ordinary tasks. Grass
+        is read from metatile behaviors, not a separate scripted walking loop.
+        Returns None when ready to approach the leader.
+        """
+        counters = set(battle.types_effective_against(battle.GYM_LEADER_TYPES['Misty']))
+        candidates = [(i, p) for i, p in enumerate(state.party)
+                      if counters.intersection(battle.species_types(p.species_id))]
+        if not candidates:
+            candidates = list(enumerate(state.party))
+        if not candidates:
+            return None
+        slot, counter = max(candidates, key=lambda ip: ip[1].level)
+        target_level = max(battle.GYM_LEADER_TEAM_LEVELS['Misty']) + 2
+        if counter.species_id == 25:
+            # FireRed's level-up learnset: Thunderbolt at 26. It supplies a
+            # reliable Water counter even if an old run lost ThunderShock.
+            target_level = max(target_level, 26)
+        training = self.config.train_when_underleveled and counter.level < target_level
+        self._counter_training = training
+        if state.in_battle:
+            return self._navigate_step(state, (3, 22))
+        healing = (counter.current_hp * 10 <= counter.max_hp * 7 or counter.status
+                   or not any(pp > 0 and mid in battle.MOVE_DATA and battle.MOVE_DATA[mid][1] > 0
+                              for mid, pp in counter.moves))
+        if not training and (state.map_bank, state.map_num) != (7, 5):
+            healing |= any(p.current_hp < p.max_hp for p in state.party)
+        if healing:
+            self._counter_heal_pending = True
+        if getattr(self, '_counter_heal_pending', False):
+            if (state.map_bank, state.map_num) == (7, 3) and not battle.needs_healing(state.party):
+                self._counter_heal_pending = False
+            else:
+                return self._navigate_step(state, (7, 3))
+        if slot != 0:
+            changed = self.emulator.set_party_lead(
+                slot, lambda: [p.species_id for p in self.state_reader.read().party])
+            print(f'  [LEAD] {counter.species_name} selected={changed}', flush=True)
+            return self.state_reader.read()
+        if not training:
+            return None
+        if (state.map_bank, state.map_num) != (3, 22):
+            return self._navigate_step(state, (3, 22))
+        self.state_reader.read_walkable_grid()
+        grass = self.state_reader.encounter_tiles
+        xy = (state.player_x, state.player_y)
+        # A nearby pair supports repeat encounters without walking off-map.
+        from .frontier import bfs_distance
+        grid = self.state_reader.read_walkable_grid()[0]
+        blocks = self.state_reader.terrain_blocks
+        choices = [(bfs_distance(grid, xy, {tile}, blocks), tile)
+                   for tile in grass if tile != xy]
+        reachable = [(distance, tile) for distance, tile in choices if distance is not None]
+        if not reachable:
+            return self._navigate_step(state, (3, 22))
+        _, tile = min(reachable)
+        return self._navigate_step(state, (3, 22, *tile))
+
     def _resolve_battle_map(self, task: Task) -> Optional[tuple]:
         """(bank, num) of the GYM a `battle` task's named leader stands in.
 
@@ -765,6 +827,9 @@ class Harness:
         """
         p_idx = battle.active_slot(state.party)
         e_idx = battle.active_slot(state.enemy_party)
+        if p_idx is not None and getattr(self.emulator, 'resolve_move_learning', lambda slot: False)(
+                battle.move_to_forget(state.party[p_idx])):
+            return self.state_reader.read()
         if p_idx is None or e_idx is None:
             # NOTE (2026-08-31): e_idx is None most commonly because the
             # WHOLE enemy team just fainted - a win. Two attempts at
@@ -885,30 +950,19 @@ class Harness:
             move_idx,
             is_in_battle=lambda: self.state_reader.read().in_battle,
             party_hp=lambda: [p.current_hp for p in self.state_reader.read().party],
+            replacement_slot=lambda: battle.move_to_forget(self.state_reader.read().party[p_idx]),
         )
         return self.state_reader.read()
 
     def _clear_stuck_dialog(self, state: GameState) -> GameState:
-        """Get past a stuck-off-battle dialog (a sign, or battle-aftermath
-        text) that no direction press can dismiss.
+        """Dismiss aftermath without reopening the adjacent NPC's dialogue.
 
-        Found this session: after a Pokemon faints mid-battle, the RAM probes
-        that drive `in_battle` can clear to False WHILE "X fainted..." text
-        (and possibly a queued follow-up message) is still on screen -
-        fight_with_move's own outcome-clearing (20 B presses inside the
-        battle) can still leave one message showing right at that boundary.
-        The old recovery here (a SINGLE A press) was not always enough to
-        clear a multi-message queue and the planner would sit stuck
-        indefinitely, since resuming direction presses does nothing to text.
-        Verified fix: repeated A presses reliably clear it and the game
-        returns full control - a direct test needed up to ~10 to fully drain
-        the queue at the worst point observed, so this presses well past
-        that. A is safe here in every case: it never moves the player, and on
-        open ground with nothing to interact with it is simply a no-op.
+        Deliberate interactions belong to the navigation action. Recovery
+        uses B: A repeatedly reopens the scientist's text after taking a fossil.
         """
         for _ in range(12):
             self.emulator.press(
-                "a",
+                "b",
                 hold_frames=self.config.emulator.action_hold_frames,
                 release_frames=self.config.emulator.action_release_frames,
             )
@@ -1056,6 +1110,21 @@ class Harness:
         are cleared below by tapping A when stuck; battles are fought for real
         via _handle_trainer_battle.
         """
+        if (not state.in_battle and 'POKEMON CENTER 1F' in state.map_name
+                and battle.needs_healing(state.party)):
+            stand = self.emulator.NURSE_STAND_TILE
+            if (state.player_x, state.player_y) == stand:
+                npcs = {(x, y) for _, x, y in self.state_reader.read_object_events()}
+                if self.emulator.NURSE_TILE in npcs:
+                    healed = self.emulator.heal_at_counter(
+                        lambda: [(p.current_hp, p.max_hp) for p in self.state_reader.read().party],
+                        lambda: (self.state_reader.read().player_x, self.state_reader.read().player_y),
+                        lambda: self.emulator.press('up', hold_frames=8, release_frames=8),
+                        party_ready=lambda: not battle.needs_healing(self.state_reader.read().party))
+                    result = self._clear_stuck_dialog(self.state_reader.read())
+                    print(f'  [HEAL] complete={healed}', flush=True)
+                    return result
+            target = (state.map_bank, state.map_num, *stand)
         if self._nav_planner is None:
             self._nav_planner = FrontierPlanner()
             # Pure ROM map topology, never playthrough-dependent - safe to
@@ -1227,25 +1296,18 @@ class Harness:
             nav_target = self._resolve_task_map(task)
         else:
             nav_target = self._resolve_battle_map(task)
-            # ARRIVED. The planner is a map-to-map router: once standing on
-            # its target map it clears the target and reverts to
-            # checkpoint-forward exploration, which means heading for the
-            # nearest exit. Measured directly against the fake world: given a
-            # gym-shaped room with one exit and the target re-set every step
-            # (as _navigate_step does), it walks OUT in 5 steps. Driving it
-            # here would produce a deterministic in-out loop, since from
-            # outside the gym it correctly routes back in.
-            #
-            # Actually engaging the leader needs a tile-level approach to a
-            # specific NPC - object events are readable at gObjectEvents
-            # (verified, used by scripts/_movement_probe.py) but there is no
-            # production reader yet, and no save state anywhere in or near a
-            # gym to verify such a thing against. So the last few tiles stay
-            # on the old policy path for now: no worse than before this
-            # existed, and strictly better on the whole journey there.
-            if nav_target is not None and nav_target == (state.map_bank, state.map_num):
-                nav_target = None
-        if nav_target is not None:
+            if nav_target == (7, 5) and nav_target == (state.map_bank, state.map_num):
+                npc = self.state_reader.read_object_template(3)
+                if npc is not None:
+                    nav_target = (*nav_target, *npc)
+        prepared = (self._prepare_misty_step(state)
+                    if task.type == TaskType.BATTLE and normalize(task.target) == 'MISTY'
+                    else None)
+        if prepared is not None:
+            new_state = prepared
+            action = "none"
+            state_enc = task_enc = None
+        elif nav_target is not None:
             new_state = self._navigate_step(state, nav_target)
             action = "none"       # only used for the `moved` log line below
             state_enc = task_enc = None
@@ -1686,6 +1748,11 @@ class Harness:
         if not state.in_battle:
             return False
 
+        active = battle.active_slot(state.party)
+        if active is not None and getattr(self.emulator, 'resolve_move_learning', lambda slot: False)(
+                battle.move_to_forget(state.party[active])):
+            return True
+
         if (
             self.config.catch_when_rewarded
             and state.is_catchable_battle
@@ -1732,58 +1799,25 @@ class Harness:
         return False
 
     def _should_train_by_fighting(self, state: GameState) -> bool:
-        """Is the party too weak for the next gym to justify fleeing?
-
-        The measured problem: `auto_escape_battles` runs from every wild
-        encounter, so the ONLY XP a run ever sees is ~5 unavoidable trainer
-        battles. The natural fixture's Pikachu - the Electric answer to
-        Misty's Water team - sits at Lv10 against a Starmie at Lv21 and has
-        never gained a level in any run.
-
-        The threshold is the leader's WEAKEST member, not their ace: clearing
-        the ace is a much longer grind, and being able to beat the lead-off is
-        the point at which fighting stops being hopeless.
-
-        Which Pokemon is measured matters. This asks about the best TYPE
-        COUNTER in the party (Electric/Grass for Misty, via
-        types_effective_against - the same table the prompt's counter hint
-        uses), falling back to the party's strongest member when nothing
-        counters. Measuring the whole party instead would never terminate on
-        this save: it carries a Lv4 Caterpie and a Lv4 Kakuna.
-
-        KNOWN LIMIT, worth stating rather than hiding: XP goes only to the
-        Pokemon that actually fights, and this executor always sends out the
-        first healthy slot. So fighting levels the LEAD, which is not
-        necessarily the counter this method is asking about. Deliberate
-        lead-with-the-counter switching does not exist yet (only reactive
-        switch-on-faint), so on the natural fixture this raises Mankey before
-        it raises Pikachu. It still converts a run that gained nothing into a
-        run that gains levels; closing the gap properly needs voluntary
-        switching.
-        """
-        if not getattr(self.config, "train_when_underleveled", True):
+        """Train the actual counter in the lead, and flee on a recovery trip."""
+        if not getattr(self.config, "train_when_underleveled", True) or not state.can_flee:
             return False
-        if not state.can_flee:
-            return False          # trainer/Safari battle - no choice anyway
+        if getattr(self, '_counter_heal_pending', False):
+            return False
+        lead = state.party[0] if state.party else None
+        if not lead or lead.current_hp * 10 <= lead.max_hp * 7 or lead.status:
+            return False
         leader = battle.next_gym_leader(state.badge_count)
         if leader is None:
             return False
-        levels = battle.GYM_LEADER_TEAM_LEVELS.get(leader)
-        if not levels:
-            return False
-        threshold = levels[0]
-        counters = set(battle.types_effective_against(
-            battle.GYM_LEADER_TYPES[leader]))
-        counter_levels = [
-            p.level for p in state.party
-            if p.current_hp > 0
-            and counters.intersection(battle.species_types(p.species_id))
-        ]
-        best = max(counter_levels, default=None)
-        if best is None:
-            best = max((p.level for p in state.party if p.current_hp > 0),
-                       default=0)
-        return best < threshold
+        counters = set(battle.types_effective_against(battle.GYM_LEADER_TYPES[leader]))
+        has_counter = any(counters.intersection(battle.species_types(p.species_id)) for p in state.party)
+        if has_counter and not counters.intersection(battle.species_types(lead.species_id)):
+            return False  # fighting with Mankey does not train the waiting Pikachu
+        threshold = max(battle.GYM_LEADER_TEAM_LEVELS[leader]) + 2
+        if leader == 'Misty' and lead.species_id == 25:
+            threshold = max(threshold, 26)
+        return lead.level < threshold
 
     def _checkpoint_satisfied(self, cp: dict, state: GameState) -> bool:
         """Whether a checkpoint's conditions all hold.

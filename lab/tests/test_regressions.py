@@ -2432,6 +2432,7 @@ def test_act_still_walks_into_an_npc_that_is_the_goal_itself():
             return [(2, 3, 1)]
 
     p = FrontierPlanner()
+    p.set_target(3, 0, 3, 1)
     a = p.act(_state(x=0, y=1, bank=3, num=0), _Reader())
     assert a == "right", (
         "a person standing on the GOAL must not make it unreachable; got %r" % a)
@@ -2963,75 +2964,23 @@ def test_stale_flag_detected_even_when_the_enemy_still_looks_alive():
     assert h3._battle_stale is False
 
 
-def test_train_by_fighting_engages_while_the_counter_is_under_levelled():
-    """Wild encounters are the only XP a run can get, and fleeing all of them
-    is why the party has never gained a level in any measured run.
-
-    The natural fixture's Pikachu - the Electric answer to Misty's Water team
-    - is Lv10 against a Starmie at Lv21, and `auto_escape_battles` runs from
-    every wild encounter, so only ~5 unavoidable trainer battles per deep run
-    ever produce XP.
-
-    The threshold is the leader's WEAKEST member (Staryu 18), not the ace,
-    and it is measured on the TYPE COUNTER rather than the whole party -
-    this save carries a Lv4 Caterpie and a Lv4 Kakuna that would never clear
-    any threshold, so a whole-party rule would never terminate."""
-    from tesserack.harness import Harness
-    from tesserack import battle
-
-    class Mon:
-        def __init__(self, species, level, hp=20):
-            self.species_id, self.level, self.current_hp = species, level, hp
-            self.max_hp = 20
-
-    PIKACHU, MANKEY, CHARMANDER, CATERPIE = 25, 56, 4, 10
-
-    def st(party, badges=1, can_flee=True):
-        return type("S", (), {"party": party, "badge_count": badges,
-                              "can_flee": can_flee})()
-
+def test_train_by_fighting_requires_a_healthy_counter_in_the_lead():
+    from types import SimpleNamespace
     h = Harness.__new__(Harness)
-    h.config = type("C", (), {"train_when_underleveled": True})()
-
-    # The real fixture party: Pikachu Lv10 vs Misty's weakest at Lv18 -> train.
-    fixture = [Mon(MANKEY, 12), Mon(CATERPIE, 4), Mon(CHARMANDER, 13),
-               Mon(PIKACHU, 10)]
-    assert h._should_train_by_fighting(st(fixture)) is True
-
-    # Once the counter clears the threshold, stop training and resume fleeing.
-    trained = [Mon(MANKEY, 12), Mon(CATERPIE, 4), Mon(CHARMANDER, 13),
-               Mon(PIKACHU, 18)]
-    assert h._should_train_by_fighting(st(trained)) is False, (
-        "training must terminate once the counter reaches the leader's "
-        "weakest member, or the agent grinds forever")
-
-    # Dead weight must not hold it hostage: the Lv4s stay under threshold
-    # forever, and a whole-party rule would never terminate. Covered by the
-    # `trained` case above returning False despite CATERPIE Lv4 being present.
-
-    # A fainted counter does not count - it cannot fight.
-    fainted_counter = [Mon(MANKEY, 12), Mon(PIKACHU, 20, hp=0)]
-    assert h._should_train_by_fighting(st(fainted_counter)) is True
-
-    # No counter at all -> fall back to the party's best member, so a party
-    # with no Electric/Grass still trains while it is plainly too weak...
-    no_counter_weak = [Mon(MANKEY, 10), Mon(CHARMANDER, 12)]
-    assert h._should_train_by_fighting(st(no_counter_weak)) is True
-    # ...and stops once that best member clears the threshold, even though it
-    # is not a counter. Beating Misty with a neutral type is the player's
-    # problem; grinding forever is this method's.
-    no_counter_strong = [Mon(MANKEY, 20), Mon(CHARMANDER, 19)]
-    assert h._should_train_by_fighting(st(no_counter_strong)) is False
-
-    # Never overrides a battle that cannot be fled anyway.
-    assert h._should_train_by_fighting(st(fixture, can_flee=False)) is False
-
-    # All eight badges: no next leader, nothing to train for.
-    assert h._should_train_by_fighting(st(fixture, badges=8)) is False
-
-    # And the config switch must actually switch it off.
-    h.config = type("C", (), {"train_when_underleveled": False})()
-    assert h._should_train_by_fighting(st(fixture)) is False
+    h.config = SimpleNamespace(train_when_underleveled=True)
+    def st(party):
+        return SimpleNamespace(party=party, badge_count=1, can_flee=True)
+    pika = Pokemon(25, 10, 30, 30)
+    mankey = Pokemon(56, 13, 35, 35)
+    assert not h._should_train_by_fighting(st([mankey, pika]))
+    assert h._should_train_by_fighting(st([pika, mankey]))
+    assert not h._should_train_by_fighting(st([Pokemon(25, 26, 60, 60), mankey]))
+    assert not h._should_train_by_fighting(st([Pokemon(25, 10, 10, 30), mankey]))
+    h._counter_heal_pending = True
+    assert not h._should_train_by_fighting(st([pika, mankey]))
+    h._counter_heal_pending = False
+    h.config.train_when_underleveled = False
+    assert not h._should_train_by_fighting(st([pika, mankey]))
 
 
 def test_gym_leader_level_table_covers_every_leader_in_order():
@@ -4501,6 +4450,107 @@ def test_active_slot_first_alive_and_whiteout():
     assert active_slot([fainted, alive]) == 1
     assert active_slot([fainted, fainted]) is None
     assert active_slot([]) is None
+
+
+def test_committed_route_survives_distant_npc_culling():
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    grid = {(x,y) for x in range(5) for y in range(3)}
+    goals = {(4,1)}
+    assert p._path_step('route', grid-{(2,1)}, (0,1), goals, set()) == 'up'
+    assert p._path_step('route', grid, (0,0), goals, set()) == 'right'
+    assert p._path_step('route', grid-{(1,0)}, (0,0), goals, set()) == 'down'
+    assert p._path_step('other', grid, (0,0), {(0,2)}, set()) == 'down'
+
+
+def test_generated_moves_cover_electric_attacks_and_always_hit_moves():
+    from tesserack.battle import MOVE_DATA, _score
+    assert len(MOVE_DATA) == 355
+    assert MOVE_DATA[84] == ('electric',40,100)
+    assert MOVE_DATA[85] == ('electric',95,100)
+    assert MOVE_DATA[86] == ('electric',0,100)
+    assert MOVE_DATA[98] == ('normal',40,100)
+    assert _score(129, 10, ('normal',), ('normal',)) > 0  # Swift: accuracy 0 = always hits
+
+
+def test_healing_includes_pp_and_status_not_just_hp():
+    from tesserack.battle import needs_healing
+    mon = Pokemon(25, 10, 30, 30, moves=((84,30),))
+    assert not needs_healing([mon])
+    mon.moves = ((84,0),)
+    assert needs_healing([mon])
+    mon.moves = ((84,30),)
+    mon.status = 8
+    assert needs_healing([mon])
+
+
+def test_nurse_waits_for_confirmation_instead_of_cancelling_yes_no():
+    from tesserack.emulator import Emulator
+    class E(Emulator):
+        def __init__(self): self.keys=[]
+        def press(self,key,*args,**kw): self.keys.append(key)
+        def step(self,*args): pass
+    e=E()
+    assert e.heal_at_counter(lambda:[(10,30)],lambda:(7,4),lambda:None,
+                             party_ready=lambda:e.keys.count('a') >= 5)
+    assert e.keys == ['a']*5
+    e=E()
+    assert not e.heal_at_counter(lambda:[(10,30)],lambda:(0,0),lambda:None)
+    assert not e.keys
+
+
+def test_move_learning_preserves_the_only_electric_attack():
+    from tesserack.battle import move_to_forget
+    mon=Pokemon(25,11,30,32,moves=((84,25),(45,40),(39,30),(86,20)))
+    assert move_to_forget(mon) in (1,2)
+
+
+def test_engine_battle_lifetime_ignores_stale_scratch_data():
+    from tesserack.state import StateReader
+    from types import SimpleNamespace
+    for flags, expected in ((0,False),(1,False),(2,True),(3,True)):
+        e=SimpleNamespace(read_memory=lambda addr,f=flags:f if addr==0x03003529 else 255)
+        assert StateReader(e)._read_in_battle() == expected
+
+
+def test_jump_ledge_is_traversable_only_in_its_declared_direction():
+    from tesserack.state import StateReader, Addresses
+    from tesserack.frontier import bfs_first_step
+    from types import SimpleNamespace
+    width=17
+    ptr=0x02001000
+    words={Addresses.VMAP:width, Addresses.VMAP+4:width, Addresses.VMAP+8:ptr,
+           Addresses.GMAPHEADER:0x08001000, 0x08001010:0x08002000,
+           0x08001014:0x08003000, 0x08002014:0x08004000,
+           0x08003014:0x08005000, 0x08004004:0x3B}
+    tiles={(1,0):0, (1,1):0x0C01, (1,2):0}
+    def read16(addr):
+        index=(addr-ptr)//2
+        return tiles.get((index%width-7,index//width-7),0x0C00)
+    r=StateReader(SimpleNamespace(read_u32=lambda addr:words.get(addr,0), read_u16=read16))
+    grid=r.read_walkable_grid()[0]
+    assert bfs_first_step(grid,(1,0),{(1,2)},r.terrain_blocks)=='down'
+    assert bfs_first_step(grid,(1,2),{(1,0)},r.terrain_blocks) is None
+
+
+def test_badge_change_requires_confirmation_across_frames():
+    from tesserack.state import StateReader, Addresses
+    from types import SimpleNamespace
+    base=0x02025000
+    flag_addr=base+Addresses.SB1_FLAGS+Addresses.BADGE_FLAG_BASE_BIT//8
+    e=SimpleNamespace(core=SimpleNamespace(frame_counter=0),value=1)
+    e.read_memory=lambda addr:e.value if addr==flag_addr else 0
+    r=StateReader(e)
+    assert r._read_badges(base)==1
+    e.value=3; e.core.frame_counter=10
+    assert r._read_badges(base)==1
+    e.value=1; e.core.frame_counter=11
+    assert r._read_badges(base)==1
+    e.value=3; e.core.frame_counter=100
+    assert r._read_badges(base)==1
+    for _ in range(100): assert r._read_badges(base)==1
+    e.core.frame_counter=161
+    assert r._read_badges(base)==3
 
 
 if __name__ == "__main__":

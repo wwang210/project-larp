@@ -211,6 +211,7 @@ class Pokemon:
     # slots are (0, 0). Decrypted from the Attacks substructure the same way
     # species comes from Growth - see StateReader._read_moves.
     moves: tuple = ()
+    status: int = 0
 
     @property
     def hp_fraction(self) -> float:
@@ -480,6 +481,9 @@ class StateReader:
         # Keyed on personality so a genuine change of occupant is not masked
         # by the previous tenant's cached species.
         self._last_species: dict[int, tuple[int, int]] = {}
+        self._confirmed_badges = None
+        self._pending_badges = None
+        self._pending_badges_frame = 0
 
     def read(self) -> GameState:
         """Read full game state from memory.
@@ -599,18 +603,29 @@ class StateReader:
 
         off = Addresses.MAP_OFFSET
         walkable = set()
+        self.terrain_blocks = set()
+        self.encounter_tiles = set()
+        jumps = {0x38: 'right', 0x39: 'left', 0x3A: 'up', 0x3B: 'down'}
+        directions = {'up': (0,-1), 'down': (0,1), 'left': (-1,0), 'right': (1,0)}
         beh_cache = {}
         for gy in range(ysize):
             row = mapptr + gy * xsize * 2
             for gx in range(xsize):
                 entry = self.emu.read_u16(row + gx * 2)
-                if entry & Addresses.MAPGRID_COLLISION_MASK:
-                    continue
                 mid = entry & 0x03FF
                 beh = beh_cache.get(mid)
                 if beh is None:
                     beh = beh_cache[mid] = behavior(mid)
-                if beh not in self.IMPASSABLE_BEHAVIORS:
+                if beh in (0x02, 0x08, 0x0B) and not entry & Addresses.MAPGRID_COLLISION_MASK:
+                    self.encounter_tiles.add((gx - off, gy - off))
+                if beh in jumps:
+                    x, y = gx - off, gy - off
+                    walkable.add((x, y))
+                    for action, (dx, dy) in directions.items():
+                        if action != jumps[beh]:
+                            self.terrain_blocks.add((x-dx, y-dy, action))
+                            self.terrain_blocks.add((x, y, action))
+                elif not entry & Addresses.MAPGRID_COLLISION_MASK and beh not in self.IMPASSABLE_BEHAVIORS:
                     walkable.add((gx - off, gy - off))
         return walkable, xsize, ysize
 
@@ -636,6 +651,30 @@ class StateReader:
             if d in Addresses.CONNECTION_DIR:
                 out.append((d, self.emu.read_memory(base + 8), self.emu.read_memory(base + 9)))
         return out
+
+    def read_object_template(self, local_id):
+        """RAM-declared object coordinates, including offscreen NPCs."""
+        events = self.emu.read_u32(Addresses.GMAPHEADER + 4)
+        if not 0x08000000 <= events < 0x0A000000:
+            return None
+        count = self.emu.read_memory(events)
+        ptr = self.emu.read_u32(events + 4)
+        if not (count <= 64 and 0x08000000 <= ptr < 0x0A000000):
+            return None
+        for i in range(count):
+            base = ptr + 24 * i
+            if self.emu.read_memory(base) == local_id:
+                return (self.emu.read_u16(base + 4), self.emu.read_u16(base + 6))
+        return None
+
+    def read_player_facing(self):
+        """Facing from the active player ObjectEvent (not a fixed slot)."""
+        for i in range(Addresses.OBJECT_EVENT_COUNT):
+            base = Addresses.OBJECT_EVENTS + i * Addresses.OBJECT_EVENT_STRIDE
+            if self.emu.read_memory(base) & 1 and self.emu.read_memory(base + 2) & 1:
+                return {1: 'down', 2: 'up', 3: 'left', 4: 'right'}.get(
+                    self.emu.read_memory(base + 0x18) & 15)
+        return None
 
     def read_object_events(self, include_player: bool = False) -> list:
         """Live NPC positions on the current map: [(slot, x, y), ...] in the
@@ -700,7 +739,7 @@ class StateReader:
     def _read_badges(self, sb1: int) -> int:
         """Badges as a bitfield, assembled from consecutive event flags.
 
-        UNVERIFIED: the flag base is a hypothesis pending a save with badges.
+        Verified against the Boulder fixture and the recorded Cascade victory.
         """
         base_bit = Addresses.BADGE_FLAG_BASE_BIT
         badges = 0
@@ -709,27 +748,33 @@ class StateReader:
             byte = self.emu.read_memory(sb1 + Addresses.SB1_FLAGS + bit // 8)
             if byte & (1 << (bit % 8)):
                 badges |= 1 << i
-        return badges
+        # Save-block relocation can expose a partly copied flag array on an
+        # encounter's first frame. Live: a Route 4 wild encounter momentarily
+        # read two badges despite never entering the gym. Changes must survive
+        # a later read at least 60 emulator frames away; repeated reads of the
+        # same frozen frame are not independent confirmation.
+        now = self.emu.core.frame_counter
+        if self._confirmed_badges is None:
+            self._confirmed_badges = badges
+        if badges == self._confirmed_badges:
+            self._pending_badges = None
+        elif badges != self._pending_badges:
+            self._pending_badges = badges
+            self._pending_badges_frame = now
+        elif now - self._pending_badges_frame >= 60:
+            self._confirmed_badges = badges
+            self._pending_badges = None
+        return self._confirmed_badges
 
     def _read_in_battle(self) -> bool:
-        """True while a battle is running.
+        """Read gMain.inBattle, the engine-owned lifetime bit.
 
-        Derived empirically: several battle scratch bytes that are zero in the
-        overworld, non-zero mid-battle, and zeroed again once the battle ends.
-        Any one being set counts as in-battle, since their individual values
-        depend on the specific encounter.
-
-        A short grace window smooths over the few frames where these dip to
-        zero during in-battle transitions - the RL loop samples every step and
-        a spurious "battle ended" would show up as reward noise.
+        gMain at 0x030030F0 was independently located from held/new key
+        transitions. include/main.h puts inBattle at +0x439 bit 1. Verified
+        against trainer, overworld, Center and cave screenshots. Scratch
+        battle data can stay nonzero after a fight and cannot define lifetime.
         """
-        now = self.emu.core.frame_counter
-        if any(self.emu.read_memory(a) != 0 for a in Addresses.BATTLE_ACTIVE_PROBES):
-            self._last_battle_frame = now
-            return True
-        if self._last_battle_frame is None:
-            return False
-        return (now - self._last_battle_frame) < self.BATTLE_GRACE_FRAMES
+        return bool(self.emu.read_memory(0x03003529) & 2)
 
     def _read_party(self) -> list[Pokemon]:
         count = self.emu.read_memory(Addresses.PARTY_COUNT)
@@ -829,6 +874,7 @@ class StateReader:
                 self.emu.read_memory_range(base + Addresses.MON_NICKNAME, 10)
             ),
             moves=self._read_moves(base, personality, ot_id),
+            status=self.emu.read_u32(base + Addresses.MON_STATUS),
         )
 
     def _read_items(self, sb1: int, sb2: int) -> dict[int, int]:
