@@ -2352,6 +2352,91 @@ def test_act_marks_a_permanently_blocked_exit_as_tried_instead_of_oscillating():
     assert not p._has_untried(node)
 
 
+def test_act_routes_around_a_standing_npc_instead_of_into_them():
+    """MT MOON B 2F (11,21), measured 2026-09-07.
+
+    The collision grid is TERRAIN ONLY, so a person standing in a corridor is
+    invisible to BFS. Live: an NPC at (12,21), directly right of the player.
+    bfs_first_step answered "right" - into them - every step for the whole
+    budget, while the same BFS with NPC tiles removed answered "down", a real
+    route to the target. The path was never blocked; only the planner's
+    picture of it was. `_blocked` only ever learned this reactively, after two
+    failed presses per direction.
+
+    Same map, run twice: with somebody standing in the direct route the
+    planner must go around, and with nobody there it must still take the
+    direct route (so this cannot be satisfied by simply never going right)."""
+    from tesserack.frontier import FrontierPlanner
+    from tesserack.state import Addresses
+
+    class _Reader:
+        """A 4x3 room. The player at (0,1) wants the east connection, whose
+        goal tiles are the true-boundary column x=3. `npcs` is where people
+        are standing, in the (slot, x, y) shape read_object_events returns."""
+        def __init__(self, npcs):
+            self.grid = {(x, y) for x in range(4) for y in range(3)}
+            self.npcs = npcs
+
+        def read_walkable_grid(self):
+            off = Addresses.MAP_OFFSET
+            return (self.grid, 4 + 2 * off, 3 + 2 * off)
+
+        def read_warps(self):
+            return []
+
+        def read_connections(self):
+            return [(4, 3, 1)]        # dir 4 = east -> map (3, 1)
+
+        def read_object_events(self, include_player=False):
+            return list(self.npcs)
+
+    # Nobody in the way: the direct route east is correct and must be taken.
+    p = FrontierPlanner()
+    a_clear = p.act(_state(x=0, y=1, bank=3, num=0), _Reader([]))
+    assert a_clear == "right", (
+        "with an empty corridor the planner should walk straight at the "
+        "goal, got %r" % a_clear)
+
+    # Somebody standing at (1,1), directly in that route.
+    p = FrontierPlanner()
+    a_npc = p.act(_state(x=0, y=1, bank=3, num=0), _Reader([(2, 1, 1)]))
+    assert a_npc != "right", (
+        "the planner walked into a person standing at (1,1); terrain is "
+        "walkable there but they are not - it must route around")
+    assert a_npc in ("up", "down"), a_npc
+
+
+def test_act_still_walks_into_an_npc_that_is_the_goal_itself():
+    """The guard above must not make PEOPLE unreachable. Talking to somebody -
+    the Pokemon Center nurse, and later a gym leader - means walking into them
+    on purpose, so a goal tile is never subtracted even when occupied."""
+    from tesserack.frontier import FrontierPlanner
+    from tesserack.state import Addresses
+
+    class _Reader:
+        def __init__(self):
+            self.grid = {(x, y) for x in range(4) for y in range(3)}
+
+        def read_walkable_grid(self):
+            off = Addresses.MAP_OFFSET
+            return (self.grid, 4 + 2 * off, 3 + 2 * off)
+
+        def read_warps(self):
+            return []
+
+        def read_connections(self):
+            return [(4, 3, 1)]
+
+        def read_object_events(self, include_player=False):
+            # Standing ON the goal column, i.e. on the way out.
+            return [(2, 3, 1)]
+
+    p = FrontierPlanner()
+    a = p.act(_state(x=0, y=1, bank=3, num=0), _Reader())
+    assert a == "right", (
+        "a person standing on the GOAL must not make it unreachable; got %r" % a)
+
+
 def test_act_learns_a_crossing_press_that_moves_the_player_without_crossing():
     """FOURTH layer, live-confirmed 2026-08-23 (Viridian City School, real
     production cache): every earlier fix here keyed off `pxy == (px, py)` -

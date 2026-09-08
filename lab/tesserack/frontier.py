@@ -1200,10 +1200,39 @@ class FrontierPlanner:
         blocked_here = {(x, y, a) for (b, n, x, y, a) in self._blocked
                         if (b, n) == cur}
 
+        # LIVE NPC TILES. The collision grid describes TERRAIN only, so a
+        # person standing in a corridor is invisible to BFS - it routes
+        # straight through them, the press never moves the player, and the
+        # only recovery is `_blocked` learning it reactively after two failed
+        # presses per direction.
+        #
+        # Measured on MT MOON B 2F (11,21), 2026-09-07: an NPC at (12,21),
+        # directly right. `bfs_first_step` ignoring NPCs answered "right" -
+        # into the person - every step for the whole budget, while the SAME
+        # BFS with NPC tiles removed answered "down", a real route to the
+        # target. The path was never blocked; only the planner's picture of
+        # it was.
+        #
+        # Subtracted HERE at the point of use, never folded into
+        # `_grid_cache`: NPCs wander, and a cached grid is kept for the whole
+        # run, so poisoning it would invent permanent walls out of people who
+        # walked away. Region membership deliberately keeps using the
+        # unmodified grid too - which component a tile belongs to is a fact
+        # about the map and must not flicker as someone strolls past.
+        #
+        # A goal tile is never subtracted: talking to somebody (the Pokemon
+        # Center nurse, and later a gym leader) means walking INTO them on
+        # purpose, and removing that tile would make the one thing we want
+        # unreachable.
+        try:
+            npc_tiles = {(x, y) for _slot, x, y in state_reader.read_object_events()}
+        except Exception:
+            npc_tiles = set()   # reader unavailable: behave exactly as before
+
         action, step_through = None, False
         if region is not None:
             for exit_id, goals in self._choose_goals(node, exits, walkable, region_tiles, (px, py)):
-                nav = walkable - (warp_tiles - goals)
+                nav = walkable - (warp_tiles - goals) - (npc_tiles - goals)
                 a = bfs_first_step(nav, (px, py), goals, blocked_here)
                 if a is not None:
                     action = a
@@ -1242,7 +1271,11 @@ class FrontierPlanner:
                 if (px, py, name) in blocked_here:
                     continue
                 nb = (px + dx, py + dy)
-                if nb in walkable and nb not in warp_tiles:
+                # npc_tiles excluded for the same reason as above: stepping
+                # into a person does not move the player, so offering it as
+                # the "keep moving" option is exactly the wasted press this
+                # fallback exists to avoid.
+                if nb in walkable and nb not in warp_tiles and nb not in npc_tiles:
                     unvisited = (cur[0], cur[1], nb[0], nb[1]) not in self._visited
                     opts.append((0 if unvisited else 1, name))
             if opts:
