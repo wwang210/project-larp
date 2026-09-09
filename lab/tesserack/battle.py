@@ -247,6 +247,20 @@ def needs_healing(party):
                for p in party)
 
 
+def has_water_counter_move(mon, require_pp=False):
+    """Moveset readiness, independent of PP (the healer restores that).
+
+    Pikachu's level-26 plan specifically requires Thunderbolt. Species and
+    level alone cannot substitute for learning it successfully.
+    """
+    if mon.species_id == 25:
+        return any(mid == 85 and (pp > 0 or not require_pp) for mid, pp in mon.moves)
+    return any(power > 0 and type_effectiveness(mtype, ('water',)) > 1
+               and (pp > 0 or not require_pp)
+               for mid, pp in mon.moves
+               for mtype, power, _accuracy in [MOVE_DATA.get(mid, ('normal', 0, 100))])
+
+
 def move_to_forget(mon):
     """Replace a low-value status move before a usable STAB attack."""
     types = species_types(mon.species_id)

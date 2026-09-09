@@ -61,14 +61,17 @@ def tracked_execute(state):
 h._execute_task_step = tracked_execute
 try:
     h.run()
-    s = last_state[0]
+    s = h.state_reader.read()
     if s is None:
         raise RuntimeError('the harness completed without executing a task step')
     seen.add(s.map_name)
+    h.emulator.save_state(out / 'final.state')
+    Image.fromarray(h.emulator.screenshot()).save(out / 'final.png')
     result = dict(seed=seed, steps=h.total_steps, cold_cache=True,
                   story_depth=story_depth(seen), final=s.location,
                   badges=s.badge_count, in_battle=s.in_battle,
                   party=[(p.species_name, p.level, p.current_hp, p.max_hp) for p in s.party],
+                  moves=[p.moves for p in s.party],
                   regions=sorted(snapshots),
                   top_positions=positions.most_common(8))
     (out / 'summary.json').write_text(json.dumps(result, indent=2))

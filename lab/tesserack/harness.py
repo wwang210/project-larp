@@ -691,6 +691,22 @@ class Harness:
         return max(self.MIN_NAVIGATE_BUDGET,
                    min(budget, remaining - self.REPLAN_RESERVE))
 
+    def _learning_replacement(self):
+        # The summary's recipient can differ from the active battler (shared
+        # XP after switching). Read it only when the learning handler calls us.
+        party = self.state_reader.read().party
+        slot = self.emulator.read_memory(0x0203B16C)
+        return battle.move_to_forget(party[slot]) if 0 <= slot < len(party) else None
+
+    def _fail_misty_preparation(self, reason):
+        task = self.current_task
+        task.status = TaskStatus.FAILED
+        self.planner.record_task_result(task, success=False, steps=task.steps_taken,
+                                        failure_reason=reason)
+        self.metrics.log_task(task_type=task.type.value, target=task.target,
+                              success=False, steps=task.steps_taken, failure_reason=reason)
+        print(f'[PREPARATION BLOCKED] {reason}', flush=True)
+
     def _prepare_misty_step(self, state: GameState):
         """Heal and train the Water counter before attempting Cascade Badge.
 
@@ -698,13 +714,29 @@ class Harness:
         is read from metatile behaviors, not a separate scripted walking loop.
         Returns None when ready to approach the leader.
         """
+        in_gym = (state.map_bank, state.map_num) == (7, 5)
+        if state.in_battle and in_gym:
+            self._misty_in_attempt = True
+        elif not state.in_battle and getattr(self, '_misty_in_attempt', False):
+            # gBattleOutcome: verified 0 during battle, 1 after victory,
+            # 2 after a gym loss, 4 after fleeing a wild encounter. Position
+            # alone misses losses during the pre-whiteout map transition.
+            outcome = self.emulator.read_memory(0x02023E8A)
+            if outcome in (1, 2):
+                self._misty_in_attempt = False
+                if outcome == 2:
+                    self._misty_losses = getattr(self, '_misty_losses', 0) + 1
+        if getattr(self, '_misty_losses', 0) >= 2:
+            self._fail_misty_preparation('Two gym losses this run; revise the strategy before retrying Misty')
+            return state
         counters = set(battle.types_effective_against(battle.GYM_LEADER_TYPES['Misty']))
         candidates = [(i, p) for i, p in enumerate(state.party)
                       if counters.intersection(battle.species_types(p.species_id))]
         if not candidates:
             candidates = list(enumerate(state.party))
         if not candidates:
-            return None
+            self._fail_misty_preparation('No party available to prepare for Misty')
+            return state
         slot, counter = max(candidates, key=lambda ip: ip[1].level)
         target_level = max(battle.GYM_LEADER_TEAM_LEVELS['Misty']) + 2
         if counter.species_id == 25:
@@ -715,9 +747,19 @@ class Harness:
         self._counter_training = training
         if state.in_battle:
             return self._navigate_step(state, (3, 22))
+        if counter.level < target_level and not self.config.train_when_underleveled:
+            self._fail_misty_preparation(f'{counter.species_name} needs level {target_level}; training is disabled')
+            return state
+        if not training and not battle.has_water_counter_move(counter):
+            self._fail_misty_preparation(
+                f'{counter.species_name} level {counter.level} lacks a damaging Water-counter move; '
+                'repair the moveset before entering Misty\'s gym')
+            return state
         healing = (counter.current_hp * 10 <= counter.max_hp * 7 or counter.status
                    or not any(pp > 0 and mid in battle.MOVE_DATA and battle.MOVE_DATA[mid][1] > 0
                               for mid, pp in counter.moves))
+        if not training:
+            healing |= not battle.has_water_counter_move(counter, require_pp=True)
         if not training and (state.map_bank, state.map_num) != (7, 5):
             healing |= any(p.current_hp < p.max_hp for p in state.party)
         if healing:
@@ -828,7 +870,7 @@ class Harness:
         p_idx = battle.active_slot(state.party)
         e_idx = battle.active_slot(state.enemy_party)
         if p_idx is not None and getattr(self.emulator, 'resolve_move_learning', lambda slot: False)(
-                battle.move_to_forget(state.party[p_idx])):
+                self._learning_replacement):
             return self.state_reader.read()
         if p_idx is None or e_idx is None:
             # NOTE (2026-08-31): e_idx is None most commonly because the
@@ -950,7 +992,7 @@ class Harness:
             move_idx,
             is_in_battle=lambda: self.state_reader.read().in_battle,
             party_hp=lambda: [p.current_hp for p in self.state_reader.read().party],
-            replacement_slot=lambda: battle.move_to_forget(self.state_reader.read().party[p_idx]),
+            replacement_slot=self._learning_replacement,
         )
         return self.state_reader.read()
 
@@ -1303,6 +1345,8 @@ class Harness:
         prepared = (self._prepare_misty_step(state)
                     if task.type == TaskType.BATTLE and normalize(task.target) == 'MISTY'
                     else None)
+        if task.status != TaskStatus.ACTIVE:
+            return
         if prepared is not None:
             new_state = prepared
             action = "none"
@@ -1750,7 +1794,7 @@ class Harness:
 
         active = battle.active_slot(state.party)
         if active is not None and getattr(self.emulator, 'resolve_move_learning', lambda slot: False)(
-                battle.move_to_forget(state.party[active])):
+                self._learning_replacement):
             return True
 
         if (

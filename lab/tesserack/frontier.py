@@ -326,6 +326,7 @@ class FrontierPlanner:
         self._comp_cache = {}            # map -> {tile: region_id}
         self._visited = set()            # (bank, num, x, y) stepped on
         self._nodes_seen = set()         # (bank, num, region) entered
+        self._exploration_visits = {}    # run-local fairness, never ROM knowledge
         self._node_exits = {}            # node -> set of exit_ids seen there
         self._exit_dest = {}             # (node, exit_id) -> dest node  LEARNED
         self._exit_dmap = {}             # (node, exit_id) -> RAM-declared dest map
@@ -677,24 +678,28 @@ class FrontierPlanner:
                    for eid in self._node_exits.get(node, ()))
 
     def _route_to_untried(self, node):
-        """First-hop exit_id toward the nearest KNOWN node that still has an
+        """First-hop exit_id toward a fairly selected KNOWN node with an
         untried exit, over the LEARNED node graph - turns local exploration
         into systematic exploration: once a region's own exits are all tried,
         go back (re-taking tried exits) to somewhere new to try."""
         prev = {node: None}
         q = deque([node])
-        found = None
+        candidates = []
         while q:
             nd = q.popleft()
             if nd != node and self._has_untried(nd):
-                found = nd
-                break
+                candidates.append(nd)
             for dest, eid in self._adj.get(nd, {}).items():
                 if dest not in prev:
                     prev[dest] = (nd, eid)
                     q.append(dest)
-        if found is None:
+        if not candidates:
             return None
+        # A nearby region can retain an inaccessible/untried exit forever.
+        # Distance alone repeatedly sends Mt. Moon back to Route 4 west.
+        # Prefer the least revisited candidate, with BFS distance as the tie
+        # breaker. Counts change only on entry, so walking cannot flip goals.
+        found = min(candidates, key=lambda nd: self._exploration_visits.get(nd, 0))
         nd, first = found, None
         while prev[nd] is not None:
             nd, first = prev[nd]
@@ -1244,6 +1249,8 @@ class FrontierPlanner:
                         self._exit_dest[(src, matches[0])] = node
                         self._adj.setdefault(src, {})[node] = matches[0]
             self._nodes_seen.add(node)
+            if node != self._cur_node:
+                self._exploration_visits[node] = self._exploration_visits.get(node, 0) + 1
             self._cur_node = node
 
         region_tiles = ({t for t, c in self._comp_cache[cur].items() if c == region}

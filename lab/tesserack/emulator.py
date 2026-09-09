@@ -842,19 +842,42 @@ class Emulator:
         return party_size() > start_party
 
     def resolve_move_learning(self, replacement_slot: int) -> bool:
-        """Handle the verified move-forgetting summary screen explicitly.
+        """Own the entire level-up learning script, including both yes/no boxes.
 
-        CB2 0x08137EE9 was measured on the Quick Attack learning screen.
-        The normal battle menu driver must never send its FIGHT sequence here.
+        FireRed script PC and summary cursor verified against saved Quick
+        Attack prompts. B at the first question declines learning; B at the
+        stop-learning question returns to the first. Never let battle-menu
+        priming run while these scripts own input. A callable selects the
+        replacement only after the summary identifies the actual XP recipient.
         """
-        if self.read_u32(0x030030F4) != 0x08137EE9 or not self.read_memory(0x03003529) & 2:
+        if not self.read_memory(0x03003529) & 2:
             return False
-        self.step(120)
-        for _ in range(replacement_slot):
-            self.press('down', 8, 12)
-        self.press('a', 8, 12)
-        self.step(150)
-        return True
+        handled = False
+        for _ in range(90):
+            pc = self.read_u32(0x02023D74)  # gBattlescriptCurrInstr
+            if not 0x081D8A1B <= pc < 0x081D8A63:
+                return handled
+            handled = True
+            if self.read_u32(0x030030F4) == 0x08137EE9:
+                self.step(120)  # finish summary initialization/fade
+                slot = replacement_slot() if callable(replacement_slot) else replacement_slot
+                if slot not in range(4):
+                    return True  # unresolved selection must not become a FIGHT input
+                cursor = self.read_memory(0x0203B16D)
+                if cursor not in range(5):
+                    return True
+                for _ in range((slot - cursor) % 5):
+                    self.press('down', 8, 12)
+                self.press('a', 8, 12)
+                self.step(150)
+            elif pc == 0x081D8A3B:  # yesnoboxstoplearningmove: NO, keep learning
+                self.press('b', 1, 20)
+            elif pc == 0x081D8A2C:  # yesnoboxlearnmove: YES
+                self.press('up', 1, 12)
+                self.press('a', 1, 20)
+            else:
+                self.press('a', 1, 20)
+        return handled
 
     def fight_with_move(self, move_slot: int, is_in_battle, party_hp=None,
                         max_attempts: int = 6, replacement_slot=None) -> bool:
@@ -892,7 +915,7 @@ class Emulator:
         if not is_in_battle():
             return False
         for attempt in range(max_attempts):
-            if replacement_slot is not None and self.resolve_move_learning(replacement_slot()):
+            if replacement_slot is not None and self.resolve_move_learning(replacement_slot):
                 return True
             if not is_in_battle():
                 return True
@@ -907,6 +930,8 @@ class Emulator:
             primes = (self.BATTLE_MENU_PRIMING_PRESSES if attempt == 0
                       else self.BATTLE_MENU_RETRY_PRESSES)
             for _ in range(primes):
+                if replacement_slot is not None and self.resolve_move_learning(replacement_slot):
+                    return True
                 self.press("b", hold_frames=6, release_frames=5)
             self.step(20)
             if not is_in_battle():
@@ -942,7 +967,7 @@ class Emulator:
             # Open FIGHT.
             self.press("a", hold_frames=8, release_frames=6)
             self.step(20)
-            if replacement_slot is not None and self.resolve_move_learning(replacement_slot()):
+            if replacement_slot is not None and self.resolve_move_learning(replacement_slot):
                 return True
 
             # Navigate to the chosen move slot.
@@ -967,6 +992,8 @@ class Emulator:
             # escape_battle/attempt_catch: A would confirm whatever the cursor
             # happens to be on in a menu state we have not verified.
             for _ in range(20):
+                if replacement_slot is not None and self.resolve_move_learning(replacement_slot):
+                    return True
                 self.press("b", hold_frames=6, release_frames=5)
             self.step(10)
 

@@ -4553,6 +4553,126 @@ def test_badge_change_requires_confirmation_across_frames():
     assert r._read_badges(base)==3
 
 
+
+def test_exploration_does_not_starve_a_more_distant_untried_region():
+    from tesserack.frontier import FrontierPlanner
+    p = FrontierPlanner()
+    home, near, via, far = [(9, i, (0, 0)) for i in range(4)]
+    left, right, onward, unknown = ('C', 1), ('C', 2), ('C', 3), ('C', 4)
+    p._adj = {home: {near: left, via: right}, via: {far: onward}}
+    p._node_exits = {near: {unknown}, far: {unknown}}
+    assert p._route_to_untried(home) == left
+    p._exploration_visits[near] = 3
+    p._exploration_visits[far] = 1
+    assert p._route_to_untried(home) == right
+    # Merely walking toward the selected region must not change the ranking.
+    for _ in range(50):
+        assert p._route_to_untried(home) == right
+    p._exploration_visits[far] = 4
+    assert p._route_to_untried(home) == left
+
+
+def test_exploration_counts_entries_not_walking_steps():
+    from tesserack.frontier import FrontierPlanner
+    w = _FakeWorld()
+    w.add_map((3,40), [(1,1),(2,1),(3,1)])
+    w.cur = ((3,40),1,1)
+    p = FrontierPlanner()
+    for _ in range(20):
+        p.act(w.state(), w)
+    assert sum(p._exploration_visits.values()) == 1
+
+
+def test_misty_readiness_requires_the_planned_attack():
+    from tesserack.battle import has_water_counter_move
+    assert not has_water_counter_move(Pokemon(25,34,78,78,moves=((98,30),(86,20))))
+    assert not has_water_counter_move(Pokemon(25,26,62,62,moves=((84,30),)))
+    assert has_water_counter_move(Pokemon(25,26,62,62,moves=((85,0),)))  # heal PP separately
+    assert not has_water_counter_move(Pokemon(25,26,62,62,moves=((85,0),(98,30))), require_pp=True)
+    assert has_water_counter_move(Pokemon(1,23,60,60,moves=((22,10),)))
+    assert not has_water_counter_move(Pokemon(4,30,70,70,moves=((52,20),)))
+
+
+def test_misty_blocks_bad_moves_and_keeps_loss_limit_across_tasks():
+    from types import SimpleNamespace
+    from tesserack.harness import Harness
+    from tesserack.tasks import Task, TaskType, TaskStatus
+    h = Harness.__new__(Harness)
+    h.config = SimpleNamespace(train_when_underleveled=True)
+    reasons = []
+    h.planner = SimpleNamespace(record_task_result=lambda *a,**kw: reasons.append(kw['failure_reason']))
+    h.metrics = SimpleNamespace(log_task=lambda **kw: None)
+    h.current_task = Task(TaskType.BATTLE,'Misty',status=TaskStatus.ACTIVE)
+    s = SimpleNamespace(map_bank=3,map_num=3,badge_count=1,in_battle=False,
+                        party=[Pokemon(25,34,78,78,moves=((98,30),))])
+    assert h._prepare_misty_step(s) is s
+    assert h.current_task.status == TaskStatus.FAILED
+    assert 'lacks a damaging' in reasons[-1]
+    h._misty_losses = 1
+    h._misty_in_attempt = True
+    h.emulator = SimpleNamespace(read_memory=lambda addr: 2)
+    s.map_bank, s.map_num = 7, 5  # loss before the map has switched to the Center
+    s.party[0].moves = ((85,15),)
+    h.current_task = Task(TaskType.BATTLE,'Misty',status=TaskStatus.ACTIVE)
+    assert h._prepare_misty_step(s) is s
+    assert h._misty_losses == 2
+    assert h.current_task.status == TaskStatus.FAILED
+    h.current_task = Task(TaskType.BATTLE,'Misty',status=TaskStatus.ACTIVE)
+    h._prepare_misty_step(s)
+    assert h._misty_losses == 2
+    assert h.current_task.status == TaskStatus.FAILED
+
+
+def test_move_learning_only_owns_the_verified_battle_script():
+    from tesserack.emulator import Emulator
+    class E(Emulator):
+        def __init__(self): self.keys=[]; self.pc=0x081D8A3B; self.engine=2
+        def read_memory(self, addr): return self.engine if addr==0x03003529 else 0
+        def read_u32(self, addr): return self.pc if addr==0x02023D74 else 0x08011101
+        def press(self, key, *a, **kw): self.keys.append(key); self.pc=0
+        def step(self, *a): pass
+    e=E()
+    assert e.resolve_move_learning(1)
+    assert e.keys == ['b']  # NO to stopping, not YES
+    for engine, pc in [(0,0x081D8A2C),(2,0x081D869A)]:
+        e=E();e.engine=engine;e.pc=pc
+        assert not e.resolve_move_learning(1)
+        assert not e.keys
+
+
+
+def test_misty_heals_empty_thunderbolt_even_with_usable_quick_attack():
+    from types import SimpleNamespace
+    from tesserack.harness import Harness
+    h = Harness.__new__(Harness)
+    h.config = SimpleNamespace(train_when_underleveled=True)
+    targets = []
+    s = SimpleNamespace(map_bank=3,map_num=3,badge_count=1,in_battle=False,
+                        party=[Pokemon(25,26,62,62,moves=((85,0),(98,30)))])
+    h._navigate_step = lambda state,target: targets.append(target) or state
+    assert h._prepare_misty_step(s) is s
+    assert targets == [(7,3)]
+    assert h._counter_heal_pending
+
+
+
+def test_winning_a_gym_battle_then_leaving_does_not_count_as_a_loss():
+    from types import SimpleNamespace
+    from tesserack.harness import Harness
+    h = Harness.__new__(Harness)
+    h.config = SimpleNamespace(train_when_underleveled=True)
+    h.emulator = SimpleNamespace(read_memory=lambda addr: 1)
+    h._misty_losses = 1
+    h._misty_in_attempt = True
+    s = SimpleNamespace(map_bank=7,map_num=5,badge_count=1,in_battle=False,
+                        party=[Pokemon(25,26,62,62,moves=((85,15),))])
+    assert h._prepare_misty_step(s) is None
+    assert not h._misty_in_attempt
+    s.map_bank, s.map_num = 3, 3
+    assert h._prepare_misty_step(s) is None
+    assert h._misty_losses == 1
+
+
 if __name__ == "__main__":
     fns = [(n, f) for n, f in sorted(globals().items())
            if n.startswith("test_") and callable(f)]
