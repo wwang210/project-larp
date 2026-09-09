@@ -332,6 +332,7 @@ class Harness:
 
                 # Get current state
                 state = self.state_reader.read()
+                self._observe_progress(state)
 
                 # Without watch mode, keep the historical every-6th-step frame
                 # throttle for an uncapped run. In watch mode the frame hook
@@ -356,6 +357,7 @@ class Harness:
                 # Execute based on mode
                 if self.config.agent_mode == "pure_rl":
                     # Pure RL: policy selects actions every step
+                    self._observe_progress(state)
                     self._execute_pure_rl_step(state)
                 else:
                     # Hierarchical mode (existing behavior)
@@ -363,6 +365,7 @@ class Harness:
                         self._get_next_task(state)
 
                     if self.current_task:
+                        self._observe_progress(state)
                         self._execute_task_step(state)
 
                 # Periodic training. train_step returns None when it has not
@@ -383,6 +386,7 @@ class Harness:
                         "total_steps": self.total_steps,
                         "epsilon": self.epsilon,
                         "checkpoint": self.current_checkpoint,
+                        "progress": self.metrics.progress.current,
                     })
 
                 # Decay epsilon
@@ -1949,9 +1953,28 @@ class Harness:
         self.emulator.save_state(path)
         print(f"  Saved state: {path}")
 
+    def _observe_progress(self, state):
+        """Observe existing state/cache only; never advance or navigate the game."""
+        from .progress import misty_readiness
+        planner = getattr(self, '_nav_planner', None)
+        region = planner._region((state.map_bank, state.map_num),
+                                 state.player_x, state.player_y) if planner else None
+        pending = getattr(self, '_counter_heal_pending', False)
+        task = getattr(self, 'current_task', None)
+        misty = task is not None and task.target == 'Misty'
+        activity = ('battle' if state.in_battle else
+                    'healing_trip' if misty and pending else
+                    'training' if misty and getattr(self, '_counter_training', False) else
+                    'gym_approach' if misty else 'navigation')
+        self.metrics.progress.observe(
+            self.total_steps, state, region,
+            misty_readiness(state, self.config.train_when_underleveled,
+                            pending, getattr(self, '_misty_losses', 0)), activity)
+
     def _finalize(self, success: bool):
         """Finalize the run."""
         state = self.state_reader.read()
+        self._observe_progress(state)
 
         # Update total steps in metrics (especially important for pure RL mode)
         self.metrics.run_metrics.total_steps = self.total_steps

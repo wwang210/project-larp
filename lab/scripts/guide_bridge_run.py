@@ -110,9 +110,7 @@ def _worker(config, steps, task_budget, seed, q):
     def read():
         s = orig_read()
         last_state["s"] = s
-        # Every map the run actually stood on, for the story-depth headline.
-        # Collected here rather than from checkpoints because the checkpoint
-        # ladder is not monotonic in progress (see config.STORY_ROUTE).
+        # Retain visited maps for historical diagnostics, not a success score.
         seen_maps.add(s.map_name)
         return s
 
@@ -120,15 +118,12 @@ def _worker(config, steps, task_budget, seed, q):
 
     h.run()
     s = last_state.get("s")
-    from tesserack.config import STORY_ROUTE, story_depth
-    depth, deepest = story_depth(seen_maps)
     q.put(("done", {
         "map": s.map_name if s else "?",
         "party": len(s.party) if s else 0,
         "badges": s.badge_count if s else 0,
         "steps": h.total_steps, "checkpoints": sorted(h._reached_checkpoints),
-        "story_depth": depth, "deepest": deepest,
-        "story_len": len(STORY_ROUTE),
+        "progress": h.metrics.progress.summary(),
     }))
 
 
@@ -187,17 +182,10 @@ def main():
     if hung:
         print(f"WALL-CLOCK CAP ({WALL_CAP/60:.0f} min) hit - killed the run.")
     if summary:
-        # HEADLINE: how far along the story the run actually got. Deliberately
-        # first and deliberately not reward - measured 2026-08-18, reward
-        # ranked a run that reached Pewter + Route 3 (147) far BELOW one that
-        # never left the Viridian area (513), because ~85% of it is tier-1
-        # movement tests that wandering maximises. See config.STORY_ROUTE.
-        depth = summary.get("story_depth", -1)
-        if depth >= 0:
-            print(f"STORY PROGRESS: {summary.get('deepest')} "
-                  f"({depth + 1}/{summary.get('story_len')} of the route)")
-        else:
-            print("STORY PROGRESS: none of the story route reached")
+        progress = summary.get('progress', {})
+        print(f"PROGRESS: {progress.get('current')}")
+        print(f"Region transitions: {progress.get('region_transitions')}; "
+              f"badges gained (bitmask): {progress.get('badges_gained')}")
         print(f"final: {summary['map']}  party={summary['party']}  "
               f"badges={summary['badges']}  steps={summary['steps']}")
         # Kept, but secondary and explicitly caveated: several of these are

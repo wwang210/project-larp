@@ -1,0 +1,562 @@
+{
+  "total_steps": 9916,
+  "success": true,
+  "task_steps_accounted": 9916,
+  "task_costs": [
+    {
+      "type": "battle",
+      "target": "Misty",
+      "success": true,
+      "steps": 5361
+    },
+    {
+      "type": "navigate",
+      "target": "Cerulean City",
+      "success": false,
+      "steps": 1800
+    },
+    {
+      "type": "navigate",
+      "target": "Route 3",
+      "success": false,
+      "steps": 600
+    },
+    {
+      "type": "navigate",
+      "target": "Route 4",
+      "success": true,
+      "steps": 453
+    },
+    {
+      "type": "navigate",
+      "target": "Route 4",
+      "success": false,
+      "steps": 450
+    },
+    {
+      "type": "navigate",
+      "target": "Viridian City",
+      "success": false,
+      "steps": 300
+    },
+    {
+      "type": "navigate",
+      "target": "Route 24",
+      "success": false,
+      "steps": 300
+    },
+    {
+      "type": "navigate",
+      "target": "Cerulean City",
+      "success": true,
+      "steps": 178
+    },
+    {
+      "type": "navigate",
+      "target": "Route 3",
+      "success": true,
+      "steps": 110
+    },
+    {
+      "type": "navigate",
+      "target": "Route 2",
+      "success": true,
+      "steps": 85
+    },
+    {
+      "type": "navigate",
+      "target": "Viridian City",
+      "success": true,
+      "steps": 65
+    },
+    {
+      "type": "navigate",
+      "target": "Viridian Forest",
+      "success": true,
+      "steps": 55
+    },
+    {
+      "type": "navigate",
+      "target": "Route 22",
+      "success": true,
+      "steps": 46
+    },
+    {
+      "type": "navigate",
+      "target": "Cerulean City Gym",
+      "success": true,
+      "steps": 37
+    },
+    {
+      "type": "navigate",
+      "target": "Mt. Moon 1F",
+      "success": true,
+      "steps": 27
+    },
+    {
+      "type": "navigate",
+      "target": "Route 1",
+      "success": true,
+      "steps": 26
+    },
+    {
+      "type": "navigate",
+      "target": "MT MOON 1F",
+      "success": true,
+      "steps": 23
+    }
+  ],
+  "exact_top_positions": [
+    [
+      [
+        "MT MOON B 2F",
+        13,
+        12
+      ],
+      535
+    ],
+    [
+      [
+        "ROUTE 4",
+        75,
+        12
+      ],
+      250
+    ],
+    [
+      [
+        "ROUTE 4",
+        75,
+        11
+      ],
+      155
+    ],
+    [
+      [
+        "ROUTE 4",
+        75,
+        13
+      ],
+      146
+    ],
+    [
+      [
+        "ROUTE 4",
+        76,
+        12
+      ],
+      144
+    ],
+    [
+      [
+        "ROUTE 4",
+        76,
+        11
+      ],
+      108
+    ],
+    [
+      [
+        "ROUTE 4",
+        76,
+        13
+      ],
+      90
+    ],
+    [
+      [
+        "ROUTE 4",
+        75,
+        14
+      ],
+      83
+    ]
+  ],
+  "sampled_hotspots": [
+    {
+      "map": "MT MOON B 2F",
+      "x": 13,
+      "y": 12,
+      "observations": 3
+    },
+    {
+      "map": "CERULEAN CITY",
+      "x": 2,
+      "y": 20,
+      "observations": 2
+    },
+    {
+      "map": "CERULEAN CITY",
+      "x": 19,
+      "y": 20,
+      "observations": 2
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 104,
+      "y": 12,
+      "observations": 2
+    },
+    {
+      "map": "PALLET TOWN PLAYERS HOUSE 1F",
+      "x": 2,
+      "y": 5,
+      "observations": 1
+    },
+    {
+      "map": "VIRIDIAN CITY",
+      "x": 18,
+      "y": 17,
+      "observations": 1
+    },
+    {
+      "map": "VIRIDIAN FOREST",
+      "x": 11,
+      "y": 27,
+      "observations": 1
+    },
+    {
+      "map": "PEWTER CITY POKEMON CENTER 2F",
+      "x": 12,
+      "y": 6,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 3",
+      "x": 71,
+      "y": 0,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON B 2F",
+      "x": 20,
+      "y": 30,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON B 2F",
+      "x": 29,
+      "y": 27,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON B 2F",
+      "x": 26,
+      "y": 31,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON B 1F",
+      "x": 42,
+      "y": 25,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON B 2F",
+      "x": 30,
+      "y": 9,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON 1F",
+      "x": 28,
+      "y": 9,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON B 2F",
+      "x": 12,
+      "y": 26,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON B 2F",
+      "x": 33,
+      "y": 17,
+      "observations": 1
+    },
+    {
+      "map": "PEWTER CITY MART",
+      "x": 4,
+      "y": 5,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 3",
+      "x": 66,
+      "y": 11,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON B 2F",
+      "x": 31,
+      "y": 16,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON B 2F",
+      "x": 37,
+      "y": 30,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON B 2F",
+      "x": 9,
+      "y": 23,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON B 2F",
+      "x": 14,
+      "y": 8,
+      "observations": 1
+    },
+    {
+      "map": "MT MOON B 2F",
+      "x": 13,
+      "y": 8,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 103,
+      "y": 12,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 75,
+      "y": 12,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 77,
+      "y": 17,
+      "observations": 1
+    },
+    {
+      "map": "CERULEAN CITY",
+      "x": 1,
+      "y": 20,
+      "observations": 1
+    },
+    {
+      "map": "CERULEAN CITY",
+      "x": 0,
+      "y": 22,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 88,
+      "y": 17,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 91,
+      "y": 17,
+      "observations": 1
+    },
+    {
+      "map": "CERULEAN CITY",
+      "x": 14,
+      "y": 21,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 85,
+      "y": 17,
+      "observations": 1
+    },
+    {
+      "map": "CERULEAN CITY",
+      "x": 12,
+      "y": 20,
+      "observations": 1
+    },
+    {
+      "map": "CERULEAN CITY",
+      "x": 20,
+      "y": 20,
+      "observations": 1
+    },
+    {
+      "map": "CERULEAN CITY POKEMON CENTER 1F",
+      "x": 7,
+      "y": 7,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 93,
+      "y": 17,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 75,
+      "y": 11,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 92,
+      "y": 13,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 94,
+      "y": 12,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 91,
+      "y": 15,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 76,
+      "y": 12,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 75,
+      "y": 14,
+      "observations": 1
+    },
+    {
+      "map": "ROUTE 4",
+      "x": 76,
+      "y": 11,
+      "observations": 1
+    },
+    {
+      "map": "CERULEAN CITY",
+      "x": 21,
+      "y": 20,
+      "observations": 1
+    }
+  ],
+  "sampled_map_changes": [
+    {
+      "step": 200,
+      "source": "PALLET TOWN PLAYERS HOUSE 1F",
+      "destination": "VIRIDIAN CITY"
+    },
+    {
+      "step": 400,
+      "source": "VIRIDIAN CITY",
+      "destination": "VIRIDIAN FOREST"
+    },
+    {
+      "step": 600,
+      "source": "VIRIDIAN FOREST",
+      "destination": "PEWTER CITY POKEMON CENTER 2F"
+    },
+    {
+      "step": 800,
+      "source": "PEWTER CITY POKEMON CENTER 2F",
+      "destination": "ROUTE 3"
+    },
+    {
+      "step": 1000,
+      "source": "ROUTE 3",
+      "destination": "MT MOON B 2F"
+    },
+    {
+      "step": 1600,
+      "source": "MT MOON B 2F",
+      "destination": "MT MOON B 1F"
+    },
+    {
+      "step": 1800,
+      "source": "MT MOON B 1F",
+      "destination": "MT MOON B 2F"
+    },
+    {
+      "step": 2000,
+      "source": "MT MOON B 2F",
+      "destination": "MT MOON 1F"
+    },
+    {
+      "step": 2200,
+      "source": "MT MOON 1F",
+      "destination": "MT MOON B 2F"
+    },
+    {
+      "step": 2600,
+      "source": "MT MOON B 2F",
+      "destination": "PEWTER CITY MART"
+    },
+    {
+      "step": 2800,
+      "source": "PEWTER CITY MART",
+      "destination": "ROUTE 3"
+    },
+    {
+      "step": 3000,
+      "source": "ROUTE 3",
+      "destination": "MT MOON B 2F"
+    },
+    {
+      "step": 4600,
+      "source": "MT MOON B 2F",
+      "destination": "ROUTE 4"
+    },
+    {
+      "step": 5200,
+      "source": "ROUTE 4",
+      "destination": "CERULEAN CITY"
+    },
+    {
+      "step": 6400,
+      "source": "CERULEAN CITY",
+      "destination": "ROUTE 4"
+    },
+    {
+      "step": 6800,
+      "source": "ROUTE 4",
+      "destination": "CERULEAN CITY"
+    },
+    {
+      "step": 7000,
+      "source": "CERULEAN CITY",
+      "destination": "ROUTE 4"
+    },
+    {
+      "step": 7200,
+      "source": "ROUTE 4",
+      "destination": "CERULEAN CITY"
+    },
+    {
+      "step": 7600,
+      "source": "CERULEAN CITY",
+      "destination": "CERULEAN CITY POKEMON CENTER 1F"
+    },
+    {
+      "step": 7800,
+      "source": "CERULEAN CITY POKEMON CENTER 1F",
+      "destination": "ROUTE 4"
+    },
+    {
+      "step": 9800,
+      "source": "ROUTE 4",
+      "destination": "CERULEAN CITY"
+    }
+  ],
+  "sample_count": 50,
+  "limitations": [
+    "Location samples are 200 steps apart; counts are observations, not steps.",
+    "Sampled map changes omit round trips between samples.",
+    "Task steps are exact but include movement, battles, dialogue and preparation.",
+    "Top positions are exact pre-action visits; unchanged position does not imply waste."
+  ],
+  "progress": null
+}

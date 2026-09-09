@@ -9,7 +9,7 @@ import time
 from collections import Counter
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from tesserack.config import ExperimentConfig, story_depth
+from tesserack.config import ExperimentConfig
 from tesserack.frontier import FrontierPlanner
 from tesserack.harness import Harness
 from PIL import Image
@@ -89,7 +89,7 @@ try:
                   source_sha256=source_hashes,
                   initial=dict(location=initial.location, badges=initial.badge_count,
                                party=[(p.species_name, p.level) for p in initial.party]),
-                  story_depth=story_depth(seen), final=s.location,
+                  progress=h.metrics.progress.summary(), final=s.location,
                   badges=s.badge_count, in_battle=s.in_battle,
                   party=[(p.species_name, p.level, p.current_hp, p.max_hp) for p in s.party],
                   moves=[p.moves for p in s.party],

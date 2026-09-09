@@ -1,0 +1,376 @@
+{
+  "seed": 42,
+  "steps": 40,
+  "cold_cache": true,
+  "success": false,
+  "target_checkpoint": 11,
+  "step_budget": 40,
+  "elapsed_seconds": 24.32,
+  "fixture": "data/firered_start_natural.state",
+  "fixture_sha256": "58ac20241a559563596bafeb926e333a1dd71688d2c2ad27a3eebe6b10703ae6",
+  "source_sha256": {
+    "tesserack/__init__.py": "fb396f35b1da93ec1806c2e719cde4f42dd00bc5523027de76865e6190f5261c",
+    "tesserack/battle.py": "1a215e36c8cb03a3c4f7ef2ddb39b713e2da56fd8efc4d0751767001c4b78295",
+    "tesserack/bundles.py": "2897fc1407a7eae34dbeedcee702fb475031d5cc8fac5685178e0c993ec9c988",
+    "tesserack/config.py": "15bebbfe1aa955fa06f376de953a18a5a201184015ab401c7414ccbd969f9ba0",
+    "tesserack/emulator.py": "429b5f13811bb6d9334e331fef6b266e7417cb9c91e11340a6bee8df3e830e0c",
+    "tesserack/frontier.py": "ef9db5b13c6b707a078c575b12ef0369c0ab84a2a8fd0f1fb89178a99e9a0c47",
+    "tesserack/harness.py": "ed5fba7e0def43bf5c000be5854617b6714799a18e3bd60888bc5cd7afc81cdb",
+    "tesserack/llm.py": "1144bde5f676829b38b07bbe57e4a11ba12033c77720ac6f3a6530523875ba15",
+    "tesserack/metrics.py": "385f50180820c92b78c616e8e915f25984124c5b9cbacb713b3382876062ea19",
+    "tesserack/policy.py": "1bf297f21ba6410d28d24eeacaffd5cb50dede6a5d4bbb15a8a73ba9150ed6db",
+    "tesserack/progress.py": "0fc69cd07bdf7bb648c7787f02b3fbb4b72e2ed894bc888e1111ff83cd044369",
+    "tesserack/server.py": "29d11e861e1daef98003e013d69aed8a1f82e629da1a109f88500f7105d06bb8",
+    "tesserack/state.py": "d462f8ce2c21a9c5dcb55e070302aa7ccf7062b69e38d3a05104f700de641c55",
+    "tesserack/tasks.py": "b8aab698b1671efa1f1bf2c5488397b96a23a4f641e5f4c7339789a7f46e7039",
+    "tesserack/unit_tests.py": "1ad8b2220fdca6d2c07c5052300e599a0229c746653017c3bd5ccd929b3d0dc4",
+    "tesserack/vectorized.py": "6ced91e8e1b327a369555170e961454c87b3965669be135052f77f39eedef933"
+  },
+  "initial": {
+    "location": "PALLET TOWN PLAYERS HOUSE 1F (2, 5)",
+    "badges": 1,
+    "party": [
+      [
+        "MANKEY",
+        12
+      ],
+      [
+        "CATERPIE",
+        4
+      ],
+      [
+        "CHARMANDER",
+        13
+      ],
+      [
+        "KAKUNA",
+        4
+      ],
+      [
+        "PIKACHU",
+        10
+      ]
+    ]
+  },
+  "progress": {
+    "current": {
+      "step": 40,
+      "location": {
+        "map": "ROUTE 1",
+        "bank": 3,
+        "number": 19,
+        "x": 8,
+        "y": 29,
+        "region": [
+          -5,
+          -7
+        ]
+      },
+      "confirmed_badges": 1,
+      "badge_count": 1,
+      "in_battle": false,
+      "gym_readiness": {
+        "leader": "Misty",
+        "ready": false,
+        "training_enabled": true,
+        "blockers": [
+          "underleveled",
+          "missing_counter_move",
+          "counter_not_leading"
+        ],
+        "counter": {
+          "slot": 4,
+          "species": "PIKACHU",
+          "level": 10,
+          "target_level": 26,
+          "hp": 30,
+          "max_hp": 30,
+          "water_counter_move": false,
+          "water_counter_pp": false
+        },
+        "gym_losses": 0
+      },
+      "activity": "navigation"
+    },
+    "initial_badges": 1,
+    "badges_gained": 0,
+    "region_transitions": 2,
+    "observed_steps": 40,
+    "unchanged_position_steps": 2,
+    "steps_by_activity": {
+      "navigation": 40
+    },
+    "steps_by_location": [
+      {
+        "map": "PALLET TOWN",
+        "bank": 3,
+        "number": 0,
+        "region": [
+          2,
+          -7
+        ],
+        "steps": 15
+      },
+      {
+        "map": "ROUTE 1",
+        "bank": 3,
+        "number": 19,
+        "region": [
+          -5,
+          -7
+        ],
+        "steps": 13
+      },
+      {
+        "map": "PALLET TOWN PLAYERS HOUSE 1F",
+        "bank": 4,
+        "number": 0,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 9
+      },
+      {
+        "map": "PALLET TOWN PLAYERS HOUSE 1F",
+        "bank": 4,
+        "number": 0,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "PALLET TOWN",
+        "bank": 3,
+        "number": 0,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 1",
+        "bank": 3,
+        "number": 19,
+        "region": null,
+        "steps": 1
+      }
+    ]
+  },
+  "final": "ROUTE 1 (8, 29)",
+  "badges": 1,
+  "in_battle": false,
+  "party": [
+    [
+      "MANKEY",
+      12,
+      31,
+      31
+    ],
+    [
+      "CATERPIE",
+      4,
+      17,
+      17
+    ],
+    [
+      "CHARMANDER",
+      13,
+      33,
+      33
+    ],
+    [
+      "KAKUNA",
+      4,
+      18,
+      18
+    ],
+    [
+      "PIKACHU",
+      10,
+      30,
+      30
+    ]
+  ],
+  "moves": [
+    [
+      [
+        10,
+        35
+      ],
+      [
+        43,
+        30
+      ],
+      [
+        67,
+        20
+      ],
+      [
+        2,
+        25
+      ]
+    ],
+    [
+      [
+        33,
+        35
+      ],
+      [
+        81,
+        40
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    [
+      [
+        10,
+        35
+      ],
+      [
+        45,
+        40
+      ],
+      [
+        52,
+        25
+      ],
+      [
+        232,
+        35
+      ]
+    ],
+    [
+      [
+        106,
+        30
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    [
+      [
+        84,
+        30
+      ],
+      [
+        45,
+        40
+      ],
+      [
+        39,
+        30
+      ],
+      [
+        86,
+        20
+      ]
+    ]
+  ],
+  "regions": [
+    [
+      3,
+      0,
+      [
+        2,
+        -7
+      ]
+    ],
+    [
+      3,
+      19,
+      [
+        -5,
+        -7
+      ]
+    ],
+    [
+      4,
+      0,
+      [
+        -7,
+        -7
+      ]
+    ]
+  ],
+  "top_positions": [
+    [
+      [
+        "PALLET TOWN PLAYERS HOUSE 1F",
+        3,
+        8
+      ],
+      3
+    ],
+    [
+      [
+        "ROUTE 1",
+        12,
+        39
+      ],
+      2
+    ],
+    [
+      [
+        "PALLET TOWN PLAYERS HOUSE 1F",
+        2,
+        5
+      ],
+      1
+    ],
+    [
+      [
+        "PALLET TOWN PLAYERS HOUSE 1F",
+        2,
+        6
+      ],
+      1
+    ],
+    [
+      [
+        "PALLET TOWN PLAYERS HOUSE 1F",
+        2,
+        7
+      ],
+      1
+    ],
+    [
+      [
+        "PALLET TOWN PLAYERS HOUSE 1F",
+        2,
+        8
+      ],
+      1
+    ],
+    [
+      [
+        "PALLET TOWN PLAYERS HOUSE 1F",
+        3,
+        7
+      ],
+      1
+    ],
+    [
+      [
+        "PALLET TOWN PLAYERS HOUSE 1F",
+        4,
+        7
+      ],
+      1
+    ]
+  ]
+}

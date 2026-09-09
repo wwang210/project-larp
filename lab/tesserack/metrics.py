@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, asdict
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+from .progress import ProgressTracker
 
 
 @dataclass
@@ -71,6 +72,7 @@ class RunMetrics:
     final_badges: int = 0
     final_party: list = field(default_factory=list)
     success: bool = False
+    progress: dict = field(default_factory=dict)
     # Reward totals for the whole run, so a summary alone says whether the
     # agent was being rewarded or punished on balance.
     total_reward: float = 0.0
@@ -104,6 +106,7 @@ class MetricsLogger:
         # Task and checkpoint logs
         self.task_log: list[TaskMetrics] = []
         self.checkpoint_log: list[CheckpointMetrics] = []
+        self.progress = ProgressTracker(self._append_to_log)
 
         # Reward accumulation for the current window
         self.reward_window_size = 250
@@ -262,6 +265,7 @@ class MetricsLogger:
         self.run_metrics.success = success
         self.run_metrics.final_badges = final_badges
         self.run_metrics.final_party = final_party
+        self.run_metrics.progress = self.progress.summary()
         self.run_metrics.maps_visited = sorted(self._all_maps)
 
         # First vs last quarter of the windowed means: the cheapest read on
@@ -284,6 +288,12 @@ class MetricsLogger:
         print(f"  Checkpoints: {self.run_metrics.checkpoints_reached} "
               f"{sorted(self.run_metrics.checkpoint_ids)}")
         print(f"  Steps: {self.run_metrics.total_steps}")
+        current = self.run_metrics.progress.get('current')
+        if current:
+            print(f"  Current location: {current['location']}")
+            print(f"  Confirmed badges: {current['badge_count']} "
+                  f"(gained bitmask: {self.run_metrics.progress['badges_gained']})")
+            print(f"  Misty readiness: {current['gym_readiness']}")
         print(f"  LLM calls: {self.run_metrics.total_llm_calls}")
         print(f"  Deaths: {self.run_metrics.total_deaths}")
         print(f"  Total reward: {self.run_metrics.total_reward:.2f} "
