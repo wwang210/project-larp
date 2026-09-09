@@ -1,0 +1,5581 @@
+{
+  "seed": 42,
+  "total_steps": 9916,
+  "success": true,
+  "elapsed_seconds": 886.64,
+  "progress": {
+    "current": {
+      "step": 9916,
+      "location": {
+        "map": "CERULEAN CITY GYM",
+        "bank": 7,
+        "number": 5,
+        "x": 9,
+        "y": 6,
+        "region": [
+          1,
+          3
+        ]
+      },
+      "confirmed_badges": 3,
+      "badge_count": 2,
+      "in_battle": false,
+      "gym_readiness": {
+        "leader": "Misty",
+        "ready": true,
+        "training_enabled": true,
+        "blockers": [],
+        "counter": {
+          "slot": 0,
+          "species": "PIKACHU",
+          "level": 26,
+          "target_level": 26,
+          "hp": 62,
+          "max_hp": 62,
+          "water_counter_move": true,
+          "water_counter_pp": true
+        },
+        "gym_losses": 0
+      },
+      "activity": "gym_approach"
+    },
+    "initial_badges": 1,
+    "badges_gained": 2,
+    "region_transitions": 153,
+    "observed_steps": 9916,
+    "unchanged_position_steps": 1777,
+    "steps_by_activity": {
+      "navigation": 4307,
+      "battle": 526,
+      "gym_approach": 92,
+      "training": 3032,
+      "healing_trip": 1959
+    },
+    "top_positions": [
+      {
+        "map": "MT MOON B 2F",
+        "x": 13,
+        "y": 12,
+        "steps": 533
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 75,
+        "y": 12,
+        "steps": 250
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 75,
+        "y": 11,
+        "steps": 155
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 75,
+        "y": 13,
+        "steps": 146
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 76,
+        "y": 12,
+        "steps": 144
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 76,
+        "y": 11,
+        "steps": 108
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 76,
+        "y": 13,
+        "steps": 90
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 75,
+        "y": 14,
+        "steps": 83
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 22,
+        "y": 20,
+        "steps": 78
+      },
+      {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "x": 7,
+        "y": 8,
+        "steps": 77
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 76,
+        "y": 17,
+        "steps": 76
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 75,
+        "y": 16,
+        "steps": 76
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 76,
+        "y": 16,
+        "steps": 75
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 75,
+        "y": 17,
+        "steps": 71
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 78,
+        "y": 17,
+        "steps": 70
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 77,
+        "y": 17,
+        "steps": 58
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 82,
+        "y": 17,
+        "steps": 57
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 76,
+        "y": 14,
+        "steps": 57
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 83,
+        "y": 17,
+        "steps": 56
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 85,
+        "y": 17,
+        "steps": 54
+      }
+    ],
+    "steps_by_location": [
+      {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "region": [
+          30,
+          8
+        ],
+        "steps": 3705
+      },
+      {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "region": [
+          2,
+          8
+        ],
+        "steps": 1944
+      },
+      {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "region": [
+          -7,
+          20
+        ],
+        "steps": 1400
+      },
+      {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "region": [
+          15,
+          27
+        ],
+        "steps": 673
+      },
+      {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "region": [
+          2,
+          2
+        ],
+        "steps": 389
+      },
+      {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 284
+      },
+      {
+        "map": "ROUTE 3",
+        "bank": 3,
+        "number": 21,
+        "region": [
+          -7,
+          10
+        ],
+        "steps": 235
+      },
+      {
+        "map": "VIRIDIAN FOREST",
+        "bank": 1,
+        "number": 0,
+        "region": [
+          3,
+          13
+        ],
+        "steps": 148
+      },
+      {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "region": [
+          4,
+          2
+        ],
+        "steps": 147
+      },
+      {
+        "map": "VIRIDIAN CITY",
+        "bank": 3,
+        "number": 1,
+        "region": [
+          -7,
+          24
+        ],
+        "steps": 129
+      },
+      {
+        "map": "PEWTER CITY POKEMON CENTER 2F",
+        "bank": 6,
+        "number": 6,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 123
+      },
+      {
+        "map": "PEWTER CITY HOUSE 2",
+        "bank": 6,
+        "number": 7,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 108
+      },
+      {
+        "map": "CERULEAN CITY GYM",
+        "bank": 7,
+        "number": 5,
+        "region": [
+          1,
+          3
+        ],
+        "steps": 90
+      },
+      {
+        "map": "PEWTER CITY MART",
+        "bank": 6,
+        "number": 3,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 80
+      },
+      {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "region": [
+          2,
+          3
+        ],
+        "steps": 76
+      },
+      {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "region": [
+          24,
+          36
+        ],
+        "steps": 67
+      },
+      {
+        "map": "ROUTE 1",
+        "bank": 3,
+        "number": 19,
+        "region": [
+          -5,
+          -7
+        ],
+        "steps": 64
+      },
+      {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "region": [
+          3,
+          5
+        ],
+        "steps": 49
+      },
+      {
+        "map": "ROUTE 2",
+        "bank": 3,
+        "number": 20,
+        "region": [
+          -4,
+          85
+        ],
+        "steps": 44
+      },
+      {
+        "map": "PEWTER CITY POKEMON CENTER 1F",
+        "bank": 6,
+        "number": 5,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 41
+      },
+      {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "region": [
+          16,
+          4
+        ],
+        "steps": 22
+      },
+      {
+        "map": "ROUTE 2",
+        "bank": 3,
+        "number": 20,
+        "region": [
+          -6,
+          -7
+        ],
+        "steps": 20
+      },
+      {
+        "map": "PALLET TOWN",
+        "bank": 3,
+        "number": 0,
+        "region": [
+          2,
+          -7
+        ],
+        "steps": 15
+      },
+      {
+        "map": "PALLET TOWN PLAYERS HOUSE 1F",
+        "bank": 4,
+        "number": 0,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 9
+      },
+      {
+        "map": "ROUTE 2 VIRIDIAN FOREST SOUTH ENTRANCE",
+        "bank": 15,
+        "number": 0,
+        "region": [
+          1,
+          3
+        ],
+        "steps": 9
+      },
+      {
+        "map": "ROUTE 2 VIRIDIAN FOREST NORTH ENTRANCE",
+        "bank": 15,
+        "number": 3,
+        "region": [
+          1,
+          3
+        ],
+        "steps": 9
+      },
+      {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "region": [
+          36,
+          5
+        ],
+        "steps": 9
+      },
+      {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "region": null,
+        "steps": 4
+      },
+      {
+        "map": "CERULEAN CITY GYM",
+        "bank": 7,
+        "number": 5,
+        "region": null,
+        "steps": 2
+      },
+      {
+        "map": "PALLET TOWN PLAYERS HOUSE 1F",
+        "bank": 4,
+        "number": 0,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "PALLET TOWN",
+        "bank": 3,
+        "number": 0,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 1",
+        "bank": 3,
+        "number": 19,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "VIRIDIAN CITY",
+        "bank": 3,
+        "number": 1,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 22",
+        "bank": 3,
+        "number": 41,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 2",
+        "bank": 3,
+        "number": 20,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 2 VIRIDIAN FOREST SOUTH ENTRANCE",
+        "bank": 15,
+        "number": 0,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "VIRIDIAN FOREST",
+        "bank": 1,
+        "number": 0,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 2 VIRIDIAN FOREST NORTH ENTRANCE",
+        "bank": 15,
+        "number": 3,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "PEWTER CITY POKEMON CENTER 1F",
+        "bank": 6,
+        "number": 5,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "PEWTER CITY POKEMON CENTER 2F",
+        "bank": 6,
+        "number": 6,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 3",
+        "bank": 3,
+        "number": 21,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "PEWTER CITY HOUSE 2",
+        "bank": 6,
+        "number": 7,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "PEWTER CITY MART",
+        "bank": 6,
+        "number": 3,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "PEWTER CITY HOUSE 1",
+        "bank": 6,
+        "number": 4,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "region": null,
+        "steps": 1
+      }
+    ]
+  },
+  "fossil_hotspot_steps": {
+    "outside_battle": 501,
+    "battle": 32
+  },
+  "center_excursions": {
+    "completed": [
+      {
+        "departure_step": 4692,
+        "center_entries": [
+          4718
+        ],
+        "center_steps": 10,
+        "return_step": 4753,
+        "steps": 61,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 12,
+            "target_level": 26,
+            "hp": 20,
+            "max_hp": 34,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 4854,
+        "center_entries": [
+          4880
+        ],
+        "center_steps": 11,
+        "return_step": 4918,
+        "steps": 64,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 12,
+            "target_level": 26,
+            "hp": 17,
+            "max_hp": 34,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 5036,
+        "center_entries": [
+          5062
+        ],
+        "center_steps": 11,
+        "return_step": 5098,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 13,
+            "target_level": 26,
+            "hp": 18,
+            "max_hp": 36,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 5196,
+        "center_entries": [
+          5222
+        ],
+        "center_steps": 11,
+        "return_step": 5258,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 13,
+            "target_level": 26,
+            "hp": 19,
+            "max_hp": 36,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 5397,
+        "center_entries": [
+          5423
+        ],
+        "center_steps": 11,
+        "return_step": 5460,
+        "steps": 63,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 14,
+            "target_level": 26,
+            "hp": 25,
+            "max_hp": 38,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 5558,
+        "center_entries": [
+          5584
+        ],
+        "center_steps": 11,
+        "return_step": 5621,
+        "steps": 63,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 14,
+            "target_level": 26,
+            "hp": 21,
+            "max_hp": 38,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 5779,
+        "center_entries": [
+          5805
+        ],
+        "center_steps": 11,
+        "return_step": 5841,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 15,
+            "target_level": 26,
+            "hp": 24,
+            "max_hp": 40,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 6000,
+        "center_entries": [
+          6026
+        ],
+        "center_steps": 11,
+        "return_step": 6062,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 16,
+            "target_level": 26,
+            "hp": 24,
+            "max_hp": 42,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 6141,
+        "center_entries": [
+          6167
+        ],
+        "center_steps": 11,
+        "return_step": 6203,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 16,
+            "target_level": 26,
+            "hp": 19,
+            "max_hp": 42,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 6313,
+        "center_entries": [
+          6339
+        ],
+        "center_steps": 11,
+        "return_step": 6375,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 17,
+            "target_level": 26,
+            "hp": 28,
+            "max_hp": 44,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 6516,
+        "center_entries": [
+          6542
+        ],
+        "center_steps": 11,
+        "return_step": 6578,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 17,
+            "target_level": 26,
+            "hp": 24,
+            "max_hp": 44,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 6752,
+        "center_entries": [
+          6778
+        ],
+        "center_steps": 11,
+        "return_step": 6815,
+        "steps": 63,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 18,
+            "target_level": 26,
+            "hp": 30,
+            "max_hp": 46,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 7028,
+        "center_entries": [
+          7054
+        ],
+        "center_steps": 11,
+        "return_step": 7090,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 19,
+            "target_level": 26,
+            "hp": 31,
+            "max_hp": 48,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 7186,
+        "center_entries": [
+          7214
+        ],
+        "center_steps": 11,
+        "return_step": 7250,
+        "steps": 64,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 20,
+            "target_level": 26,
+            "hp": 34,
+            "max_hp": 50,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 7359,
+        "center_entries": [
+          7385
+        ],
+        "center_steps": 11,
+        "return_step": 7422,
+        "steps": 63,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 20,
+            "target_level": 26,
+            "hp": 33,
+            "max_hp": 50,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 7565,
+        "center_entries": [
+          7591
+        ],
+        "center_steps": 11,
+        "return_step": 7627,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 20,
+            "target_level": 26,
+            "hp": 33,
+            "max_hp": 50,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 7733,
+        "center_entries": [
+          7759
+        ],
+        "center_steps": 11,
+        "return_step": 7796,
+        "steps": 63,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 21,
+            "target_level": 26,
+            "hp": 36,
+            "max_hp": 52,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 7916,
+        "center_entries": [
+          7944
+        ],
+        "center_steps": 11,
+        "return_step": 7980,
+        "steps": 64,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 21,
+            "target_level": 26,
+            "hp": 36,
+            "max_hp": 52,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 8073,
+        "center_entries": [
+          8099
+        ],
+        "center_steps": 11,
+        "return_step": 8135,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 21,
+            "target_level": 26,
+            "hp": 36,
+            "max_hp": 52,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 8417,
+        "center_entries": [
+          8443
+        ],
+        "center_steps": 11,
+        "return_step": 8479,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 23,
+            "target_level": 26,
+            "hp": 36,
+            "max_hp": 56,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 8614,
+        "center_entries": [
+          8640
+        ],
+        "center_steps": 11,
+        "return_step": 8676,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 23,
+            "target_level": 26,
+            "hp": 34,
+            "max_hp": 56,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 8820,
+        "center_entries": [
+          8846
+        ],
+        "center_steps": 11,
+        "return_step": 8882,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 23,
+            "target_level": 26,
+            "hp": 27,
+            "max_hp": 56,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 9004,
+        "center_entries": [
+          9030
+        ],
+        "center_steps": 11,
+        "return_step": 9066,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 24,
+            "target_level": 26,
+            "hp": 31,
+            "max_hp": 58,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 9278,
+        "center_entries": [
+          9304
+        ],
+        "center_steps": 11,
+        "return_step": 9340,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 24,
+            "target_level": 26,
+            "hp": 38,
+            "max_hp": 58,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      },
+      {
+        "departure_step": 9448,
+        "center_entries": [
+          9474
+        ],
+        "center_steps": 11,
+        "return_step": 9510,
+        "steps": 62,
+        "departure_readiness": {
+          "leader": "Misty",
+          "ready": false,
+          "training_enabled": true,
+          "blockers": [
+            "underleveled",
+            "missing_counter_move",
+            "healing_needed"
+          ],
+          "counter": {
+            "slot": 0,
+            "species": "PIKACHU",
+            "level": 25,
+            "target_level": 26,
+            "hp": 38,
+            "max_hp": 60,
+            "water_counter_move": false,
+            "water_counter_pp": false
+          },
+          "gym_losses": 0
+        }
+      }
+    ],
+    "unfinished": {
+      "departure_step": 9775,
+      "center_entries": [
+        9803
+      ],
+      "center_steps": 11,
+      "observed_until_step": 9916,
+      "observed_steps": 141
+    },
+    "complete_trip_steps": 1560
+  },
+  "longest_position_spans": [
+    {
+      "key": [
+        1,
+        3,
+        13,
+        12
+      ],
+      "location": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 13,
+        "y": 12,
+        "region": [
+          2,
+          8
+        ]
+      },
+      "start_step": 3371,
+      "end_step": 3891,
+      "steps": 520
+    },
+    {
+      "key": [
+        1,
+        3,
+        18,
+        31
+      ],
+      "location": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 18,
+        "y": 31,
+        "region": [
+          15,
+          27
+        ]
+      },
+      "start_step": 904,
+      "end_step": 939,
+      "steps": 35
+    },
+    {
+      "key": [
+        7,
+        5,
+        9,
+        6
+      ],
+      "location": {
+        "map": "CERULEAN CITY GYM",
+        "bank": 7,
+        "number": 5,
+        "x": 9,
+        "y": 6,
+        "region": [
+          1,
+          3
+        ]
+      },
+      "start_step": 9896,
+      "end_step": 9916,
+      "steps": 20
+    },
+    {
+      "key": [
+        1,
+        1,
+        17,
+        17
+      ],
+      "location": {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "x": 17,
+        "y": 17,
+        "region": [
+          2,
+          2
+        ]
+      },
+      "start_step": 2020,
+      "end_step": 2033,
+      "steps": 13
+    },
+    {
+      "key": [
+        3,
+        22,
+        76,
+        17
+      ],
+      "location": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 76,
+        "y": 17,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "start_step": 5883,
+      "end_step": 5896,
+      "steps": 13
+    },
+    {
+      "key": [
+        3,
+        21,
+        17,
+        5
+      ],
+      "location": {
+        "map": "ROUTE 3",
+        "bank": 3,
+        "number": 21,
+        "x": 17,
+        "y": 5,
+        "region": [
+          -7,
+          10
+        ]
+      },
+      "start_step": 693,
+      "end_step": 705,
+      "steps": 12
+    },
+    {
+      "key": [
+        3,
+        22,
+        77,
+        14
+      ],
+      "location": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 77,
+        "y": 14,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "start_step": 6438,
+      "end_step": 6450,
+      "steps": 12
+    },
+    {
+      "key": [
+        1,
+        3,
+        37,
+        19
+      ],
+      "location": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 37,
+        "y": 19,
+        "region": [
+          2,
+          8
+        ]
+      },
+      "start_step": 2410,
+      "end_step": 2421,
+      "steps": 11
+    },
+    {
+      "key": [
+        1,
+        3,
+        13,
+        8
+      ],
+      "location": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 13,
+        "y": 8,
+        "region": [
+          2,
+          8
+        ]
+      },
+      "start_step": 4398,
+      "end_step": 4408,
+      "steps": 10
+    },
+    {
+      "key": [
+        7,
+        5,
+        4,
+        10
+      ],
+      "location": {
+        "map": "CERULEAN CITY GYM",
+        "bank": 7,
+        "number": 5,
+        "x": 4,
+        "y": 10,
+        "region": [
+          1,
+          3
+        ]
+      },
+      "start_step": 9859,
+      "end_step": 9868,
+      "steps": 9
+    },
+    {
+      "key": [
+        1,
+        1,
+        20,
+        28
+      ],
+      "location": {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "x": 20,
+        "y": 28,
+        "region": [
+          2,
+          2
+        ]
+      },
+      "start_step": 1914,
+      "end_step": 1921,
+      "steps": 7
+    },
+    {
+      "key": [
+        3,
+        22,
+        75,
+        11
+      ],
+      "location": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 75,
+        "y": 11,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "start_step": 4985,
+      "end_step": 4992,
+      "steps": 7
+    },
+    {
+      "key": [
+        3,
+        22,
+        78,
+        17
+      ],
+      "location": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 78,
+        "y": 17,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "start_step": 5655,
+      "end_step": 5662,
+      "steps": 7
+    },
+    {
+      "key": [
+        3,
+        22,
+        75,
+        11
+      ],
+      "location": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 75,
+        "y": 11,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "start_step": 6635,
+      "end_step": 6642,
+      "steps": 7
+    },
+    {
+      "key": [
+        3,
+        22,
+        76,
+        16
+      ],
+      "location": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 76,
+        "y": 16,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "start_step": 7307,
+      "end_step": 7314,
+      "steps": 7
+    },
+    {
+      "key": [
+        3,
+        21,
+        14,
+        6
+      ],
+      "location": {
+        "map": "ROUTE 3",
+        "bank": 3,
+        "number": 21,
+        "x": 14,
+        "y": 6,
+        "region": [
+          -7,
+          10
+        ]
+      },
+      "start_step": 681,
+      "end_step": 687,
+      "steps": 6
+    },
+    {
+      "key": [
+        3,
+        21,
+        25,
+        5
+      ],
+      "location": {
+        "map": "ROUTE 3",
+        "bank": 3,
+        "number": 21,
+        "x": 25,
+        "y": 5,
+        "region": [
+          -7,
+          10
+        ]
+      },
+      "start_step": 714,
+      "end_step": 720,
+      "steps": 6
+    },
+    {
+      "key": [
+        3,
+        21,
+        40,
+        9
+      ],
+      "location": {
+        "map": "ROUTE 3",
+        "bank": 3,
+        "number": 21,
+        "x": 40,
+        "y": 9,
+        "region": [
+          -7,
+          10
+        ]
+      },
+      "start_step": 742,
+      "end_step": 748,
+      "steps": 6
+    },
+    {
+      "key": [
+        1,
+        3,
+        41,
+        13
+      ],
+      "location": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 41,
+        "y": 13,
+        "region": [
+          2,
+          8
+        ]
+      },
+      "start_step": 1701,
+      "end_step": 1707,
+      "steps": 6
+    },
+    {
+      "key": [
+        1,
+        3,
+        35,
+        11
+      ],
+      "location": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 35,
+        "y": 11,
+        "region": [
+          2,
+          8
+        ]
+      },
+      "start_step": 1747,
+      "end_step": 1753,
+      "steps": 6
+    }
+  ],
+  "transitions": [
+    {
+      "step": 10,
+      "source": {
+        "map": "PALLET TOWN PLAYERS HOUSE 1F",
+        "bank": 4,
+        "number": 0,
+        "x": 4,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "PALLET TOWN",
+        "bank": 3,
+        "number": 0,
+        "x": 6,
+        "y": 7,
+        "region": null
+      }
+    },
+    {
+      "step": 26,
+      "source": {
+        "map": "PALLET TOWN",
+        "bank": 3,
+        "number": 0,
+        "x": 12,
+        "y": 0,
+        "region": [
+          2,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 1",
+        "bank": 3,
+        "number": 19,
+        "x": 12,
+        "y": 39,
+        "region": null
+      }
+    },
+    {
+      "step": 91,
+      "source": {
+        "map": "ROUTE 1",
+        "bank": 3,
+        "number": 19,
+        "x": 13,
+        "y": 0,
+        "region": [
+          -5,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "VIRIDIAN CITY",
+        "bank": 3,
+        "number": 1,
+        "x": 25,
+        "y": 39,
+        "region": null
+      }
+    },
+    {
+      "step": 137,
+      "source": {
+        "map": "VIRIDIAN CITY",
+        "bank": 3,
+        "number": 1,
+        "x": 0,
+        "y": 19,
+        "region": [
+          -7,
+          24
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 22",
+        "bank": 3,
+        "number": 41,
+        "x": 47,
+        "y": 9,
+        "region": null
+      }
+    },
+    {
+      "step": 138,
+      "source": {
+        "map": "ROUTE 22",
+        "bank": 3,
+        "number": 41,
+        "x": 47,
+        "y": 9,
+        "region": null
+      },
+      "destination": {
+        "map": "VIRIDIAN CITY",
+        "bank": 3,
+        "number": 1,
+        "x": 0,
+        "y": 19,
+        "region": [
+          -7,
+          24
+        ]
+      }
+    },
+    {
+      "step": 222,
+      "source": {
+        "map": "VIRIDIAN CITY",
+        "bank": 3,
+        "number": 1,
+        "x": 20,
+        "y": 0,
+        "region": [
+          -7,
+          24
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 2",
+        "bank": 3,
+        "number": 20,
+        "x": 8,
+        "y": 79,
+        "region": null
+      }
+    },
+    {
+      "step": 267,
+      "source": {
+        "map": "ROUTE 2",
+        "bank": 3,
+        "number": 20,
+        "x": 6,
+        "y": 51,
+        "region": [
+          -4,
+          85
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 2 VIRIDIAN FOREST SOUTH ENTRANCE",
+        "bank": 15,
+        "number": 0,
+        "x": 7,
+        "y": 10,
+        "region": null
+      }
+    },
+    {
+      "step": 277,
+      "source": {
+        "map": "ROUTE 2 VIRIDIAN FOREST SOUTH ENTRANCE",
+        "bank": 15,
+        "number": 0,
+        "x": 7,
+        "y": 1,
+        "region": [
+          1,
+          3
+        ]
+      },
+      "destination": {
+        "map": "VIRIDIAN FOREST",
+        "bank": 1,
+        "number": 0,
+        "x": 29,
+        "y": 62,
+        "region": null
+      }
+    },
+    {
+      "step": 426,
+      "source": {
+        "map": "VIRIDIAN FOREST",
+        "bank": 1,
+        "number": 0,
+        "x": 5,
+        "y": 9,
+        "region": [
+          3,
+          13
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 2 VIRIDIAN FOREST NORTH ENTRANCE",
+        "bank": 15,
+        "number": 3,
+        "x": 7,
+        "y": 10,
+        "region": null
+      }
+    },
+    {
+      "step": 436,
+      "source": {
+        "map": "ROUTE 2 VIRIDIAN FOREST NORTH ENTRANCE",
+        "bank": 15,
+        "number": 3,
+        "x": 7,
+        "y": 1,
+        "region": [
+          1,
+          3
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 2",
+        "bank": 3,
+        "number": 20,
+        "x": 5,
+        "y": 13,
+        "region": [
+          -6,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 456,
+      "source": {
+        "map": "ROUTE 2",
+        "bank": 3,
+        "number": 20,
+        "x": 8,
+        "y": 0,
+        "region": [
+          -6,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "x": 20,
+        "y": 39,
+        "region": null
+      }
+    },
+    {
+      "step": 474,
+      "source": {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "x": 17,
+        "y": 25,
+        "region": [
+          4,
+          2
+        ]
+      },
+      "destination": {
+        "map": "PEWTER CITY POKEMON CENTER 1F",
+        "bank": 6,
+        "number": 5,
+        "x": 7,
+        "y": 8,
+        "region": null
+      }
+    },
+    {
+      "step": 488,
+      "source": {
+        "map": "PEWTER CITY POKEMON CENTER 1F",
+        "bank": 6,
+        "number": 5,
+        "x": 1,
+        "y": 6,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "PEWTER CITY POKEMON CENTER 2F",
+        "bank": 6,
+        "number": 6,
+        "x": 1,
+        "y": 6,
+        "region": null
+      }
+    },
+    {
+      "step": 612,
+      "source": {
+        "map": "PEWTER CITY POKEMON CENTER 2F",
+        "bank": 6,
+        "number": 6,
+        "x": 1,
+        "y": 6,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "PEWTER CITY POKEMON CENTER 1F",
+        "bank": 6,
+        "number": 5,
+        "x": 1,
+        "y": 6,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 624,
+      "source": {
+        "map": "PEWTER CITY POKEMON CENTER 1F",
+        "bank": 6,
+        "number": 5,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "x": 17,
+        "y": 25,
+        "region": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "step": 661,
+      "source": {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "x": 47,
+        "y": 22,
+        "region": [
+          4,
+          2
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 3",
+        "bank": 3,
+        "number": 21,
+        "x": 0,
+        "y": 12,
+        "region": null
+      }
+    },
+    {
+      "step": 801,
+      "source": {
+        "map": "ROUTE 3",
+        "bank": 3,
+        "number": 21,
+        "x": 71,
+        "y": 0,
+        "region": [
+          -7,
+          10
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 11,
+        "y": 19,
+        "region": null
+      }
+    },
+    {
+      "step": 824,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 19,
+        "y": 5,
+        "region": [
+          3,
+          5
+        ]
+      },
+      "destination": {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "x": 18,
+        "y": 37,
+        "region": null
+      }
+    },
+    {
+      "step": 864,
+      "source": {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "x": 31,
+        "y": 16,
+        "region": [
+          2,
+          2
+        ]
+      },
+      "destination": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 43,
+        "y": 21,
+        "region": null
+      }
+    },
+    {
+      "step": 898,
+      "source": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 26,
+        "y": 36,
+        "region": [
+          24,
+          36
+        ]
+      },
+      "destination": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 17,
+        "y": 31,
+        "region": null
+      }
+    },
+    {
+      "step": 1572,
+      "source": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 17,
+        "y": 31,
+        "region": [
+          15,
+          27
+        ]
+      },
+      "destination": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 26,
+        "y": 36,
+        "region": [
+          24,
+          36
+        ]
+      }
+    },
+    {
+      "step": 1606,
+      "source": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 43,
+        "y": 21,
+        "region": [
+          24,
+          36
+        ]
+      },
+      "destination": {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "x": 31,
+        "y": 16,
+        "region": [
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "step": 1649,
+      "source": {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "x": 19,
+        "y": 14,
+        "region": [
+          2,
+          2
+        ]
+      },
+      "destination": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 25,
+        "y": 4,
+        "region": [
+          16,
+          4
+        ]
+      }
+    },
+    {
+      "step": 1660,
+      "source": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 17,
+        "y": 5,
+        "region": [
+          16,
+          4
+        ]
+      },
+      "destination": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 31,
+        "y": 11,
+        "region": [
+          2,
+          8
+        ]
+      }
+    },
+    {
+      "step": 1843,
+      "source": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 31,
+        "y": 11,
+        "region": [
+          2,
+          8
+        ]
+      },
+      "destination": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 17,
+        "y": 5,
+        "region": [
+          16,
+          4
+        ]
+      }
+    },
+    {
+      "step": 1854,
+      "source": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 25,
+        "y": 4,
+        "region": [
+          16,
+          4
+        ]
+      },
+      "destination": {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "x": 19,
+        "y": 14,
+        "region": [
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "step": 1941,
+      "source": {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "x": 18,
+        "y": 37,
+        "region": [
+          2,
+          2
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 19,
+        "y": 5,
+        "region": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "step": 1945,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 19,
+        "y": 5,
+        "region": [
+          3,
+          5
+        ]
+      },
+      "destination": {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "x": 18,
+        "y": 37,
+        "region": [
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "step": 2058,
+      "source": {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "x": 5,
+        "y": 6,
+        "region": [
+          2,
+          2
+        ]
+      },
+      "destination": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 3,
+        "y": 3,
+        "region": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "step": 2096,
+      "source": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 22,
+        "y": 18,
+        "region": [
+          2,
+          3
+        ]
+      },
+      "destination": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 25,
+        "y": 21,
+        "region": [
+          2,
+          8
+        ]
+      }
+    },
+    {
+      "step": 2421,
+      "source": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 37,
+        "y": 19,
+        "region": [
+          2,
+          8
+        ]
+      },
+      "destination": {
+        "map": "PEWTER CITY POKEMON CENTER 1F",
+        "bank": 6,
+        "number": 5,
+        "x": 7,
+        "y": 4,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 2437,
+      "source": {
+        "map": "PEWTER CITY POKEMON CENTER 1F",
+        "bank": 6,
+        "number": 5,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "x": 17,
+        "y": 25,
+        "region": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "step": 2454,
+      "source": {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "x": 9,
+        "y": 30,
+        "region": [
+          4,
+          2
+        ]
+      },
+      "destination": {
+        "map": "PEWTER CITY HOUSE 2",
+        "bank": 6,
+        "number": 7,
+        "x": 4,
+        "y": 7,
+        "region": null
+      }
+    },
+    {
+      "step": 2563,
+      "source": {
+        "map": "PEWTER CITY HOUSE 2",
+        "bank": 6,
+        "number": 7,
+        "x": 4,
+        "y": 7,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "x": 9,
+        "y": 30,
+        "region": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "step": 2598,
+      "source": {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "x": 28,
+        "y": 18,
+        "region": [
+          4,
+          2
+        ]
+      },
+      "destination": {
+        "map": "PEWTER CITY MART",
+        "bank": 6,
+        "number": 3,
+        "x": 4,
+        "y": 7,
+        "region": null
+      }
+    },
+    {
+      "step": 2679,
+      "source": {
+        "map": "PEWTER CITY MART",
+        "bank": 6,
+        "number": 3,
+        "x": 4,
+        "y": 7,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "x": 28,
+        "y": 18,
+        "region": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "step": 2695,
+      "source": {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "x": 33,
+        "y": 11,
+        "region": [
+          4,
+          2
+        ]
+      },
+      "destination": {
+        "map": "PEWTER CITY HOUSE 1",
+        "bank": 6,
+        "number": 4,
+        "x": 4,
+        "y": 7,
+        "region": null
+      }
+    },
+    {
+      "step": 2696,
+      "source": {
+        "map": "PEWTER CITY HOUSE 1",
+        "bank": 6,
+        "number": 4,
+        "x": 4,
+        "y": 7,
+        "region": null
+      },
+      "destination": {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "x": 33,
+        "y": 11,
+        "region": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "step": 2721,
+      "source": {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "x": 47,
+        "y": 20,
+        "region": [
+          4,
+          2
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 3",
+        "bank": 3,
+        "number": 21,
+        "x": 0,
+        "y": 10,
+        "region": [
+          -7,
+          10
+        ]
+      }
+    },
+    {
+      "step": 2817,
+      "source": {
+        "map": "ROUTE 3",
+        "bank": 3,
+        "number": 21,
+        "x": 71,
+        "y": 0,
+        "region": [
+          -7,
+          10
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 11,
+        "y": 19,
+        "region": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "step": 2840,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 19,
+        "y": 5,
+        "region": [
+          3,
+          5
+        ]
+      },
+      "destination": {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "x": 18,
+        "y": 37,
+        "region": [
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "step": 2950,
+      "source": {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "x": 5,
+        "y": 6,
+        "region": [
+          2,
+          2
+        ]
+      },
+      "destination": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 3,
+        "y": 3,
+        "region": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "step": 2988,
+      "source": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 22,
+        "y": 18,
+        "region": [
+          2,
+          3
+        ]
+      },
+      "destination": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 25,
+        "y": 21,
+        "region": [
+          2,
+          8
+        ]
+      }
+    },
+    {
+      "step": 4424,
+      "source": {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "x": 5,
+        "y": 10,
+        "region": [
+          2,
+          8
+        ]
+      },
+      "destination": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 39,
+        "y": 4,
+        "region": [
+          36,
+          5
+        ]
+      }
+    },
+    {
+      "step": 4433,
+      "source": {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "x": 45,
+        "y": 4,
+        "region": [
+          36,
+          5
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 32,
+        "y": 5,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 4518,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": null
+      }
+    },
+    {
+      "step": 4555,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 31,
+        "y": 21,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY GYM",
+        "bank": 7,
+        "number": 5,
+        "x": 8,
+        "y": 18,
+        "region": null
+      }
+    },
+    {
+      "step": 4560,
+      "source": {
+        "map": "CERULEAN CITY GYM",
+        "bank": 7,
+        "number": 5,
+        "x": 8,
+        "y": 18,
+        "region": [
+          1,
+          3
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 31,
+        "y": 21,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 4595,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 21,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 11,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 4692,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 4718,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": null
+      }
+    },
+    {
+      "step": 4728,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 4753,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 4854,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 4880,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 4891,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 4918,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 5036,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 5062,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 5073,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 5098,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 5196,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 5222,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 5233,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 5258,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 5397,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 5423,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 5434,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 5460,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 21,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 11,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 5558,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 5584,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 5595,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 5621,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 21,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 11,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 5779,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 5805,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 5816,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 5841,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 6000,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 6026,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 6037,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 6062,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 6141,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 6167,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 6178,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 6203,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 6313,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 6339,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 6350,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 6375,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 6516,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 6542,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 6553,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 6578,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 6752,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 6778,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 6789,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 6815,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 21,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 11,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 7028,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 7054,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 7065,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 7090,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 7186,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 7214,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 7225,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 7250,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 7359,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 7385,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 7396,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 7422,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 21,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 11,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 7565,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 7591,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 7602,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 7627,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 7733,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 7759,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 7770,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 7796,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 21,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 11,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 7916,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 7944,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 7955,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 7980,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 8073,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 8099,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 8110,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 8135,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 8417,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 8443,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 8454,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 8479,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 8614,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 8640,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 8651,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 8676,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 8820,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 8846,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 8857,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 8882,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 9004,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 9030,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 9041,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 9066,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 9278,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 9304,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 9315,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 9340,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 9448,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 9474,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 9485,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 9510,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 20,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 10,
+        "region": [
+          30,
+          8
+        ]
+      }
+    },
+    {
+      "step": 9775,
+      "source": {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "x": 107,
+        "y": 12,
+        "region": [
+          30,
+          8
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 0,
+        "y": 22,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 9803,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      }
+    },
+    {
+      "step": 9814,
+      "source": {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "x": 7,
+        "y": 8,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 22,
+        "y": 19,
+        "region": [
+          -7,
+          20
+        ]
+      }
+    },
+    {
+      "step": 9829,
+      "source": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 31,
+        "y": 21,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "destination": {
+        "map": "CERULEAN CITY GYM",
+        "bank": 7,
+        "number": 5,
+        "x": 8,
+        "y": 18,
+        "region": [
+          1,
+          3
+        ]
+      }
+    }
+  ],
+  "caveats": [
+    "Costs use harness actions, not frames or elapsed time.",
+    "Activity is observed intent at action boundaries; an action can contain multiple inputs.",
+    "Stationary spans include the action that leaves the tile and can include useful work.",
+    "A Center visit is not proof healing was necessary or completed."
+  ]
+}
