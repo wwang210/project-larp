@@ -1,0 +1,750 @@
+{
+  "status": "one verified success; two interrupted attempts; multi-seed acceptance incomplete",
+  "manifest": {
+    "code_commit": "6412e629c5ef8b2ef440b8ce60326a82b462acd0",
+    "seeds": [
+      42,
+      7,
+      1000
+    ],
+    "step_budget": 20000,
+    "target_checkpoint": 11,
+    "source_mode": "copied into each container before execution",
+    "starts_from": "data/firered_start_natural.state",
+    "resume_allowed": false,
+    "nav_cache": "empty per seed",
+    "task_default_budget": 150,
+    "ollama": [
+      {
+        "name": "hf.co/empero-ai/Qwythos-9B-v2-GGUF:Q4_K_M",
+        "model": "hf.co/empero-ai/Qwythos-9B-v2-GGUF:Q4_K_M",
+        "modified_at": "2026-07-31T14:15:29.0250806-07:00",
+        "size": 6657768737,
+        "digest": "5008e78bba127262f3f7ad86425bb49a5e0f47bb1959a4d30bfe17832ec45856",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "qwen35",
+          "families": [
+            "qwen35"
+          ],
+          "parameter_size": "8.95B",
+          "quantization_level": "unknown",
+          "context_length": 1048576,
+          "embedding_length": 4096
+        },
+        "capabilities": [
+          "completion",
+          "vision"
+        ]
+      },
+      {
+        "name": "qwen3.6:27b",
+        "model": "qwen3.6:27b",
+        "modified_at": "2026-06-02T15:35:41.7155184-07:00",
+        "size": 17420432739,
+        "digest": "a50eda8ed977ab48a12431878896b27ffd5cef552c17af3317d9623b939a7f1e",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "qwen35",
+          "families": [
+            "qwen35"
+          ],
+          "parameter_size": "27.8B",
+          "quantization_level": "Q4_K_M",
+          "context_length": 262144,
+          "embedding_length": 5120
+        },
+        "capabilities": [
+          "vision",
+          "completion",
+          "tools",
+          "thinking"
+        ]
+      }
+    ],
+    "docker_image": "sha256:c9c220e1c4593e71cbcff20899cb382b6e673d49d4b57639ab9965487e2185c6",
+    "observer_sha256": "f6a917dedc594431ef071cbff0653735d1cebdd877a2f1687b3d98e04b8b8eb4",
+    "pass_condition": "Harness success at checkpoint 11, then independent reload: 2 badges before/after 120 neutral frames, outside battle in Cerulean Gym",
+    "excluded_attempts": {
+      "42": {
+        "last_logged_step": 3400,
+        "reason": "stopped to fix terminal-state capture before emulator teardown; no acceptance result"
+      },
+      "7": {
+        "last_logged_step": 1400,
+        "reason": "stopped to fix terminal-state capture before emulator teardown; no acceptance result"
+      },
+      "1000": {
+        "last_logged_step": 1300,
+        "reason": "stopped to fix terminal-state capture before emulator teardown; no acceptance result"
+      }
+    }
+  },
+  "runs": {
+    "42": {
+      "summary": {
+        "seed": 42,
+        "steps": 9916,
+        "cold_cache": true,
+        "success": true,
+        "target_checkpoint": 11,
+        "step_budget": 20000,
+        "elapsed_seconds": 898.12,
+        "fixture": "data/firered_start_natural.state",
+        "fixture_sha256": "58ac20241a559563596bafeb926e333a1dd71688d2c2ad27a3eebe6b10703ae6",
+        "source_sha256": {
+          "tesserack/__init__.py": "fb396f35b1da93ec1806c2e719cde4f42dd00bc5523027de76865e6190f5261c",
+          "tesserack/battle.py": "1a215e36c8cb03a3c4f7ef2ddb39b713e2da56fd8efc4d0751767001c4b78295",
+          "tesserack/bundles.py": "2897fc1407a7eae34dbeedcee702fb475031d5cc8fac5685178e0c993ec9c988",
+          "tesserack/config.py": "15bebbfe1aa955fa06f376de953a18a5a201184015ab401c7414ccbd969f9ba0",
+          "tesserack/emulator.py": "429b5f13811bb6d9334e331fef6b266e7417cb9c91e11340a6bee8df3e830e0c",
+          "tesserack/frontier.py": "ef9db5b13c6b707a078c575b12ef0369c0ab84a2a8fd0f1fb89178a99e9a0c47",
+          "tesserack/harness.py": "aeb147b5caef853048f89b6e95b3933ead59e9e80e55e4703ed00c61386b43ce",
+          "tesserack/llm.py": "1144bde5f676829b38b07bbe57e4a11ba12033c77720ac6f3a6530523875ba15",
+          "tesserack/metrics.py": "666eecf468cc6b4a08f2820b3134ae4e3aea986e61af734a718ab3d526845dd1",
+          "tesserack/policy.py": "1bf297f21ba6410d28d24eeacaffd5cb50dede6a5d4bbb15a8a73ba9150ed6db",
+          "tesserack/server.py": "29d11e861e1daef98003e013d69aed8a1f82e629da1a109f88500f7105d06bb8",
+          "tesserack/state.py": "d462f8ce2c21a9c5dcb55e070302aa7ccf7062b69e38d3a05104f700de641c55",
+          "tesserack/tasks.py": "b8aab698b1671efa1f1bf2c5488397b96a23a4f641e5f4c7339789a7f46e7039",
+          "tesserack/unit_tests.py": "1ad8b2220fdca6d2c07c5052300e599a0229c746653017c3bd5ccd929b3d0dc4",
+          "tesserack/vectorized.py": "6ced91e8e1b327a369555170e961454c87b3965669be135052f77f39eedef933"
+        },
+        "initial": {
+          "location": "PALLET TOWN PLAYERS HOUSE 1F (2, 5)",
+          "badges": 1,
+          "party": [
+            [
+              "MANKEY",
+              12
+            ],
+            [
+              "CATERPIE",
+              4
+            ],
+            [
+              "CHARMANDER",
+              13
+            ],
+            [
+              "KAKUNA",
+              4
+            ],
+            [
+              "PIKACHU",
+              10
+            ]
+          ]
+        },
+        "story_depth": [
+          9,
+          "CERULEAN CITY"
+        ],
+        "final": "CERULEAN CITY GYM (9, 6)",
+        "badges": 2,
+        "in_battle": false,
+        "party": [
+          [
+            "PIKACHU",
+            26,
+            62,
+            62
+          ],
+          [
+            "CATERPIE",
+            6,
+            21,
+            21
+          ],
+          [
+            "CHARMANDER",
+            17,
+            40,
+            40
+          ],
+          [
+            "KAKUNA",
+            4,
+            18,
+            18
+          ],
+          [
+            "MANKEY",
+            15,
+            37,
+            37
+          ],
+          [
+            "RATTATA",
+            3,
+            15,
+            15
+          ]
+        ],
+        "moves": [
+          [
+            [
+              84,
+              28
+            ],
+            [
+              98,
+              30
+            ],
+            [
+              21,
+              20
+            ],
+            [
+              85,
+              13
+            ]
+          ],
+          [
+            [
+              33,
+              35
+            ],
+            [
+              81,
+              40
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          [
+            [
+              10,
+              35
+            ],
+            [
+              45,
+              40
+            ],
+            [
+              52,
+              25
+            ],
+            [
+              232,
+              35
+            ]
+          ],
+          [
+            [
+              106,
+              30
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          [
+            [
+              10,
+              35
+            ],
+            [
+              43,
+              30
+            ],
+            [
+              67,
+              20
+            ],
+            [
+              2,
+              25
+            ]
+          ],
+          [
+            [
+              33,
+              35
+            ],
+            [
+              39,
+              30
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        ],
+        "regions": [
+          [
+            1,
+            0,
+            [
+              3,
+              13
+            ]
+          ],
+          [
+            1,
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            2,
+            [
+              2,
+              3
+            ]
+          ],
+          [
+            1,
+            2,
+            [
+              16,
+              4
+            ]
+          ],
+          [
+            1,
+            2,
+            [
+              24,
+              36
+            ]
+          ],
+          [
+            1,
+            2,
+            [
+              36,
+              5
+            ]
+          ],
+          [
+            1,
+            3,
+            [
+              2,
+              8
+            ]
+          ],
+          [
+            1,
+            3,
+            [
+              15,
+              27
+            ]
+          ],
+          [
+            3,
+            0,
+            [
+              2,
+              -7
+            ]
+          ],
+          [
+            3,
+            1,
+            [
+              -7,
+              24
+            ]
+          ],
+          [
+            3,
+            2,
+            [
+              4,
+              2
+            ]
+          ],
+          [
+            3,
+            3,
+            [
+              -7,
+              20
+            ]
+          ],
+          [
+            3,
+            19,
+            [
+              -5,
+              -7
+            ]
+          ],
+          [
+            3,
+            20,
+            [
+              -6,
+              -7
+            ]
+          ],
+          [
+            3,
+            20,
+            [
+              -4,
+              85
+            ]
+          ],
+          [
+            3,
+            21,
+            [
+              -7,
+              10
+            ]
+          ],
+          [
+            3,
+            22,
+            [
+              3,
+              5
+            ]
+          ],
+          [
+            3,
+            22,
+            [
+              30,
+              8
+            ]
+          ],
+          [
+            4,
+            0,
+            [
+              -7,
+              -7
+            ]
+          ],
+          [
+            6,
+            3,
+            [
+              -7,
+              -7
+            ]
+          ],
+          [
+            6,
+            5,
+            [
+              -7,
+              -7
+            ]
+          ],
+          [
+            6,
+            6,
+            [
+              -7,
+              -7
+            ]
+          ],
+          [
+            6,
+            7,
+            [
+              -7,
+              -7
+            ]
+          ],
+          [
+            7,
+            3,
+            [
+              -7,
+              -7
+            ]
+          ],
+          [
+            7,
+            5,
+            [
+              1,
+              3
+            ]
+          ],
+          [
+            15,
+            0,
+            [
+              1,
+              3
+            ]
+          ],
+          [
+            15,
+            3,
+            [
+              1,
+              3
+            ]
+          ]
+        ],
+        "top_positions": [
+          [
+            [
+              "MT MOON B 2F",
+              13,
+              12
+            ],
+            535
+          ],
+          [
+            [
+              "ROUTE 4",
+              75,
+              12
+            ],
+            250
+          ],
+          [
+            [
+              "ROUTE 4",
+              75,
+              11
+            ],
+            155
+          ],
+          [
+            [
+              "ROUTE 4",
+              75,
+              13
+            ],
+            146
+          ],
+          [
+            [
+              "ROUTE 4",
+              76,
+              12
+            ],
+            144
+          ],
+          [
+            [
+              "ROUTE 4",
+              76,
+              11
+            ],
+            108
+          ],
+          [
+            [
+              "ROUTE 4",
+              76,
+              13
+            ],
+            90
+          ],
+          [
+            [
+              "ROUTE 4",
+              75,
+              14
+            ],
+            83
+          ]
+        ]
+      },
+      "verification": {
+        "verified": true,
+        "badges_before": 2,
+        "badges_after": 2,
+        "location": "CERULEAN CITY GYM (9, 6)",
+        "in_battle": false,
+        "party": [
+          {
+            "species": "PIKACHU",
+            "level": 26,
+            "hp": 62,
+            "max_hp": 62,
+            "moves": [
+              [
+                84,
+                28
+              ],
+              [
+                98,
+                30
+              ],
+              [
+                21,
+                20
+              ],
+              [
+                85,
+                13
+              ]
+            ]
+          },
+          {
+            "species": "CATERPIE",
+            "level": 6,
+            "hp": 21,
+            "max_hp": 21,
+            "moves": [
+              [
+                33,
+                35
+              ],
+              [
+                81,
+                40
+              ],
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "species": "CHARMANDER",
+            "level": 17,
+            "hp": 40,
+            "max_hp": 40,
+            "moves": [
+              [
+                10,
+                35
+              ],
+              [
+                45,
+                40
+              ],
+              [
+                52,
+                25
+              ],
+              [
+                232,
+                35
+              ]
+            ]
+          },
+          {
+            "species": "KAKUNA",
+            "level": 4,
+            "hp": 18,
+            "max_hp": 18,
+            "moves": [
+              [
+                106,
+                30
+              ],
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          },
+          {
+            "species": "MANKEY",
+            "level": 15,
+            "hp": 37,
+            "max_hp": 37,
+            "moves": [
+              [
+                10,
+                35
+              ],
+              [
+                43,
+                30
+              ],
+              [
+                67,
+                20
+              ],
+              [
+                2,
+                25
+              ]
+            ]
+          },
+          {
+            "species": "RATTATA",
+            "level": 3,
+            "hp": 15,
+            "max_hp": 15,
+            "moves": [
+              [
+                33,
+                35
+              ],
+              [
+                39,
+                30
+              ],
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "7": {
+      "status": "interrupted",
+      "last_progress": "PROGRESS 12800 MT MOON B 2F (31, 11) [('MANKEY', 16, 39), ('CATERPIE', 4, 17), ('CHARMANDER', 14, 35), ('KAKUNA', 4, 18), ('PIKACHU', 10, 30), ('RATTATA', 6, 21)]",
+      "final_summary_present": false,
+      "reason": "Container absent on session resume; cause unknown; no final summary or save."
+    },
+    "1000": {
+      "status": "interrupted",
+      "last_progress": "PROGRESS 12400 MT MOON B 2F (15, 8) [('MANKEY', 16, 0), ('CATERPIE', 5, 0), ('CHARMANDER', 14, 0), ('KAKUNA', 7, 0), ('PIKACHU', 10, 5), ('RATTATA', 3, 15)]",
+      "final_summary_present": false,
+      "reason": "Container absent on session resume; cause unknown; no final summary or save."
+    }
+  },
+  "completed_runs": 1,
+  "verified_successes": 1,
+  "incomplete_runs": 2
+}

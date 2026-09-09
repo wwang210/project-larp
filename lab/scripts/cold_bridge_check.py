@@ -1,9 +1,11 @@
 """Run the real LLM bridge with an isolated cold navigation cache.
 
-python scripts/cold_bridge_check.py [seed] [steps] [output_directory]
+python scripts/cold_bridge_check.py SEED STEPS OUTPUT [TARGET_CHECKPOINT]
 """
 import json
+import hashlib
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -19,9 +21,16 @@ out.mkdir(parents=True, exist_ok=True)
 cfg = ExperimentConfig.from_file('configs/firered_llm.json')
 cfg.seed = seed
 cfg.max_steps = steps
+cfg.target_checkpoint = int(sys.argv[4]) if len(sys.argv) > 4 else 0
 cfg.task.default_budget = 150
 cfg.save_checkpoints = False
+cfg.runs_dir = str(out / 'metrics')  # isolate concurrent run IDs and policy outputs
+started = time.monotonic()
+source_hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in sorted(Path('tesserack').glob('*.py'))}
+fixture_hash = hashlib.sha256(Path(cfg.emulator.save_state_path).read_bytes()).hexdigest()
 h = Harness(cfg, enable_server=False)
+initial = h.state_reader.read()
 h._nav_planner = FrontierPlanner()
 save_cache = h._nav_planner.save_cache
 h._nav_planner.save_cache = lambda: save_cache(out / 'planner_cache.json')
@@ -59,15 +68,27 @@ def tracked_execute(state):
               [(p.species_name, p.level, p.current_hp) for p in state.party], flush=True)
     return execute(state)
 h._execute_task_step = tracked_execute
+# Harness.run owns emulator teardown. Capture its terminal state inside the
+# existing finalization hook, before run's finally closes the core.
+finalize = h._finalize
+def tracked_finalize(success):
+    finalize(success)
+    h.emulator.save_state(out / 'final.state')
+    Image.fromarray(h.emulator.screenshot()).save(out / 'final.png')
+h._finalize = tracked_finalize
 try:
-    h.run()
-    s = h.state_reader.read()
+    success = h.run()
+    s = last_state[0]
     if s is None:
         raise RuntimeError('the harness completed without executing a task step')
     seen.add(s.map_name)
-    h.emulator.save_state(out / 'final.state')
-    Image.fromarray(h.emulator.screenshot()).save(out / 'final.png')
     result = dict(seed=seed, steps=h.total_steps, cold_cache=True,
+                  success=success, target_checkpoint=cfg.target_checkpoint,
+                  step_budget=steps, elapsed_seconds=round(time.monotonic() - started, 2),
+                  fixture=cfg.emulator.save_state_path, fixture_sha256=fixture_hash,
+                  source_sha256=source_hashes,
+                  initial=dict(location=initial.location, badges=initial.badge_count,
+                               party=[(p.species_name, p.level) for p in initial.party]),
                   story_depth=story_depth(seen), final=s.location,
                   badges=s.badge_count, in_battle=s.in_battle,
                   party=[(p.species_name, p.level, p.current_hp, p.max_hp) for p in s.party],
