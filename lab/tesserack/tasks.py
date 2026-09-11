@@ -244,6 +244,8 @@ class TaskChecker:
 
         The money guard distinguishes using an item from selling it.
         """
+        if normalize(task.target) == 'HM01 CUT':
+            return any(any(move == 15 for move, _ in p.moves) for p in state.party)
         self._snapshot(task, state)
         base = task.baseline_items or {}
         consumed = any(
@@ -253,8 +255,16 @@ class TaskChecker:
         return consumed and state.money <= (task.baseline_money or 0)
 
     def _check_talk(self, task: Task, state: GameState) -> bool:
-        """Not verifiable from memory - no durable 'talked to X' flag is
-        exposed, so these tasks end on their step budget."""
+        """Verify supported story interactions through their durable outcome."""
+        if normalize(task.target) == 'BILL':
+            return state.story_flags.get('ss_ticket', False)
+        if normalize(task.target) == 'SS ANNE CAPTAIN':
+            return state.story_flags.get('hm_cut', False)
+        if normalize(task.target) == 'CERULEAN ROCKET':
+            return state.story_flags.get('recovered_dig', False)
+        if normalize(task.target) == 'NURSE':
+            from .battle import needs_healing
+            return bool(state.party) and not needs_healing(state.party)
         return False
 
 

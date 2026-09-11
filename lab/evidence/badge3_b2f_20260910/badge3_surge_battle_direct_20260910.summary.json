@@ -1,0 +1,445 @@
+{
+  "seed": 42,
+  "steps": 44,
+  "cold_cache": true,
+  "legacy_dialog_guard": false,
+  "success": true,
+  "target_checkpoint": 13,
+  "step_budget": 600,
+  "elapsed_seconds": 10.24,
+  "fixture": "/source/runs/badge3_surge_heal_20260910/42/final.state",
+  "fixture_sha256": "718c7482fa7d7eb7f1ab5f0dddf7248a7ffcd74bf2d85fd6fb45c06d1734125d",
+  "source_sha256": {
+    "tesserack/__init__.py": "fb396f35b1da93ec1806c2e719cde4f42dd00bc5523027de76865e6190f5261c",
+    "tesserack/battle.py": "560ca4763ed2c763a9f9ef5be7b71e9718f7c1ba4c2cf849f22ddb24111d3350",
+    "tesserack/bundles.py": "2897fc1407a7eae34dbeedcee702fb475031d5cc8fac5685178e0c993ec9c988",
+    "tesserack/config.py": "15bebbfe1aa955fa06f376de953a18a5a201184015ab401c7414ccbd969f9ba0",
+    "tesserack/debug_snapshot.py": "db1062e1ef1e7ae38d6e053441d542a653606df78dbd299909c3ebfd2da35293",
+    "tesserack/emulator.py": "f04fba544c35d229cff3682fb12eb7530d3cf30eed42061a93d3431587797a92",
+    "tesserack/encounters.py": "f1e6524397dd8fa19e71d7b3348073be91b5829f8fffda234f801ccc03928fe2",
+    "tesserack/frontier.py": "87b63f8b59b44ada1e5238477c150c6a56bb158a1fa68eb8a985681e84a854fa",
+    "tesserack/harness.py": "7aca7f23af7ccbfe5900664cdc23682f939cfeab939bf8fcf48d786be0f2a4cb",
+    "tesserack/llm.py": "1144bde5f676829b38b07bbe57e4a11ba12033c77720ac6f3a6530523875ba15",
+    "tesserack/metrics.py": "17db5d22b2267dfab443e4ab465e325410c89bf186f9d13f4b47e18b86b46ab7",
+    "tesserack/policy.py": "1bf297f21ba6410d28d24eeacaffd5cb50dede6a5d4bbb15a8a73ba9150ed6db",
+    "tesserack/progress.py": "79ce0d20e3900220c7d05a09393ce0268be707cd3f791b2bab4f662ccb3ed927",
+    "tesserack/server.py": "29d11e861e1daef98003e013d69aed8a1f82e629da1a109f88500f7105d06bb8",
+    "tesserack/state.py": "343868eb2ee70ffca36329a6c77eafa2d2ec30fe74167dd01bf7336087fa22bc",
+    "tesserack/story.py": "92eac5ee69d7568f11d22fbf4711e8fc72563945b7a6be6f8bf980885195c6d4",
+    "tesserack/tasks.py": "9f9a58744f48a1c8508674ee7cbd31b99cf73ec0df9d9a5d7262b2b0e5522a21",
+    "tesserack/unit_tests.py": "1ad8b2220fdca6d2c07c5052300e599a0229c746653017c3bd5ccd929b3d0dc4",
+    "tesserack/vectorized.py": "6ced91e8e1b327a369555170e961454c87b3965669be135052f77f39eedef933"
+  },
+  "initial": {
+    "location": "VERMILION CITY GYM (8, 12)",
+    "badges": 2,
+    "party": [
+      [
+        "PIKACHU",
+        31
+      ],
+      [
+        "CATERPIE",
+        6
+      ],
+      [
+        "CHARMANDER",
+        20
+      ],
+      [
+        "KAKUNA",
+        4
+      ],
+      [
+        "MANKEY",
+        15
+      ],
+      [
+        "RATTATA",
+        3
+      ]
+    ]
+  },
+  "progress": {
+    "current": {
+      "step": 44,
+      "location": {
+        "map": "VERMILION CITY GYM",
+        "bank": 9,
+        "number": 6,
+        "x": 5,
+        "y": 3,
+        "region": [
+          -7,
+          -7
+        ]
+      },
+      "confirmed_badges": 7,
+      "badge_count": 3,
+      "in_battle": false,
+      "gym_readiness": {
+        "leader": null,
+        "ready": null,
+        "assessment": "beyond_verified_preparation_support"
+      },
+      "activity": "healing_trip",
+      "story_flags": {
+        "helped_bill": true,
+        "ss_ticket": true,
+        "hm_cut": true,
+        "recovered_dig": true,
+        "mt_moon_fossil": true,
+        "surge_switches": true,
+        "surge_first_switch": true,
+        "vermilion_tree_cut": false
+      }
+    },
+    "initial_badges": 3,
+    "badges_gained": 4,
+    "region_transitions": 0,
+    "observed_steps": 44,
+    "unchanged_position_steps": 32,
+    "steps_by_activity": {
+      "navigation": 0,
+      "gym_approach": 40,
+      "battle": 4,
+      "healing_trip": 0
+    },
+    "top_positions": [
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 5,
+        "y": 3,
+        "steps": 32
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 8,
+        "y": 12,
+        "steps": 1
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 8,
+        "y": 11,
+        "steps": 1
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 8,
+        "y": 10,
+        "steps": 1
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 8,
+        "y": 9,
+        "steps": 1
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 7,
+        "y": 9,
+        "steps": 1
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 6,
+        "y": 9,
+        "steps": 1
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 6,
+        "y": 8,
+        "steps": 1
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 6,
+        "y": 7,
+        "steps": 1
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 6,
+        "y": 6,
+        "steps": 1
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 6,
+        "y": 5,
+        "steps": 1
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 6,
+        "y": 4,
+        "steps": 1
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "x": 6,
+        "y": 3,
+        "steps": 1
+      }
+    ],
+    "steps_by_location": [
+      {
+        "map": "VERMILION CITY GYM",
+        "bank": 9,
+        "number": 6,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 43
+      },
+      {
+        "map": "VERMILION CITY GYM",
+        "bank": 9,
+        "number": 6,
+        "region": null,
+        "steps": 1
+      }
+    ]
+  },
+  "final": "VERMILION CITY GYM (5, 3)",
+  "badges": 3,
+  "in_battle": false,
+  "story_flags": {
+    "helped_bill": true,
+    "ss_ticket": true,
+    "hm_cut": true,
+    "recovered_dig": true,
+    "mt_moon_fossil": true,
+    "surge_switches": true,
+    "surge_first_switch": true,
+    "vermilion_tree_cut": false
+  },
+  "party": [
+    [
+      "PIKACHU",
+      32,
+      27,
+      74
+    ],
+    [
+      "CATERPIE",
+      6,
+      21,
+      21
+    ],
+    [
+      "CHARMANDER",
+      20,
+      46,
+      46
+    ],
+    [
+      "KAKUNA",
+      4,
+      18,
+      18
+    ],
+    [
+      "MANKEY",
+      15,
+      37,
+      37
+    ],
+    [
+      "RATTATA",
+      3,
+      15,
+      15
+    ]
+  ],
+  "moves": [
+    [
+      [
+        84,
+        30
+      ],
+      [
+        98,
+        30
+      ],
+      [
+        21,
+        20
+      ],
+      [
+        85,
+        7
+      ]
+    ],
+    [
+      [
+        33,
+        35
+      ],
+      [
+        81,
+        40
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    [
+      [
+        10,
+        35
+      ],
+      [
+        108,
+        20
+      ],
+      [
+        52,
+        25
+      ],
+      [
+        232,
+        35
+      ]
+    ],
+    [
+      [
+        106,
+        30
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    [
+      [
+        10,
+        35
+      ],
+      [
+        43,
+        30
+      ],
+      [
+        67,
+        20
+      ],
+      [
+        2,
+        25
+      ]
+    ],
+    [
+      [
+        33,
+        35
+      ],
+      [
+        39,
+        30
+      ],
+      [
+        15,
+        30
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  ],
+  "regions": [
+    [
+      9,
+      6,
+      [
+        -7,
+        -7
+      ]
+    ]
+  ],
+  "top_positions": [
+    [
+      [
+        "VERMILION CITY GYM",
+        5,
+        3
+      ],
+      33
+    ],
+    [
+      [
+        "VERMILION CITY GYM",
+        8,
+        12
+      ],
+      1
+    ],
+    [
+      [
+        "VERMILION CITY GYM",
+        8,
+        11
+      ],
+      1
+    ],
+    [
+      [
+        "VERMILION CITY GYM",
+        8,
+        10
+      ],
+      1
+    ],
+    [
+      [
+        "VERMILION CITY GYM",
+        8,
+        9
+      ],
+      1
+    ],
+    [
+      [
+        "VERMILION CITY GYM",
+        7,
+        9
+      ],
+      1
+    ],
+    [
+      [
+        "VERMILION CITY GYM",
+        6,
+        9
+      ],
+      1
+    ],
+    [
+      [
+        "VERMILION CITY GYM",
+        6,
+        8
+      ],
+      1
+    ]
+  ]
+}

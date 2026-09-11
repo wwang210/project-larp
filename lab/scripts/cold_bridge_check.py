@@ -1,6 +1,7 @@
 """Run the real LLM bridge with an isolated cold navigation cache.
 
-python scripts/cold_bridge_check.py SEED STEPS OUTPUT [TARGET_CHECKPOINT]
+python scripts/cold_bridge_check.py SEED STEPS OUTPUT [TARGET_CHECKPOINT] [START_STATE]
+Optional trailing --legacy-dialog-guard enables the recovery control arm.
 """
 import json
 import hashlib
@@ -22,6 +23,8 @@ cfg = ExperimentConfig.from_file('configs/firered_llm.json')
 cfg.seed = seed
 cfg.max_steps = steps
 cfg.target_checkpoint = int(sys.argv[4]) if len(sys.argv) > 4 else 0
+if len(sys.argv) > 5:
+    cfg.emulator.save_state_path = sys.argv[5]
 cfg.task.default_budget = 150
 cfg.save_checkpoints = False
 cfg.runs_dir = str(out / 'metrics')  # isolate concurrent run IDs and policy outputs
@@ -30,6 +33,9 @@ source_hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest()
                  for p in sorted(Path('tesserack').glob('*.py'))}
 fixture_hash = hashlib.sha256(Path(cfg.emulator.save_state_path).read_bytes()).hexdigest()
 h = Harness(cfg, enable_server=False)
+legacy_dialog_guard = '--legacy-dialog-guard' in sys.argv[6:]
+if legacy_dialog_guard:
+    h._legacy_dialog_guard = True
 initial = h.state_reader.read()
 h._nav_planner = FrontierPlanner()
 save_cache = h._nav_planner.save_cache
@@ -62,6 +68,8 @@ def tracked_execute(state):
         print('REGION', h.total_steps, state.location, region, flush=True)
     if h.total_steps % 200 == 0:
         h.emulator.save_state(out / 'latest.state')
+        from tesserack.debug_snapshot import save_navigation
+        save_navigation(h, out / 'latest_runtime.json', out / 'latest.state')
         save_cache(out / 'latest.json')
         Image.fromarray(h.emulator.screenshot()).save(out / 'latest.png')
         print('PROGRESS', h.total_steps, state.location,
@@ -74,6 +82,8 @@ finalize = h._finalize
 def tracked_finalize(success):
     finalize(success)
     h.emulator.save_state(out / 'final.state')
+    from tesserack.debug_snapshot import save_navigation
+    save_navigation(h, out / 'final_runtime.json', out / 'final.state')
     Image.fromarray(h.emulator.screenshot()).save(out / 'final.png')
 h._finalize = tracked_finalize
 try:
@@ -83,6 +93,7 @@ try:
         raise RuntimeError('the harness completed without executing a task step')
     seen.add(s.map_name)
     result = dict(seed=seed, steps=h.total_steps, cold_cache=True,
+                  legacy_dialog_guard=legacy_dialog_guard,
                   success=success, target_checkpoint=cfg.target_checkpoint,
                   step_budget=steps, elapsed_seconds=round(time.monotonic() - started, 2),
                   fixture=cfg.emulator.save_state_path, fixture_sha256=fixture_hash,
@@ -91,6 +102,7 @@ try:
                                party=[(p.species_name, p.level) for p in initial.party]),
                   progress=h.metrics.progress.summary(), final=s.location,
                   badges=s.badge_count, in_battle=s.in_battle,
+                  story_flags=s.story_flags,
                   party=[(p.species_name, p.level, p.current_hp, p.max_hp) for p in s.party],
                   moves=[p.moves for p in s.party],
                   regions=sorted(snapshots),

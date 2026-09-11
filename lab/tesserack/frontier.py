@@ -351,6 +351,38 @@ class FrontierPlanner:
         self._walking_path = []
         self._walking_key = None
         self._tile_target = None
+        self._interaction_pending = None
+        self._interaction_epoch = None
+        self._exhausted_interactions = set()
+
+    def _interaction_status(self, state, reader):
+        """Do not reopen a completed, ineffective navigation conversation.
+
+        Dialogue closing is owned by the harness. Reconsider an NPC after a
+        map, inventory, story, or party change; never turn them into terrain.
+        """
+        epoch = ((state.map_bank, state.map_num), getattr(state, 'badges', 0),
+                 tuple(sorted(getattr(state, 'items', {}).items())),
+                 tuple(sorted(getattr(state, 'story_flags', {}).items())),
+                 tuple((p.species_id, p.level, p.current_hp, p.moves)
+                       for p in getattr(state, 'party', [])))
+        if epoch != self._interaction_epoch:
+            self._interaction_epoch = epoch
+            self._exhausted_interactions.clear()
+            self._interaction_pending = None
+        pending = self._interaction_pending
+        if pending is None:
+            return False
+        emu = getattr(reader, 'emu', None)
+        locked = getattr(emu, 'navigation_ui_active', lambda: False)()
+        if locked:
+            self._interaction_pending = (pending[0], True)
+            self._prev = None  # direction inputs during text are not walls
+            return True
+        if pending[1]:
+            self._exhausted_interactions.add(pending[0])
+        self._interaction_pending = None
+        return False
 
     def _path_step(self, key, walkable, start, goals, blocked):
         """Keep a route through camera culling; replan at actual obstructions.
@@ -381,6 +413,17 @@ class FrontierPlanner:
         "whatever's forward on the checkpoint ladder"."""
         self._explicit_target = (bank, num)
         self._tile_target = (x, y) if x is not None and y is not None else None
+
+    def invalidate_geometry(self, bank, num):
+        """Refresh terrain after a confirmed event changes map collisions."""
+        cur = (bank, num)
+        for cache in (self._grid_cache, self._terrain_cache, self._comp_cache,
+                      self._bounds_cache, self._grid_retry):
+            cache.pop(cur, None)
+        self._grid_settled.discard(cur)
+        self._blocked = {edge for edge in self._blocked if edge[:2] != cur}
+        self._walking_path = []
+        self._walking_key = None
 
     def clear_target(self):
         self._explicit_target = None
@@ -1002,6 +1045,8 @@ class FrontierPlanner:
     def act(self, state, state_reader):
         cur = (state.map_bank, state.map_num)
         px, py = state.player_x, state.player_y
+        if self._interaction_status(state, state_reader):
+            return None
         self._visited.add((cur[0], cur[1], px, py))
         # An explicit target is reached once we stand on its map; clear it so a
         # stale target doesn't linger and pull the planner back after the
@@ -1298,6 +1343,7 @@ class FrontierPlanner:
             npc_tiles = {(x, y) for _slot, x, y in state_reader.read_object_events()}
         except Exception:
             npc_tiles = set()   # reader unavailable: behave exactly as before
+        interaction_walkable = walkable - (npc_tiles & self._exhausted_interactions)
 
         action, step_through = None, False
         interaction_route = False
@@ -1320,7 +1366,7 @@ class FrontierPlanner:
                     # but do not wander the tile frontier forever when a real
                     # exit is behind a story interaction (Mt. Moon fossils).
                     _, blocked_goals = obstructed_exit
-                    a = interaction_first_step(walkable - (warp_tiles - blocked_goals),
+                    a = interaction_first_step(interaction_walkable - (warp_tiles - blocked_goals),
                                                (px, py), blocked_goals, npc_tiles, blocked_here)
                     if a is not None:
                         action, interaction_route = a, True
@@ -1334,7 +1380,7 @@ class FrontierPlanner:
                     # An explicit approach may require speaking to a person
                     # blocking a corridor. Only use that route when avoidance
                     # cannot reach the requested tile.
-                    a = interaction_first_step(walkable - (warp_tiles - goals),
+                    a = interaction_first_step(interaction_walkable - (warp_tiles - goals),
                                                (px, py), goals, npc_tiles, blocked_here)
                 if a is not None:
                     action = a
@@ -1438,6 +1484,7 @@ class FrontierPlanner:
             if (px + dx, py + dy) in npc_tiles:
                 facing = getattr(state_reader, 'read_player_facing', lambda: None)()
                 if facing == action:
+                    self._interaction_pending = ((px + dx, py + dy), False)
                     action = 'a'
 
         self._prev_xy = (px, py)

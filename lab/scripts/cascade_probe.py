@@ -1,6 +1,10 @@
 """Replay a production navigation leg, saving reusable evidence at map changes.
 
-Usage: cascade_probe.py SAVE OUT STEPS BANK NUM [X Y]
+Usage: cascade_probe.py SAVE OUT STEPS BANK NUM [X Y] [--cache PATH]
+    [--runtime PATH] [--allow-source-change] [--legacy-dialog-guard]
+    [--repeat-interactions] [--fossil-story]
+The source-change option explicitly permits replaying an old runtime against a
+fix. repeat-interactions disables conversation suppression for an A/B control.
 No separate walking, battle, or dialog implementation lives here.
 """
 import json
@@ -17,7 +21,32 @@ cfg.emulator.save_state_path = sys.argv[1]
 h = Harness(cfg, enable_server=False)
 h._nav_planner = FrontierPlanner()
 out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
-budget = int(sys.argv[3]); target = tuple(map(int, sys.argv[4:]))
+budget = int(sys.argv[3])
+args = sys.argv[4:]
+if '--repeat-interactions' in args:
+    h._nav_planner._interaction_status = lambda *_: False
+    args.remove('--repeat-interactions')
+allow_source_change = '--allow-source-change' in args
+if allow_source_change:
+    args.remove('--allow-source-change')
+fossil_story = '--fossil-story' in args
+if fossil_story:
+    args.remove('--fossil-story')
+if '--legacy-dialog-guard' in args:
+    # Control arm: reproduce the former unconditional dialogue recovery.
+    # This changes harness classification, never game RAM or input handling.
+    h._legacy_dialog_guard = True
+    args.remove('--legacy-dialog-guard')
+if '--cache' in args:
+    i = args.index('--cache')
+    assert h._nav_planner.load_cache(args[i + 1])
+    del args[i:i + 2]
+if '--runtime' in args:
+    from tesserack.debug_snapshot import restore_navigation
+    i = args.index('--runtime')
+    restore_navigation(h, args[i + 1], allow_source_change=allow_source_change, state_path=sys.argv[1])
+    del args[i:i + 2]
+target = tuple(map(int, args))
 def record(s, name):
     h.emulator.save_state(out / (name + '.state'))
     Image.fromarray(h.emulator.screenshot()).save(out / (name + '.png'))
@@ -47,7 +76,13 @@ try:
             break
         if h._handle_battle(s):
             s=h.state_reader.read()
-        h._navigate_step(s,target)
+        from tesserack.story import needs_fossil_interaction, fossil_step
+        if fossil_story and needs_fossil_interaction(h, s):
+            fossil_step(h, s)
+        else:
+            h._navigate_step(s,target)
+        print('NAV', step, s.location, 'objects', h.state_reader.read_object_events(),
+              'previous', h._nav_planner._prev, 'route', h._nav_planner._walking_key, flush=True)
     record(h.state_reader.read(), 'final')
 finally:
     h.emulator.close()

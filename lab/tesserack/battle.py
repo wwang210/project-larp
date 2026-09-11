@@ -16,6 +16,9 @@ decrypted as species 10, level 5, 20/20 HP, moves [(33, Tackle, 35pp),
 TYPE/NORMAL" readout for Scratch, matched this table exactly.
 """
 
+import json
+from pathlib import Path
+
 from typing import Optional
 
 # ---------------------------------------------------------------- type chart
@@ -91,34 +94,30 @@ GYM_LEADER_TYPES = {
 }
 
 
-# Each leader's team as (LOWEST level, ACE level). Same category as
-# GYM_LEADER_TYPES above - well-known public game facts, hand-transcribed, not
-# read from ROM and not the guide's prose.
+# Each leader's full team, GENERATED from a pinned FireRed source revision -
+# see scripts/generate_gym_leader_data.py and data/firered_gym_leaders.json.
 #
-# CONFIDENCE IS NOT UNIFORM, and callers should know it:
-#   * Brock (Geodude 12, Onix 14) and Misty (Staryu 18, Starmie 21) are the
-#     two this project actually uses today, and are long-established FR/LG
-#     numbers.
-#   * The later six are transcribed from general knowledge and have NOT been
-#     checked against a Bulbapedia/Serebii-grade source or against the ROM.
-#     Treat them as approximate. They only feed a "keep fighting or flee"
-#     heuristic, so being a level or two out costs some grinding, not
-#     correctness - but do not build anything precise on them unverified.
+# This replaced a hand-transcribed table whose own comment warned that the
+# later six entries "have NOT been checked against a Bulbapedia/Serebii-grade
+# source or against the ROM" and should be treated as approximate. Checked
+# against the decomp on 2026-09-09: ALL EIGHT were already correct. So the
+# numbers never needed fixing - the provenance did. The warning was costing
+# attention on values that were right, and a hand table can still drift; a
+# generated one cannot.
 #
-# The honest fix for the tail of this table is the one this project always
-# reaches for: read it from RAM. enemy_party is fully readable once a battle
-# starts (that is how the Route 3 freeze was diagnosed), so the first time the
-# agent actually stands in each gym, these can be replaced with measurements.
-# Tracked in the vault as the "guide richness - level table" item.
+# GYM_LEADER_TEAM_LEVELS keeps its (LOWEST, ACE) shape so existing callers are
+# untouched, but note what that shape CANNOT say, and why the full team is now
+# exported alongside it: Lt. Surge leads with VOLTORB 21 and aces RAICHU 24,
+# so Electric attacks are resisted. Ground offers a better type matchup,
+# although a sufficiently prepared Pikachu can still win (verified live).
+# Counter selection needs moves and species as well as the level spread.
+_LEADER_ROWS = json.loads((Path(__file__).resolve().parent.parent
+                           / 'data' / 'firered_gym_leaders.json').read_text())['leaders']
+GYM_LEADER_TEAMS = {name: [(m['species'], m['level']) for m in row['team']]
+                    for name, row in _LEADER_ROWS.items()}
 GYM_LEADER_TEAM_LEVELS = {
-    "Brock": (12, 14),
-    "Misty": (18, 21),
-    "Lt. Surge": (18, 24),
-    "Erika": (24, 29),
-    "Koga": (37, 43),
-    "Sabrina": (37, 43),
-    "Blaine": (40, 47),
-    "Giovanni": (42, 50),
+    name: (min(l for _s, l in team), max(l for _s, l in team))
+    for name, team in GYM_LEADER_TEAMS.items()
 }
 
 
@@ -234,8 +233,6 @@ def species_types(species_id: int) -> tuple:
 # Kanto FireRed playthrough actually uses. A move id outside this table
 # scores as unusable (see choose_move_index) rather than crashing.
 # Generated from pinned pret/pokefirered definitions; never align IDs by hand.
-import json
-from pathlib import Path
 _MOVE_ROWS = json.loads((Path(__file__).resolve().parent.parent / 'data' / 'firered_moves.json').read_text())['moves']
 MOVE_DATA = {int(i): (m['type'], m['power'], m['accuracy']) for i, m in _MOVE_ROWS.items()}
 MOVE_PP = {int(i): m['pp'] for i, m in _MOVE_ROWS.items()}

@@ -1,6 +1,6 @@
 """Independently reload and verify a completed cold_bridge_check run.
 
-Usage: python scripts/verify_badge_run.py RUN_DIRECTORY [RUN_DIRECTORY ...]
+Usage: python scripts/verify_badge_run.py [--badge 2|3] RUN_DIRECTORY [RUN_DIRECTORY ...]
 Only advances neutral frames; never sends gameplay inputs or edits game RAM.
 """
 import json
@@ -15,8 +15,15 @@ from PIL import Image
 from tesserack.emulator import Emulator
 from tesserack.state import StateReader
 
+args = sys.argv[1:]
+expected_badges = 2
+if '--badge' in args:
+    index = args.index('--badge')
+    expected_badges = int(args[index + 1])
+    del args[index:index + 2]
+expected_map = {2: (7, 5), 3: (9, 6)}[expected_badges]
 failed = False
-for directory in sys.argv[1:]:
+for directory in args:
     out = Path(directory)
     e = Emulator('roms/Pokemon - FireRed.gba')
     try:
@@ -25,10 +32,11 @@ for directory in sys.argv[1:]:
         before = reader.read()
         e.step(120)
         after = reader.read()
-        verified = (before.badge_count == after.badge_count == 2
+        verified = (before.badge_count == after.badge_count == expected_badges
+                    and before.badges == after.badges == (1 << expected_badges) - 1
                     and not after.in_battle
-                    and (after.map_bank, after.map_num) == (7, 5))
-        result = dict(verified=verified, badges_before=before.badge_count,
+                    and (after.map_bank, after.map_num) == expected_map)
+        result = dict(verified=verified, expected_badges=expected_badges, badges_before=before.badge_count,
                       badges_after=after.badge_count, location=after.location,
                       in_battle=after.in_battle,
                       party=[dict(species=p.species_name, level=p.level,

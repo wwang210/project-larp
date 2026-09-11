@@ -1,0 +1,153 @@
+{
+  "source": "https://raw.githubusercontent.com/pret/pokefirered/c75f352304d529f6ba92d4f74b9cf8b5c3810788/",
+  "leaders": {
+    "Brock": {
+      "trainer": "sParty_LeaderBrock",
+      "team": [
+        {
+          "species": "GEODUDE",
+          "level": 12
+        },
+        {
+          "species": "ONIX",
+          "level": 14
+        }
+      ]
+    },
+    "Misty": {
+      "trainer": "sParty_LeaderMisty",
+      "team": [
+        {
+          "species": "STARYU",
+          "level": 18
+        },
+        {
+          "species": "STARMIE",
+          "level": 21
+        }
+      ]
+    },
+    "Lt. Surge": {
+      "trainer": "sParty_LeaderLtSurge",
+      "team": [
+        {
+          "species": "VOLTORB",
+          "level": 21
+        },
+        {
+          "species": "PIKACHU",
+          "level": 18
+        },
+        {
+          "species": "RAICHU",
+          "level": 24
+        }
+      ]
+    },
+    "Erika": {
+      "trainer": "sParty_LeaderErika",
+      "team": [
+        {
+          "species": "VICTREEBEL",
+          "level": 29
+        },
+        {
+          "species": "TANGELA",
+          "level": 24
+        },
+        {
+          "species": "VILEPLUME",
+          "level": 29
+        }
+      ]
+    },
+    "Koga": {
+      "trainer": "sParty_LeaderKoga",
+      "team": [
+        {
+          "species": "KOFFING",
+          "level": 37
+        },
+        {
+          "species": "MUK",
+          "level": 39
+        },
+        {
+          "species": "KOFFING",
+          "level": 37
+        },
+        {
+          "species": "WEEZING",
+          "level": 43
+        }
+      ]
+    },
+    "Sabrina": {
+      "trainer": "sParty_LeaderSabrina",
+      "team": [
+        {
+          "species": "KADABRA",
+          "level": 38
+        },
+        {
+          "species": "MR_MIME",
+          "level": 37
+        },
+        {
+          "species": "VENOMOTH",
+          "level": 38
+        },
+        {
+          "species": "ALAKAZAM",
+          "level": 43
+        }
+      ]
+    },
+    "Blaine": {
+      "trainer": "sParty_LeaderBlaine",
+      "team": [
+        {
+          "species": "GROWLITHE",
+          "level": 42
+        },
+        {
+          "species": "PONYTA",
+          "level": 40
+        },
+        {
+          "species": "RAPIDASH",
+          "level": 42
+        },
+        {
+          "species": "ARCANINE",
+          "level": 47
+        }
+      ]
+    },
+    "Giovanni": {
+      "trainer": "sParty_LeaderGiovanni",
+      "team": [
+        {
+          "species": "RHYHORN",
+          "level": 45
+        },
+        {
+          "species": "DUGTRIO",
+          "level": 42
+        },
+        {
+          "species": "NIDOQUEEN",
+          "level": 44
+        },
+        {
+          "species": "NIDOKING",
+          "level": 45
+        },
+        {
+          "species": "RHYHORN",
+          "level": 50
+        }
+      ]
+    }
+  }
+}

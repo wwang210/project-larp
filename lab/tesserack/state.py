@@ -255,6 +255,7 @@ class GameState:
     # Resources
     money: int = 0
     items: dict[int, int] = field(default_factory=dict)
+    story_flags: dict[str, bool] = field(default_factory=dict)
 
     # Battle
     in_battle: bool = False
@@ -414,6 +415,7 @@ class GameState:
             ],
             "badges": self.badges,
             "badge_count": self.badge_count,
+            "story_flags": self.story_flags,
             "money": self.money,
             "in_battle": self.in_battle,
             "is_trainer_battle": self.is_trainer_battle,
@@ -512,6 +514,16 @@ class StateReader:
             badges=self._read_badges(sb1),
             money=self._read_money(sb1, sb2),
             items=self._read_items(sb1, sb2),
+            story_flags={name: bool(self.emu.read_memory(sb1 + Addresses.SB1_FLAGS + flag // 8)
+                                   & (1 << (flag % 8)))
+                               and (name != 'surge_first_switch' or (bank, num) == (9, 6))
+                               and (name != 'vermilion_tree_cut' or (bank, num) == (3, 5))
+                         for name, flag in {'helped_bill': 0x233, 'ss_ticket': 0x234,
+                                            'hm_cut': 0x237, 'recovered_dig': 0x23F,
+                                            'mt_moon_fossil': 0x232,
+                                            'surge_switches': 0x264,
+                                            'surge_first_switch': 0x001,
+                                            'vermilion_tree_cut': 0x012}.items()},
             in_battle=in_battle,
             battle_type=self.emu.read_u32(Addresses.BATTLE_TYPE_FLAGS),
             # Only decoded in-battle: outside one this address holds whatever

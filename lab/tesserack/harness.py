@@ -447,6 +447,28 @@ class Harness:
     def _get_next_task(self, state: GameState):
         """Query LLM for next task."""
         objective = self._get_current_objective()
+        needs_bill = (state.has_cascade_badge and not (state.badges & 4)
+                      and state.story_flags.get('ss_ticket') is False)
+        needs_captain = (state.has_cascade_badge and not (state.badges & 4)
+                         and state.story_flags.get('ss_ticket') is True
+                         and state.story_flags.get('hm_cut') is False
+                         and ('VERMILION CITY' in self._visited_maps or state.map_name.startswith('SSANNE')))
+        needs_rocket = (state.has_cascade_badge and not (state.badges & 4)
+                        and state.story_flags.get('ss_ticket') is True
+                        and state.story_flags.get('recovered_dig') is False)
+        needs_nurse = (state.has_cascade_badge and not (state.badges & 4)
+                       and any(p.current_hp == 0 for p in state.party))
+        if needs_bill:
+            objective = 'Help Bill in Route 25 Sea Cottage and obtain the S.S. Ticket to open Cerulean exits'
+        elif state.has_cascade_badge and not (state.badges & 4):
+            objective = ('Defeat Lt. Surge (Thunder Badge)' if 'VERMILION CITY' in self._visited_maps
+                         else 'Reach Vermilion City')
+        if needs_captain:
+            objective = 'Obtain HM01 Cut from the S.S. Anne Captain before entering Vermilion Gym'
+        if needs_rocket:
+            objective = 'Go through Cerulean City House 2 and defeat the Rocket behind it to open the southbound path'
+        if needs_nurse:
+            objective = 'Heal the fainted party at the Pokemon Center before continuing'
         failure_context = None
         failed_target_map = None
 
@@ -473,6 +495,27 @@ class Harness:
         print(f"[LLM] Response: {response[:100]}...")
 
         task = parse_task(response)
+        if needs_nurse:
+            task = Task(TaskType.TALK, 'Nurse', 'Recover the party before continuing')
+        elif needs_bill:
+            # A verified prerequisite, not an inferred visit or checkpoint credit.
+            task = Task(TaskType.TALK, 'Bill', 'Obtain the S.S. Ticket before leaving Cerulean')
+        elif needs_rocket:
+            task = Task(TaskType.TALK, 'Cerulean Rocket', 'Open the southbound path through the robbed house')
+        elif needs_captain:
+            task = Task(TaskType.TALK, 'SS Anne Captain', 'Obtain HM01 Cut for the gym entrance')
+        elif (state.has_cascade_badge and not (state.badges & 4)
+              and state.story_flags.get('hm_cut') is True
+              and not any(any(m == 15 for m, _ in p.moves) for p in state.party)):
+            task = Task(TaskType.USE_ITEM, 'HM01 Cut', 'Teach Cut into an empty compatible move slot')
+        elif (state.has_cascade_badge and not (state.badges & 4)
+              and state.story_flags.get('recovered_dig') is True
+              and (('VERMILION CITY' not in self._visited_maps and state.map_bank != 9)
+                   or state.map_name.startswith('SSANNE'))):
+            task = Task(TaskType.NAVIGATE, 'Vermilion City', 'Continue south after opening the robbed-house path')
+        elif (state.has_cascade_badge and not (state.badges & 4)
+              and state.story_flags.get('hm_cut') is True):
+            task = Task(TaskType.BATTLE, 'Lt. Surge', 'Prepare the party, open the switches, and earn Thunder Badge')
         if task:
             task.status = TaskStatus.ACTIVE
             task.budget = self._budget_within_run(
@@ -593,6 +636,8 @@ class Harness:
                                        self.config.task.default_budget * 2))
                     self._backward_streak = 0
             self.current_task = task
+            if task.type == TaskType.TALK and normalize(task.target) in ('BILL', 'SS ANNE CAPTAIN', 'CERULEAN ROCKET', 'NURSE'):
+                task.budget = min(2000, self.config.max_steps - self.total_steps)
             if task.type == TaskType.BATTLE and normalize(task.target) == 'MISTY':
                 task.budget = max(task.budget, min(10000, self.config.max_steps - self.total_steps))
             self.replan_count = 0
@@ -1153,7 +1198,7 @@ class Harness:
         Trainer battles and dialogs are the two things a directions-only
         planner cannot get past on its own (found traversing Viridian Forest
         this session - a battle ending in "X fainted...(A)" froze it). Dialogs
-        are cleared below by tapping A when stuck; battles are fought for real
+        are cleared below by tapping B when stuck; battles are fought for real
         via _handle_trainer_battle.
         """
         if (not state.in_battle and 'POKEMON CENTER 1F' in state.map_name
@@ -1180,6 +1225,10 @@ class Harness:
             self._nav_planner.load_cache()
         self._nav_planner.set_target(*target)
 
+        if getattr(self.emulator, 'forced_switch_pending', lambda: False)():
+            self.emulator.send_out_healthy(
+                lambda: [p.current_hp for p in self.state_reader.read().party])
+            return self.state_reader.read()
         state = self._battle_watchdog(state)
 
         # LATCHED, deliberately. The first version reset this counter whenever
@@ -1196,6 +1245,7 @@ class Harness:
             return self._handle_trainer_battle(state)
 
         action = self._nav_planner.act(state, self.state_reader)
+        field_locked = getattr(self.emulator, 'navigation_ui_active', lambda: False)()
         before = (state.player_x, state.player_y)
         if action:
             self.emulator.press(
@@ -1224,7 +1274,8 @@ class Harness:
         # see _clear_stuck_dialog.
         if (new_state.player_x, new_state.player_y) == before and not new_state.in_battle:
             self._nav_stuck_steps += 1
-            if self._nav_stuck_steps >= 3:
+            if self._nav_stuck_steps >= 3 and (getattr(self, '_legacy_dialog_guard', False) or field_locked or getattr(
+                    self.emulator, 'navigation_ui_active', lambda: False)()):
                 new_state = self._clear_stuck_dialog(new_state)
                 self._nav_stuck_steps = 0
                 # Those stuck steps were almost certainly a text box eating
@@ -1349,6 +1400,37 @@ class Harness:
         prepared = (self._prepare_misty_step(state)
                     if task.type == TaskType.BATTLE and normalize(task.target) == 'MISTY'
                     else None)
+        from .story import needs_fossil_interaction
+        if task.type == TaskType.BATTLE and normalize(task.target) == 'LT SURGE':
+            from .story import surge_step
+            prepared = surge_step(self, state)
+        elif task.type == TaskType.USE_ITEM and normalize(task.target) == 'HM01 CUT':
+            if not getattr(task, '_cut_attempted', False):
+                task._cut_attempted = True
+                self.emulator.teach_cut_empty_slot(self.state_reader.read)
+            prepared = self.state_reader.read()
+        elif task.type == TaskType.TALK and normalize(task.target) == 'BILL':
+            from .story import help_bill_step
+            prepared = help_bill_step(self, state)
+        elif task.type == TaskType.TALK and normalize(task.target) == 'SS ANNE CAPTAIN':
+            from .story import captain_step
+            prepared = captain_step(self, state)
+        elif task.type == TaskType.TALK and normalize(task.target) == 'CERULEAN ROCKET':
+            from .story import rocket_step
+            prepared = rocket_step(self, state)
+        elif task.type == TaskType.TALK and normalize(task.target) == 'NURSE':
+            from .story import nurse_step
+            prepared = nurse_step(self, state)
+        elif needs_fossil_interaction(self, state):
+            from .story import fossil_step
+            prepared = fossil_step(self, state)
+        elif (task.type == TaskType.NAVIGATE and normalize(task.target) == 'VERMILION CITY'
+              and state.story_flags.get('recovered_dig') is True):
+            from .story import vermilion_step
+            prepared = vermilion_step(self, state)
+        elif task.type == TaskType.NAVIGATE and normalize(task.target) == 'VERMILION CITY GYM':
+            from .story import vermilion_gym_step
+            prepared = vermilion_gym_step(self, state)
         if task.status != TaskStatus.ACTIVE:
             return
         if prepared is not None:
@@ -1863,6 +1945,11 @@ class Harness:
         if has_counter and not counters.intersection(battle.species_types(lead.species_id)):
             return False  # fighting with Mankey does not train the waiting Pikachu
         threshold = max(battle.GYM_LEADER_TEAM_LEVELS[leader]) + 2
+        if leader == 'Lt. Surge':
+            from .story import surge_counter
+            plan = surge_counter(state)
+            if plan is not None:
+                threshold = plan[2]
         if leader == 'Misty' and lead.species_id == 25:
             threshold = max(threshold, 26)
         return lead.level < threshold
@@ -1955,21 +2042,21 @@ class Harness:
 
     def _observe_progress(self, state):
         """Observe existing state/cache only; never advance or navigate the game."""
-        from .progress import misty_readiness
+        from .progress import next_gym_readiness
         planner = getattr(self, '_nav_planner', None)
         region = planner._region((state.map_bank, state.map_num),
                                  state.player_x, state.player_y) if planner else None
         pending = getattr(self, '_counter_heal_pending', False)
         task = getattr(self, 'current_task', None)
-        misty = task is not None and task.target == 'Misty'
+        gym = task is not None and normalize(task.target) in ('MISTY', 'LT SURGE')
         activity = ('battle' if state.in_battle else
-                    'healing_trip' if misty and pending else
-                    'training' if misty and getattr(self, '_counter_training', False) else
-                    'gym_approach' if misty else 'navigation')
+                    'healing_trip' if gym and pending else
+                    'training' if gym and getattr(self, '_counter_training', False) else
+                    'gym_approach' if gym else 'navigation')
         self.metrics.progress.observe(
             self.total_steps, state, region,
-            misty_readiness(state, self.config.train_when_underleveled,
-                            pending, getattr(self, '_misty_losses', 0)), activity)
+            next_gym_readiness(state, self.config.train_when_underleveled,
+                            pending, getattr(self, '_surge_losses' if state.has_cascade_badge else '_misty_losses', 0)), activity)
 
     def _finalize(self, success: bool):
         """Finalize the run."""

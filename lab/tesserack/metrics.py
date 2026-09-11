@@ -293,7 +293,7 @@ class MetricsLogger:
             print(f"  Current location: {current['location']}")
             print(f"  Confirmed badges: {current['badge_count']} "
                   f"(gained bitmask: {self.run_metrics.progress['badges_gained']})")
-            print(f"  Misty readiness: {current['gym_readiness']}")
+            print(f"  Next gym readiness: {current['gym_readiness']}")
         print(f"  LLM calls: {self.run_metrics.total_llm_calls}")
         print(f"  Deaths: {self.run_metrics.total_deaths}")
         print(f"  Total reward: {self.run_metrics.total_reward:.2f} "

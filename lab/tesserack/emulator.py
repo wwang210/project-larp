@@ -194,6 +194,31 @@ class Emulator:
         self.load_state_bytes(Path(path).read_bytes())
 
     # ---------- video ----------
+    def field_controls_locked(self) -> bool:
+        """FireRed USA: sLockFieldControls, not a guessed no-movement test.
+
+        ROM 0x08069940/4C/58 contains Lock/Unlock/ArePlayerFieldControlsLocked,
+        all referencing 0x03000F9C. Confirmed against ordinary overworld (0)
+        and active scientist dialogue (1) in saved runs.
+        """
+        return self.read_memory(0x03000F9C) == 1
+
+    def navigation_ui_active(self) -> bool:
+        # The captain's wall map runs its own callback without the field
+        # lock byte. Verified by opening/closing that screen in a live save.
+        return self.field_controls_locked() or self.read_u32(0x030030F4) == 0x080C08B5
+
+    def forced_switch_pending(self) -> bool:
+        """Engine party-menu mode, not a faint-count or timeout guess.
+
+        gPartyMenu +8 is menuType; +11 is action. FireRed's IN_BATTLE=1
+        and SEND_OUT=1 were confirmed at the Route 25 forced replacement.
+        Ordinary field, item teaching, and voluntary SHIFT menus do not match.
+        """
+        return (self.read_u32(0x030030F4) == 0x0811EBA1
+                and self.read_memory(0x0203B0A8) & 0xF == 1
+                and self.read_memory(0x0203B0AB) == 1)
+
 
     def screenshot(self) -> np.ndarray:
         """Get current screen as numpy array (240x160 RGB)."""
@@ -530,6 +555,77 @@ class Emulator:
     # than trusting that.
     NURSE_TILE = (7, 2)
     NURSE_STAND_TILE = (7, 4)
+
+    def teach_cut_empty_slot(self, read_state) -> bool:
+        """Teach HM01 to a compatible member with space, verifying the move.
+
+        Menu addresses are FireRed USA 1.0, verified by cursor changes and
+        screenshots. Refuse a full moveset so this cannot erase a battle move.
+        The supported species below are checked against pret's TM/HM data.
+        """
+        state = read_state()
+        if any(any(move == 15 for move, _ in p.moves) for p in state.party):
+            return True
+        compatible = {'RATTATA', 'RATICATE', 'CHARMANDER', 'CHARMELEON', 'CHARIZARD'}
+        slot = next((i for i, p in enumerate(state.party)
+                     if p.species_name in compatible and any(m == 0 for m, _ in p.moves)), None)
+        if state.in_battle or state.items.get(339, 0) < 1 or slot is None:
+            return False
+        def key(button):
+            self.press(button, 8, 12)
+            self.step(120)
+        try:
+            for _ in range(5):
+                key('b')
+            key('start')
+            for _ in range(9):
+                cursor = self.read_memory(0x020370F4)
+                if cursor == 2:
+                    break
+                key('up' if cursor > 2 else 'down')
+            key('a')
+            if self.read_u32(0x030030F4) != 0x08107EE1:
+                return False
+            for _ in range(3):
+                if self.read_u16(0x0203AD02) == 1:  # key-items pocket
+                    break
+                key('left')
+            if self.read_u16(0x0203AD02) != 1:
+                return False
+            sb1 = self.read_u32(0x03005008)
+            items = [self.read_u16(sb1 + 0x3B8 + i * 4) for i in range(30)]
+            if 364 not in items:
+                return False
+            target = items.index(364)
+            for _ in range(31):
+                cursor = self.read_u16(0x0203AD06) + self.read_u16(0x0203AD0C)
+                if cursor == target:
+                    break
+                key('up' if cursor > target else 'down')
+            key('a')
+            key('a')  # OPEN TM CASE
+            if self.read_u32(0x030030F4) != 0x08131865:
+                return False
+            # HM01 sorts first. List menus clamp at the first row.
+            for _ in range(sum(1 for item in state.items if 289 <= item <= 346) + 1):
+                key('up')
+            key('a')
+            key('a')  # USE -> party selector
+            if self.read_u32(0x030030F4) != 0x0811EBA1:
+                return False
+            for _ in range(8):
+                cursor = self.read_memory(0x0203B0A9)
+                if cursor == slot:
+                    break
+                key('up' if cursor > slot else 'down')
+            for _ in range(12):
+                if any(m == 15 for m, _ in read_state().party[slot].moves):
+                    return True
+                key('a')
+            return False
+        finally:
+            for _ in range(8):
+                key('b')
 
     def set_party_lead(self, slot, party_species) -> bool:
         """Move an overworld party member into slot zero using SWITCH.

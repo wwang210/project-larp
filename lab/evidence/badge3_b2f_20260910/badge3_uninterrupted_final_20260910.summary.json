@@ -1,0 +1,606 @@
+{
+  "seed": 42,
+  "steps": 6000,
+  "cold_cache": true,
+  "legacy_dialog_guard": false,
+  "success": false,
+  "target_checkpoint": 13,
+  "step_budget": 6000,
+  "elapsed_seconds": 225.35,
+  "fixture": "/source/runs/instrumented_seed42_20260909/42/verified.state",
+  "fixture_sha256": "57f3861efc92b1c1c7af9c99ce69c1bf13537ddbb01fc812f7b5a933c348073c",
+  "source_sha256": {
+    "tesserack/__init__.py": "fb396f35b1da93ec1806c2e719cde4f42dd00bc5523027de76865e6190f5261c",
+    "tesserack/battle.py": "0a7ed522e2961c0a030f35e19b2cda72fd935e53471d3c5a8009eddf49b23b59",
+    "tesserack/bundles.py": "2897fc1407a7eae34dbeedcee702fb475031d5cc8fac5685178e0c993ec9c988",
+    "tesserack/config.py": "15bebbfe1aa955fa06f376de953a18a5a201184015ab401c7414ccbd969f9ba0",
+    "tesserack/debug_snapshot.py": "db1062e1ef1e7ae38d6e053441d542a653606df78dbd299909c3ebfd2da35293",
+    "tesserack/emulator.py": "73c868765a7560947797794ae8b7f8842abebe9261d4d781af73a2734a8242f9",
+    "tesserack/encounters.py": "312e982cfa940c96f04a7fe0d2f96c45f7d27fd1bc58cd6ddf0996838432d27c",
+    "tesserack/frontier.py": "87b63f8b59b44ada1e5238477c150c6a56bb158a1fa68eb8a985681e84a854fa",
+    "tesserack/harness.py": "04703d65b9f1b6ad920fdec917bbe227c8d88a22a80f8380c6a8930ae95d7b23",
+    "tesserack/llm.py": "1144bde5f676829b38b07bbe57e4a11ba12033c77720ac6f3a6530523875ba15",
+    "tesserack/metrics.py": "17db5d22b2267dfab443e4ab465e325410c89bf186f9d13f4b47e18b86b46ab7",
+    "tesserack/policy.py": "1bf297f21ba6410d28d24eeacaffd5cb50dede6a5d4bbb15a8a73ba9150ed6db",
+    "tesserack/progress.py": "79ce0d20e3900220c7d05a09393ce0268be707cd3f791b2bab4f662ccb3ed927",
+    "tesserack/server.py": "29d11e861e1daef98003e013d69aed8a1f82e629da1a109f88500f7105d06bb8",
+    "tesserack/state.py": "343868eb2ee70ffca36329a6c77eafa2d2ec30fe74167dd01bf7336087fa22bc",
+    "tesserack/story.py": "7f29f543b148856a70c9458518e595d35f4acab81c08e5dc3defb1ec846f2325",
+    "tesserack/tasks.py": "9f9a58744f48a1c8508674ee7cbd31b99cf73ec0df9d9a5d7262b2b0e5522a21",
+    "tesserack/unit_tests.py": "1ad8b2220fdca6d2c07c5052300e599a0229c746653017c3bd5ccd929b3d0dc4",
+    "tesserack/vectorized.py": "6ced91e8e1b327a369555170e961454c87b3965669be135052f77f39eedef933"
+  },
+  "initial": {
+    "location": "CERULEAN CITY GYM (9, 6)",
+    "badges": 2,
+    "party": [
+      [
+        "PIKACHU",
+        26
+      ],
+      [
+        "CATERPIE",
+        6
+      ],
+      [
+        "CHARMANDER",
+        17
+      ],
+      [
+        "KAKUNA",
+        4
+      ],
+      [
+        "MANKEY",
+        15
+      ],
+      [
+        "RATTATA",
+        3
+      ]
+    ]
+  },
+  "progress": {
+    "current": {
+      "step": 6000,
+      "location": {
+        "map": "ROUTE 25",
+        "bank": 3,
+        "number": 44,
+        "x": 13,
+        "y": 4,
+        "region": [
+          -7,
+          3
+        ]
+      },
+      "confirmed_badges": 3,
+      "badge_count": 2,
+      "in_battle": false,
+      "gym_readiness": {
+        "leader": "Lt. Surge",
+        "ready": false,
+        "assessment": "preparation_policy",
+        "counter": {
+          "slot": 0,
+          "species": "PIKACHU",
+          "level": 29,
+          "target_level": 28,
+          "hp": 68,
+          "max_hp": 68
+        },
+        "blockers": [
+          "healing_needed"
+        ],
+        "prerequisites": {
+          "helped_bill": false,
+          "ss_ticket": false,
+          "hm_cut": false,
+          "recovered_dig": false,
+          "mt_moon_fossil": true,
+          "surge_switches": false,
+          "surge_first_switch": false,
+          "vermilion_tree_cut": false
+        }
+      },
+      "activity": "navigation",
+      "story_flags": {
+        "helped_bill": false,
+        "ss_ticket": false,
+        "hm_cut": false,
+        "recovered_dig": false,
+        "mt_moon_fossil": true,
+        "surge_switches": false,
+        "surge_first_switch": false,
+        "vermilion_tree_cut": false
+      }
+    },
+    "initial_badges": 3,
+    "badges_gained": 0,
+    "region_transitions": 9,
+    "observed_steps": 6000,
+    "unchanged_position_steps": 138,
+    "steps_by_activity": {
+      "navigation": 5944,
+      "battle": 56
+    },
+    "top_positions": [
+      {
+        "map": "ROUTE 25",
+        "x": 18,
+        "y": 4,
+        "steps": 504
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 12,
+        "y": 5,
+        "steps": 502
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 17,
+        "y": 4,
+        "steps": 501
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 15,
+        "y": 4,
+        "steps": 500
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 16,
+        "y": 4,
+        "steps": 500
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 19,
+        "y": 4,
+        "steps": 500
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 11,
+        "y": 5,
+        "steps": 500
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 12,
+        "y": 4,
+        "steps": 277
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 20,
+        "y": 4,
+        "steps": 254
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 13,
+        "y": 4,
+        "steps": 250
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 14,
+        "y": 4,
+        "steps": 250
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 15,
+        "y": 5,
+        "steps": 250
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 14,
+        "y": 5,
+        "steps": 250
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 13,
+        "y": 5,
+        "steps": 250
+      },
+      {
+        "map": "ROUTE 25",
+        "x": 10,
+        "y": 5,
+        "steps": 250
+      },
+      {
+        "map": "ROUTE 24",
+        "x": 11,
+        "y": 25,
+        "steps": 28
+      },
+      {
+        "map": "ROUTE 24",
+        "x": 11,
+        "y": 15,
+        "steps": 17
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 22,
+        "y": 6,
+        "steps": 16
+      },
+      {
+        "map": "CERULEAN CITY GYM",
+        "x": 9,
+        "y": 6,
+        "steps": 13
+      },
+      {
+        "map": "ROUTE 24",
+        "x": 11,
+        "y": 28,
+        "steps": 9
+      }
+    ],
+    "steps_by_location": [
+      {
+        "map": "ROUTE 25",
+        "bank": 3,
+        "number": 44,
+        "region": [
+          -7,
+          3
+        ],
+        "steps": 5587
+      },
+      {
+        "map": "ROUTE 24",
+        "bank": 3,
+        "number": 43,
+        "region": [
+          -7,
+          42
+        ],
+        "steps": 192
+      },
+      {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "region": [
+          -7,
+          20
+        ],
+        "steps": 144
+      },
+      {
+        "map": "CERULEAN CITY GYM",
+        "bank": 7,
+        "number": 5,
+        "region": [
+          1,
+          3
+        ],
+        "steps": 63
+      },
+      {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 9
+      },
+      {
+        "map": "CERULEAN CITY GYM",
+        "bank": 7,
+        "number": 5,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 24",
+        "bank": 3,
+        "number": 43,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 25",
+        "bank": 3,
+        "number": 44,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "region": null,
+        "steps": 1
+      }
+    ]
+  },
+  "final": "ROUTE 25 (13, 4)",
+  "badges": 2,
+  "in_battle": false,
+  "story_flags": {
+    "helped_bill": false,
+    "ss_ticket": false,
+    "hm_cut": false,
+    "recovered_dig": false,
+    "mt_moon_fossil": true,
+    "surge_switches": false,
+    "surge_first_switch": false,
+    "vermilion_tree_cut": false
+  },
+  "party": [
+    [
+      "PIKACHU",
+      29,
+      68,
+      68
+    ],
+    [
+      "CATERPIE",
+      6,
+      21,
+      21
+    ],
+    [
+      "CHARMANDER",
+      17,
+      40,
+      40
+    ],
+    [
+      "KAKUNA",
+      4,
+      18,
+      18
+    ],
+    [
+      "MANKEY",
+      15,
+      37,
+      37
+    ],
+    [
+      "RATTATA",
+      3,
+      15,
+      15
+    ]
+  ],
+  "moves": [
+    [
+      [
+        84,
+        30
+      ],
+      [
+        98,
+        30
+      ],
+      [
+        21,
+        20
+      ],
+      [
+        85,
+        12
+      ]
+    ],
+    [
+      [
+        33,
+        35
+      ],
+      [
+        81,
+        40
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    [
+      [
+        10,
+        35
+      ],
+      [
+        45,
+        40
+      ],
+      [
+        52,
+        25
+      ],
+      [
+        232,
+        35
+      ]
+    ],
+    [
+      [
+        106,
+        30
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    [
+      [
+        10,
+        35
+      ],
+      [
+        43,
+        30
+      ],
+      [
+        67,
+        20
+      ],
+      [
+        2,
+        25
+      ]
+    ],
+    [
+      [
+        33,
+        35
+      ],
+      [
+        39,
+        30
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  ],
+  "regions": [
+    [
+      3,
+      3,
+      [
+        -7,
+        20
+      ]
+    ],
+    [
+      3,
+      43,
+      [
+        -7,
+        42
+      ]
+    ],
+    [
+      3,
+      44,
+      [
+        -7,
+        3
+      ]
+    ],
+    [
+      7,
+      3,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      7,
+      5,
+      [
+        1,
+        3
+      ]
+    ]
+  ],
+  "top_positions": [
+    [
+      [
+        "ROUTE 25",
+        18,
+        4
+      ],
+      504
+    ],
+    [
+      [
+        "ROUTE 25",
+        12,
+        5
+      ],
+      502
+    ],
+    [
+      [
+        "ROUTE 25",
+        17,
+        4
+      ],
+      502
+    ],
+    [
+      [
+        "ROUTE 25",
+        15,
+        4
+      ],
+      501
+    ],
+    [
+      [
+        "ROUTE 25",
+        16,
+        4
+      ],
+      500
+    ],
+    [
+      [
+        "ROUTE 25",
+        19,
+        4
+      ],
+      500
+    ],
+    [
+      [
+        "ROUTE 25",
+        11,
+        5
+      ],
+      500
+    ],
+    [
+      [
+        "ROUTE 25",
+        12,
+        4
+      ],
+      277
+    ]
+  ]
+}

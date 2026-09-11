@@ -4093,6 +4093,128 @@ def test_choose_move_skips_status_moves_and_empty_pp():
     assert idx == 3  # Pound - the only damaging move with PP
 
 
+def test_firered_encounters_are_not_the_leafgreen_table():
+    """The trap this data is generated to avoid.
+
+    pokefirered ships FireRed and LeafGreen encounter tables in ONE group,
+    separated only by `base_label`. They disagree exactly where it matters:
+    Route 4 slots 3/4/10/12 are SANDSHREW (pure Ground) in LeafGreen and
+    EKANS (Poison) in FireRed. Read unfiltered, the data says a Ground
+    counter for Lt. Surge is farmable on the road to Cerulean. In FireRed it
+    is not - the nearest Ground type is GEODUDE inside Mt. Moon."""
+    from tesserack.encounters import _AREAS
+    route4 = {m['species'] for m in _AREAS['ROUTE4']['land']['mons']}
+    assert 'EKANS' in route4, route4
+    assert 'SANDSHREW' not in route4, (
+        'this is the LeafGreen table - the generator must filter base_label')
+
+
+def test_counter_type_for_surge_is_ground_not_a_level():
+    """Surge's whole team is Electric, so the counter is a TYPE decision.
+    Ground is both immune to his offence and 2x against it, and must rank
+    first. Misty's counter check guards against the scoring collapsing to
+    'whatever resists', which would rank Water against Water."""
+    from tesserack.encounters import counter_types_for
+    from tesserack.battle import TYPE_CHART, GYM_LEADER_TYPES
+    assert counter_types_for('Lt. Surge')[0] == 'ground'
+    assert counter_types_for('Misty')[0] == 'grass'
+    assert counter_types_for('Nobody') == []
+
+    # The top pick must always earn BOTH halves: 2x against the leader's type
+    # AND taking no more than neutral damage from it. Asserting the property
+    # rather than a remembered name - an earlier version of this test guessed
+    # 'water' for Brock, which is only the naive super-effective answer and
+    # ignores that FIGHTING also resists Rock (the ranking is right, the
+    # guess was wrong).
+    for leader in ('Brock', 'Misty', 'Lt. Surge', 'Erika'):
+        top = counter_types_for(leader)[0]
+        leader_type = GYM_LEADER_TYPES[leader]
+        assert TYPE_CHART[top].get(leader_type) == 2, (leader, top)
+        assert TYPE_CHART[leader_type].get(top, 1.0) <= 1.0, (leader, top)
+
+
+def test_ground_farming_area_before_badge_three():
+    """Which area to send the agent to, and which to ignore.
+
+    DIGLETTS_CAVE_B1F is by far the richest Ground area (10/12 DIGLETT), but
+    it sits behind Route 11 or a Cut tree, so it is unreachable before
+    Vermilion. Restricted to pre-badge-3 maps the answer is Mt. Moon 1F,
+    which the agent already walks through on the way to Cerulean."""
+    from tesserack.encounters import areas_for_type, best_area_for_type
+    reachable = {'ROUTE1', 'ROUTE2', 'ROUTE3', 'ROUTE4', 'ROUTE22', 'ROUTE24',
+                 'ROUTE25', 'ROUTE5', 'ROUTE6', 'VIRIDIAN_FOREST',
+                 'MT_MOON_1F', 'MT_MOON_B1F', 'MT_MOON_B2F'}
+    ranked = areas_for_type('ground', reachable)
+    assert [r['area'] for r in ranked] == ['MT_MOON_1F', 'MT_MOON_B2F'], ranked
+    best = best_area_for_type('ground', reachable)
+    assert best['species'] == ['GEODUDE'] and best['field'] == 'land'
+    assert best['slots'] == 3 and best['total_slots'] == 12
+
+    # Unrestricted, Diglett's Cave outranks Mt. Moon - so the restriction is
+    # doing real work, not decoration.
+    everywhere = {r['area'] for r in areas_for_type('ground')}
+    assert 'DIGLETTS_CAVE_B1F' in everywhere
+    assert best_area_for_type('ground')['area'] != 'MT_MOON_1F'
+
+
+def test_party_has_type_stops_the_farming():
+    from tesserack.encounters import party_has_type
+
+    class Mon:
+        def __init__(self, sid): self.species_id = sid
+
+    assert not party_has_type([Mon(25), Mon(4)], 'ground')   # Pikachu, Charmander
+    assert party_has_type([Mon(25), Mon(74)], 'ground')      # Geodude is rock/ground
+
+
+def test_gym_leader_teams_match_the_pinned_decomp():
+    """Pins every Kanto leader's party against pret/pokefirered.
+
+    The old table was hand-transcribed and its own comment warned the later
+    six were unverified and "approximate". Checked against the decomp on
+    2026-09-09 they were all correct - so the warning was costing attention
+    on right answers while the table could still silently drift. It is now
+    generated (scripts/generate_gym_leader_data.py); this test is what stops
+    a regeneration or hand-edit from moving a number unnoticed."""
+    from tesserack.battle import GYM_LEADER_TEAMS, GYM_LEADER_TEAM_LEVELS
+    expected = {
+        'Brock': [('GEODUDE', 12), ('ONIX', 14)],
+        'Misty': [('STARYU', 18), ('STARMIE', 21)],
+        'Lt. Surge': [('VOLTORB', 21), ('PIKACHU', 18), ('RAICHU', 24)],
+        'Erika': [('VICTREEBEL', 29), ('TANGELA', 24), ('VILEPLUME', 29)],
+        'Koga': [('KOFFING', 37), ('MUK', 39), ('KOFFING', 37), ('WEEZING', 43)],
+        'Sabrina': [('KADABRA', 38), ('MR_MIME', 37), ('VENOMOTH', 38),
+                    ('ALAKAZAM', 43)],
+        'Blaine': [('GROWLITHE', 42), ('PONYTA', 40), ('RAPIDASH', 42),
+                   ('ARCANINE', 47)],
+        'Giovanni': [('RHYHORN', 45), ('DUGTRIO', 42), ('NIDOQUEEN', 44),
+                     ('NIDOKING', 45), ('RHYHORN', 50)],
+    }
+    assert GYM_LEADER_TEAMS == expected
+    # The (lowest, ace) view every existing caller uses stays exactly what the
+    # hand table said, so this change moves provenance and not behaviour.
+    for name, team in expected.items():
+        levels = [lv for _s, lv in team]
+        assert GYM_LEADER_TEAM_LEVELS[name] == (min(levels), max(levels)), name
+
+
+def test_surge_shows_why_a_level_only_view_is_not_enough():
+    """Lt. Surge's team is the case that motivated exporting species at all.
+
+    He leads with VOLTORB 21 and aces RAICHU 24. The level spread the old
+    table exposed, (18, 24), cannot say that both are ELECTRIC - so a counter
+    chosen from levels alone would miss the resistance matchup. Anything
+    picking a type counter must also consider species and moves."""
+    from tesserack.battle import GYM_LEADER_TEAMS, GYM_LEADER_TEAM_LEVELS
+    team = GYM_LEADER_TEAMS['Lt. Surge']
+    assert max(team, key=lambda m: m[1]) == ('RAICHU', 24)
+    assert team[0] == ('VOLTORB', 21)
+    # The level view is genuinely lossy: these two leaders share a spread but
+    # need completely different counters.
+    assert GYM_LEADER_TEAM_LEVELS['Koga'] == GYM_LEADER_TEAM_LEVELS['Sabrina']
+    assert GYM_LEADER_TEAMS['Koga'] != GYM_LEADER_TEAMS['Sabrina']
+
+
 def test_move_data_ids_match_the_firered_move_table():
     """The five Gen-3 move IDs that were wrong until 2026-09-05.
 

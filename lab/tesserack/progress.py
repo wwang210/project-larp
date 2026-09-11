@@ -52,6 +52,43 @@ def misty_readiness(state, training_enabled, heal_pending=False, losses=0):
     return result
 
 
+def next_gym_readiness(state, training_enabled, heal_pending=False, losses=0):
+    if not state.has_cascade_badge:
+        return misty_readiness(state, training_enabled, heal_pending, losses)
+    if not (state.badges & 4):
+        from .story import surge_counter
+        result = dict(leader='Lt. Surge', ready=False, assessment='preparation_policy',
+                      counter=None, blockers=[], prerequisites=dict(state.story_flags))
+        plan = surge_counter(state)
+        if plan is None:
+            result['blockers'].append('no_party')
+            return result
+        slot, mon, target = plan
+        attacks = [(mid, pp) for mid, pp in mon.moves if mid in battle.MOVE_DATA
+                   and battle.MOVE_DATA[mid][1] > 0
+                   and battle.type_effectiveness(battle.MOVE_DATA[mid][0], ('electric',)) >= 1]
+        result['counter'] = dict(slot=slot, species=mon.species_name, level=mon.level,
+                                 target_level=target, hp=mon.current_hp, max_hp=mon.max_hp)
+        blockers = result['blockers']
+        if mon.level < target:
+            blockers.append('underleveled' if training_enabled else 'training_disabled')
+        if not attacks:
+            blockers.append('missing_neutral_or_effective_move')
+        if (heal_pending or mon.current_hp * 10 <= mon.max_hp * 7 or mon.status
+                or not any(pp for _, pp in attacks)
+                or ((state.map_bank, state.map_num) != (9, 6) and battle.needs_healing(state.party))):
+            blockers.append('healing_needed')
+        if slot:
+            blockers.append('counter_not_leading')
+        if state.in_battle:
+            blockers.append('in_battle')
+        if losses:
+            blockers.append('gym_loss_limit')
+        result['ready'] = not blockers
+        return result
+    return dict(leader=None, ready=None, assessment='beyond_verified_preparation_support')
+
+
 class ProgressTracker:
     def __init__(self, emit):
         self.emit = emit
@@ -70,7 +107,7 @@ class ProgressTracker:
                         region=list(region) if region is not None else None)
         snapshot = dict(step=step, location=location, confirmed_badges=state.badges,
                         badge_count=state.badge_count, in_battle=state.in_battle,
-                        gym_readiness=readiness, activity=activity)
+                        gym_readiness=readiness, activity=activity, story_flags=dict(state.story_flags))
         if self.initial_badges is None:
             self.initial_badges = state.badges
         previous = self.current
