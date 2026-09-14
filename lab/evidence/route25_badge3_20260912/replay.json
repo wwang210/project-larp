@@ -1,0 +1,10 @@
+{
+  "game": "runs/badge3_uninterrupted_final_20260910/42/latest.state",
+  "game_sha256": "4c387f080b79bd8a5f9362662ce744cfa57ceb49da7136858aa089c856c3e5f9",
+  "runtime": "runs/badge3_uninterrupted_final_20260910/42/latest_runtime.json",
+  "runtime_sha256": "cf3cc4e10c0295a48700a2f83cbf4e37f546c5b1729a161a5530db2147cb5602",
+  "control_steps": 150,
+  "control_final": "ROUTE 25 (12, 5)",
+  "fixed_reached_step": 112,
+  "fixed_final": "ROUTE 25 SEA COTTAGE (7, 9)"
+}

@@ -1,0 +1,1536 @@
+{
+  "seed": 1000,
+  "steps": 15000,
+  "cold_cache": true,
+  "legacy_dialog_guard": false,
+  "success": false,
+  "target_checkpoint": 13,
+  "step_budget": 15000,
+  "elapsed_seconds": 1247.24,
+  "fixture": "data/firered_start_natural.state",
+  "fixture_sha256": "58ac20241a559563596bafeb926e333a1dd71688d2c2ad27a3eebe6b10703ae6",
+  "source_sha256": {
+    "tesserack/__init__.py": "fb396f35b1da93ec1806c2e719cde4f42dd00bc5523027de76865e6190f5261c",
+    "tesserack/battle.py": "0a7ed522e2961c0a030f35e19b2cda72fd935e53471d3c5a8009eddf49b23b59",
+    "tesserack/bundles.py": "2897fc1407a7eae34dbeedcee702fb475031d5cc8fac5685178e0c993ec9c988",
+    "tesserack/config.py": "15bebbfe1aa955fa06f376de953a18a5a201184015ab401c7414ccbd969f9ba0",
+    "tesserack/debug_snapshot.py": "00f725ead2af3396eb2f99b1a73a8697d57e69cffbbfb15c59b13712620e2f60",
+    "tesserack/emulator.py": "73c868765a7560947797794ae8b7f8842abebe9261d4d781af73a2734a8242f9",
+    "tesserack/encounters.py": "312e982cfa940c96f04a7fe0d2f96c45f7d27fd1bc58cd6ddf0996838432d27c",
+    "tesserack/frontier.py": "629d7e45c369168aadf620fdbb09773f72198539a8407233e8d62f11369867de",
+    "tesserack/harness.py": "094d8a3638340f68b1bf0ffeda28ac2e5870a4074e4d0bd4415d04509279b2c5",
+    "tesserack/llm.py": "1144bde5f676829b38b07bbe57e4a11ba12033c77720ac6f3a6530523875ba15",
+    "tesserack/metrics.py": "17db5d22b2267dfab443e4ab465e325410c89bf186f9d13f4b47e18b86b46ab7",
+    "tesserack/policy.py": "1bf297f21ba6410d28d24eeacaffd5cb50dede6a5d4bbb15a8a73ba9150ed6db",
+    "tesserack/progress.py": "79ce0d20e3900220c7d05a09393ce0268be707cd3f791b2bab4f662ccb3ed927",
+    "tesserack/server.py": "29d11e861e1daef98003e013d69aed8a1f82e629da1a109f88500f7105d06bb8",
+    "tesserack/state.py": "343868eb2ee70ffca36329a6c77eafa2d2ec30fe74167dd01bf7336087fa22bc",
+    "tesserack/story.py": "7f29f543b148856a70c9458518e595d35f4acab81c08e5dc3defb1ec846f2325",
+    "tesserack/tasks.py": "9f9a58744f48a1c8508674ee7cbd31b99cf73ec0df9d9a5d7262b2b0e5522a21",
+    "tesserack/unit_tests.py": "1ad8b2220fdca6d2c07c5052300e599a0229c746653017c3bd5ccd929b3d0dc4",
+    "tesserack/vectorized.py": "6ced91e8e1b327a369555170e961454c87b3965669be135052f77f39eedef933"
+  },
+  "initial": {
+    "location": "PALLET TOWN PLAYERS HOUSE 1F (2, 5)",
+    "badges": 1,
+    "party": [
+      [
+        "MANKEY",
+        12
+      ],
+      [
+        "CATERPIE",
+        4
+      ],
+      [
+        "CHARMANDER",
+        13
+      ],
+      [
+        "KAKUNA",
+        4
+      ],
+      [
+        "PIKACHU",
+        10
+      ]
+    ]
+  },
+  "progress": {
+    "current": {
+      "step": 15000,
+      "location": {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "x": 19,
+        "y": 26,
+        "region": [
+          -7,
+          20
+        ]
+      },
+      "confirmed_badges": 3,
+      "badge_count": 2,
+      "in_battle": false,
+      "gym_readiness": {
+        "leader": "Lt. Surge",
+        "ready": true,
+        "assessment": "preparation_policy",
+        "counter": {
+          "slot": 0,
+          "species": "PIKACHU",
+          "level": 31,
+          "target_level": 28,
+          "hp": 72,
+          "max_hp": 72
+        },
+        "blockers": [],
+        "prerequisites": {
+          "helped_bill": true,
+          "ss_ticket": true,
+          "hm_cut": false,
+          "recovered_dig": true,
+          "mt_moon_fossil": true,
+          "surge_switches": false,
+          "surge_first_switch": false,
+          "vermilion_tree_cut": false
+        }
+      },
+      "activity": "navigation",
+      "story_flags": {
+        "helped_bill": true,
+        "ss_ticket": true,
+        "hm_cut": false,
+        "recovered_dig": true,
+        "mt_moon_fossil": true,
+        "surge_switches": false,
+        "surge_first_switch": false,
+        "vermilion_tree_cut": false
+      }
+    },
+    "initial_badges": 1,
+    "badges_gained": 2,
+    "region_transitions": 182,
+    "observed_steps": 15000,
+    "unchanged_position_steps": 1736,
+    "steps_by_activity": {
+      "navigation": 9476,
+      "battle": 564,
+      "gym_approach": 88,
+      "healing_trip": 1887,
+      "training": 2985
+    },
+    "top_positions": [
+      {
+        "map": "ROUTE 4",
+        "x": 75,
+        "y": 12,
+        "steps": 336
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 75,
+        "y": 13,
+        "steps": 202
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 75,
+        "y": 11,
+        "steps": 191
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 19,
+        "y": 24,
+        "steps": 183
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 19,
+        "y": 25,
+        "steps": 183
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 19,
+        "y": 26,
+        "steps": 182
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 19,
+        "y": 23,
+        "steps": 182
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 76,
+        "y": 12,
+        "steps": 171
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 75,
+        "y": 14,
+        "steps": 125
+      },
+      {
+        "map": "MT MOON B 2F",
+        "x": 29,
+        "y": 28,
+        "steps": 105
+      },
+      {
+        "map": "ROUTE 4",
+        "x": 76,
+        "y": 11,
+        "steps": 102
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 23,
+        "y": 29,
+        "steps": 95
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 20,
+        "y": 29,
+        "steps": 93
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 21,
+        "y": 29,
+        "steps": 93
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 22,
+        "y": 29,
+        "steps": 93
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 24,
+        "y": 29,
+        "steps": 93
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 25,
+        "y": 29,
+        "steps": 93
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 26,
+        "y": 29,
+        "steps": 93
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 19,
+        "y": 22,
+        "steps": 92
+      },
+      {
+        "map": "CERULEAN CITY",
+        "x": 19,
+        "y": 29,
+        "steps": 92
+      }
+    ],
+    "steps_by_location": [
+      {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "region": [
+          -7,
+          20
+        ],
+        "steps": 4781
+      },
+      {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "region": [
+          30,
+          8
+        ],
+        "steps": 3601
+      },
+      {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "region": [
+          15,
+          27
+        ],
+        "steps": 1864
+      },
+      {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "region": [
+          2,
+          8
+        ],
+        "steps": 1297
+      },
+      {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 362
+      },
+      {
+        "map": "ROUTE 25",
+        "bank": 3,
+        "number": 44,
+        "region": [
+          -7,
+          3
+        ],
+        "steps": 347
+      },
+      {
+        "map": "ROUTE 24",
+        "bank": 3,
+        "number": 43,
+        "region": [
+          -7,
+          42
+        ],
+        "steps": 324
+      },
+      {
+        "map": "VERMILION CITY",
+        "bank": 3,
+        "number": 5,
+        "region": [
+          3,
+          9
+        ],
+        "steps": 189
+      },
+      {
+        "map": "ROUTE 25 SEA COTTAGE",
+        "bank": 30,
+        "number": 0,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 179
+      },
+      {
+        "map": "VIRIDIAN FOREST",
+        "bank": 1,
+        "number": 0,
+        "region": [
+          3,
+          13
+        ],
+        "steps": 148
+      },
+      {
+        "map": "CERULEAN CITY GYM",
+        "bank": 7,
+        "number": 5,
+        "region": [
+          1,
+          3
+        ],
+        "steps": 139
+      },
+      {
+        "map": "ROUTE 3",
+        "bank": 3,
+        "number": 21,
+        "region": [
+          -7,
+          10
+        ],
+        "steps": 137
+      },
+      {
+        "map": "CERULEAN CITY BIKE SHOP",
+        "bank": 7,
+        "number": 6,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 130
+      },
+      {
+        "map": "VIRIDIAN CITY",
+        "bank": 3,
+        "number": 1,
+        "region": [
+          -7,
+          24
+        ],
+        "steps": 129
+      },
+      {
+        "map": "CERULEAN CITY POKEMON CENTER 2F",
+        "bank": 7,
+        "number": 4,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 123
+      },
+      {
+        "map": "CERULEAN CITY HOUSE 4",
+        "bank": 7,
+        "number": 8,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 106
+      },
+      {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "region": [
+          2,
+          2
+        ],
+        "steps": 104
+      },
+      {
+        "map": "CERULEAN CITY HOUSE 3",
+        "bank": 7,
+        "number": 2,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 102
+      },
+      {
+        "map": "CERULEAN CITY HOUSE 5",
+        "bank": 7,
+        "number": 9,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 100
+      },
+      {
+        "map": "CERULEAN CITY MART",
+        "bank": 7,
+        "number": 7,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 86
+      },
+      {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "region": [
+          24,
+          36
+        ],
+        "steps": 69
+      },
+      {
+        "map": "ROUTE 1",
+        "bank": 3,
+        "number": 19,
+        "region": [
+          -5,
+          -7
+        ],
+        "steps": 64
+      },
+      {
+        "map": "UNDERGROUND PATH NORTH SOUTH TUNNEL",
+        "bank": 1,
+        "number": 31,
+        "region": [
+          1,
+          2
+        ],
+        "steps": 58
+      },
+      {
+        "map": "SSANNE 2F CORRIDOR",
+        "bank": 1,
+        "number": 6,
+        "region": [
+          1,
+          2
+        ],
+        "steps": 51
+      },
+      {
+        "map": "ROUTE 6",
+        "bank": 3,
+        "number": 24,
+        "region": [
+          2,
+          5
+        ],
+        "steps": 49
+      },
+      {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "region": [
+          8,
+          6
+        ],
+        "steps": 46
+      },
+      {
+        "map": "ROUTE 2",
+        "bank": 3,
+        "number": 20,
+        "region": [
+          -4,
+          85
+        ],
+        "steps": 44
+      },
+      {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "region": [
+          4,
+          2
+        ],
+        "steps": 44
+      },
+      {
+        "map": "ROUTE 5",
+        "bank": 3,
+        "number": 23,
+        "region": [
+          7,
+          -7
+        ],
+        "steps": 38
+      },
+      {
+        "map": "CERULEAN CITY HOUSE 1",
+        "bank": 7,
+        "number": 0,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 38
+      },
+      {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "region": [
+          2,
+          3
+        ],
+        "steps": 37
+      },
+      {
+        "map": "SSANNE 1F CORRIDOR",
+        "bank": 1,
+        "number": 5,
+        "region": [
+          1,
+          10
+        ],
+        "steps": 25
+      },
+      {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "region": [
+          3,
+          5
+        ],
+        "steps": 22
+      },
+      {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "region": [
+          16,
+          4
+        ],
+        "steps": 22
+      },
+      {
+        "map": "ROUTE 2",
+        "bank": 3,
+        "number": 20,
+        "region": [
+          -6,
+          -7
+        ],
+        "steps": 20
+      },
+      {
+        "map": "PALLET TOWN",
+        "bank": 3,
+        "number": 0,
+        "region": [
+          2,
+          -7
+        ],
+        "steps": 15
+      },
+      {
+        "map": "UNDERGROUND PATH SOUTH ENTRANCE",
+        "bank": 1,
+        "number": 32,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 11
+      },
+      {
+        "map": "PALLET TOWN PLAYERS HOUSE 1F",
+        "bank": 4,
+        "number": 0,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 9
+      },
+      {
+        "map": "ROUTE 2 VIRIDIAN FOREST SOUTH ENTRANCE",
+        "bank": 15,
+        "number": 0,
+        "region": [
+          1,
+          3
+        ],
+        "steps": 9
+      },
+      {
+        "map": "ROUTE 2 VIRIDIAN FOREST NORTH ENTRANCE",
+        "bank": 15,
+        "number": 3,
+        "region": [
+          1,
+          3
+        ],
+        "steps": 9
+      },
+      {
+        "map": "CERULEAN CITY HOUSE 2",
+        "bank": 7,
+        "number": 1,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 9
+      },
+      {
+        "map": "SSANNE EXTERIOR",
+        "bank": 1,
+        "number": 4,
+        "region": [
+          2,
+          13
+        ],
+        "steps": 9
+      },
+      {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "region": [
+          36,
+          5
+        ],
+        "steps": 8
+      },
+      {
+        "map": "UNDERGROUND PATH NORTH ENTRANCE",
+        "bank": 1,
+        "number": 30,
+        "region": [
+          -7,
+          -7
+        ],
+        "steps": 5
+      },
+      {
+        "map": "MT MOON 1F",
+        "bank": 1,
+        "number": 1,
+        "region": null,
+        "steps": 4
+      },
+      {
+        "map": "PALLET TOWN PLAYERS HOUSE 1F",
+        "bank": 4,
+        "number": 0,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "PALLET TOWN",
+        "bank": 3,
+        "number": 0,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 1",
+        "bank": 3,
+        "number": 19,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "VIRIDIAN CITY",
+        "bank": 3,
+        "number": 1,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 22",
+        "bank": 3,
+        "number": 41,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 2",
+        "bank": 3,
+        "number": 20,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 2 VIRIDIAN FOREST SOUTH ENTRANCE",
+        "bank": 15,
+        "number": 0,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "VIRIDIAN FOREST",
+        "bank": 1,
+        "number": 0,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 2 VIRIDIAN FOREST NORTH ENTRANCE",
+        "bank": 15,
+        "number": 3,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "PEWTER CITY",
+        "bank": 3,
+        "number": 2,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 3",
+        "bank": 3,
+        "number": 21,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 4",
+        "bank": 3,
+        "number": 22,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "MT MOON B 1F",
+        "bank": 1,
+        "number": 2,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "MT MOON B 2F",
+        "bank": 1,
+        "number": 3,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY",
+        "bank": 3,
+        "number": 3,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY HOUSE 3",
+        "bank": 7,
+        "number": 2,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY GYM",
+        "bank": 7,
+        "number": 5,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY POKEMON CENTER 1F",
+        "bank": 7,
+        "number": 3,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 24",
+        "bank": 3,
+        "number": 43,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 25",
+        "bank": 3,
+        "number": 44,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 25 SEA COTTAGE",
+        "bank": 30,
+        "number": 0,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY HOUSE 2",
+        "bank": 7,
+        "number": 1,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 5",
+        "bank": 3,
+        "number": 23,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "UNDERGROUND PATH NORTH ENTRANCE",
+        "bank": 1,
+        "number": 30,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "UNDERGROUND PATH NORTH SOUTH TUNNEL",
+        "bank": 1,
+        "number": 31,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "UNDERGROUND PATH SOUTH ENTRANCE",
+        "bank": 1,
+        "number": 32,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "ROUTE 6",
+        "bank": 3,
+        "number": 24,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "VERMILION CITY",
+        "bank": 3,
+        "number": 5,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "SSANNE EXTERIOR",
+        "bank": 1,
+        "number": 4,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "SSANNE 1F CORRIDOR",
+        "bank": 1,
+        "number": 5,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "SSANNE 2F CORRIDOR",
+        "bank": 1,
+        "number": 6,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY POKEMON CENTER 2F",
+        "bank": 7,
+        "number": 4,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY HOUSE 4",
+        "bank": 7,
+        "number": 8,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY MART",
+        "bank": 7,
+        "number": 7,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY BIKE SHOP",
+        "bank": 7,
+        "number": 6,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY HOUSE 1",
+        "bank": 7,
+        "number": 0,
+        "region": null,
+        "steps": 1
+      },
+      {
+        "map": "CERULEAN CITY HOUSE 5",
+        "bank": 7,
+        "number": 9,
+        "region": null,
+        "steps": 1
+      }
+    ]
+  },
+  "final": "CERULEAN CITY (19, 26)",
+  "badges": 2,
+  "in_battle": false,
+  "story_flags": {
+    "helped_bill": true,
+    "ss_ticket": true,
+    "hm_cut": false,
+    "recovered_dig": true,
+    "mt_moon_fossil": true,
+    "surge_switches": false,
+    "surge_first_switch": false,
+    "vermilion_tree_cut": false
+  },
+  "party": [
+    [
+      "PIKACHU",
+      31,
+      72,
+      72
+    ],
+    [
+      "CATERPIE",
+      4,
+      17,
+      17
+    ],
+    [
+      "CHARMANDER",
+      14,
+      35,
+      35
+    ],
+    [
+      "KAKUNA",
+      4,
+      18,
+      18
+    ],
+    [
+      "MANKEY",
+      17,
+      41,
+      41
+    ],
+    [
+      "RATTATA",
+      3,
+      15,
+      15
+    ]
+  ],
+  "moves": [
+    [
+      [
+        84,
+        30
+      ],
+      [
+        98,
+        30
+      ],
+      [
+        21,
+        20
+      ],
+      [
+        85,
+        15
+      ]
+    ],
+    [
+      [
+        33,
+        35
+      ],
+      [
+        81,
+        40
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    [
+      [
+        10,
+        35
+      ],
+      [
+        45,
+        40
+      ],
+      [
+        52,
+        25
+      ],
+      [
+        232,
+        35
+      ]
+    ],
+    [
+      [
+        106,
+        30
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    [
+      [
+        10,
+        35
+      ],
+      [
+        154,
+        15
+      ],
+      [
+        67,
+        20
+      ],
+      [
+        2,
+        25
+      ]
+    ],
+    [
+      [
+        33,
+        35
+      ],
+      [
+        39,
+        30
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  ],
+  "regions": [
+    [
+      1,
+      0,
+      [
+        3,
+        13
+      ]
+    ],
+    [
+      1,
+      1,
+      [
+        2,
+        2
+      ]
+    ],
+    [
+      1,
+      2,
+      [
+        2,
+        3
+      ]
+    ],
+    [
+      1,
+      2,
+      [
+        16,
+        4
+      ]
+    ],
+    [
+      1,
+      2,
+      [
+        24,
+        36
+      ]
+    ],
+    [
+      1,
+      2,
+      [
+        36,
+        5
+      ]
+    ],
+    [
+      1,
+      3,
+      [
+        2,
+        8
+      ]
+    ],
+    [
+      1,
+      3,
+      [
+        15,
+        27
+      ]
+    ],
+    [
+      1,
+      4,
+      [
+        2,
+        13
+      ]
+    ],
+    [
+      1,
+      5,
+      [
+        1,
+        10
+      ]
+    ],
+    [
+      1,
+      6,
+      [
+        1,
+        2
+      ]
+    ],
+    [
+      1,
+      30,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      1,
+      31,
+      [
+        1,
+        2
+      ]
+    ],
+    [
+      1,
+      32,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      3,
+      0,
+      [
+        2,
+        -7
+      ]
+    ],
+    [
+      3,
+      1,
+      [
+        -7,
+        24
+      ]
+    ],
+    [
+      3,
+      2,
+      [
+        4,
+        2
+      ]
+    ],
+    [
+      3,
+      3,
+      [
+        -7,
+        20
+      ]
+    ],
+    [
+      3,
+      3,
+      [
+        8,
+        6
+      ]
+    ],
+    [
+      3,
+      5,
+      [
+        3,
+        9
+      ]
+    ],
+    [
+      3,
+      19,
+      [
+        -5,
+        -7
+      ]
+    ],
+    [
+      3,
+      20,
+      [
+        -6,
+        -7
+      ]
+    ],
+    [
+      3,
+      20,
+      [
+        -4,
+        85
+      ]
+    ],
+    [
+      3,
+      21,
+      [
+        -7,
+        10
+      ]
+    ],
+    [
+      3,
+      22,
+      [
+        3,
+        5
+      ]
+    ],
+    [
+      3,
+      22,
+      [
+        30,
+        8
+      ]
+    ],
+    [
+      3,
+      23,
+      [
+        7,
+        -7
+      ]
+    ],
+    [
+      3,
+      24,
+      [
+        2,
+        5
+      ]
+    ],
+    [
+      3,
+      43,
+      [
+        -7,
+        42
+      ]
+    ],
+    [
+      3,
+      44,
+      [
+        -7,
+        3
+      ]
+    ],
+    [
+      4,
+      0,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      7,
+      0,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      7,
+      1,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      7,
+      2,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      7,
+      3,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      7,
+      4,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      7,
+      5,
+      [
+        1,
+        3
+      ]
+    ],
+    [
+      7,
+      6,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      7,
+      7,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      7,
+      8,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      7,
+      9,
+      [
+        -7,
+        -7
+      ]
+    ],
+    [
+      15,
+      0,
+      [
+        1,
+        3
+      ]
+    ],
+    [
+      15,
+      3,
+      [
+        1,
+        3
+      ]
+    ],
+    [
+      30,
+      0,
+      [
+        -7,
+        -7
+      ]
+    ]
+  ],
+  "top_positions": [
+    [
+      [
+        "ROUTE 4",
+        75,
+        12
+      ],
+      336
+    ],
+    [
+      [
+        "ROUTE 4",
+        75,
+        13
+      ],
+      202
+    ],
+    [
+      [
+        "ROUTE 4",
+        75,
+        11
+      ],
+      191
+    ],
+    [
+      [
+        "CERULEAN CITY",
+        19,
+        24
+      ],
+      183
+    ],
+    [
+      [
+        "CERULEAN CITY",
+        19,
+        25
+      ],
+      183
+    ],
+    [
+      [
+        "CERULEAN CITY",
+        19,
+        26
+      ],
+      182
+    ],
+    [
+      [
+        "CERULEAN CITY",
+        19,
+        23
+      ],
+      182
+    ],
+    [
+      [
+        "ROUTE 4",
+        76,
+        12
+      ],
+      171
+    ]
+  ]
+}

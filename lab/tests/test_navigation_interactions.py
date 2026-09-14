@@ -64,6 +64,26 @@ class InteractionTests(unittest.TestCase):
         self.assertEqual(self.planner.act(self.state, self.reader), 'a')
         self.assertFalse(self.planner._exhausted_interactions)
 
+    def map_target_with_blocker(self):
+        self.reader.read_warps = lambda: [(30, 0, 2, 1), (3, 1, 0, 2)]
+        self.planner.set_target(30, 0)
+
+    def test_direct_destination_blocker_is_approached_before_unrelated_exit(self):
+        self.map_target_with_blocker()
+        self.assertEqual(self.planner.act(self.state, self.reader), 'a')
+
+    def test_exhausted_direct_destination_blocker_allows_another_exit(self):
+        self.map_target_with_blocker()
+        self.finish_conversation()
+        self.assertEqual(self.planner.act(self.state, self.reader), 'down')
+
+    def test_direct_destination_uses_walkable_detour_before_interaction(self):
+        self.map_target_with_blocker()
+        self.reader.read_walkable_grid = lambda: (
+            {(0, 1), (1, 1), (2, 1), (0, 0), (1, 0), (2, 0), (0, 2)},
+            3 + 2*Addresses.MAP_OFFSET, 3 + 2*Addresses.MAP_OFFSET)
+        self.assertEqual(self.planner.act(self.state, self.reader), 'up')
+
 
 if __name__ == '__main__':
     unittest.main()

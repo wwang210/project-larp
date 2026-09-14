@@ -1373,6 +1373,16 @@ class FrontierPlanner:
                         break
                 nav = walkable - (warp_tiles - goals) - (npc_tiles - goals if local_target else npc_tiles)
                 a = self._path_step((node, exit_id), nav, (px, py), goals, blocked_here)
+                if (a is None and exit_id is not None and (px, py) not in goals
+                        and self._explicit_target is not None
+                        and self._exit_dmap.get((node, exit_id)) == self._explicit_target):
+                    # A camera-culled NPC can appear halfway to a known door.
+                    # Try approaching its interaction before an unrelated exit;
+                    # otherwise leaving its view repeatedly makes the same
+                    # blocked door look reachable again (Route 25 -> Bill).
+                    a = interaction_first_step(interaction_walkable - (warp_tiles - goals),
+                                               (px, py), goals, npc_tiles, blocked_here)
+                    interaction_route = a is not None
                 if a is None and exit_id is not None and (px, py) not in goals:
                     if obstructed_exit is None:
                         obstructed_exit = (exit_id, goals)
