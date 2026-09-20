@@ -1036,6 +1036,7 @@ class Harness:
             battle.species_types(enemy_mon.species_id),
             attacker_level=player_mon.level,
             defender_hp=enemy_mon.current_hp,
+            disabled_move=getattr(self.state_reader, 'read_disabled_move', lambda _: 0)(p_idx),
         )
         self.emulator.fight_with_move(
             move_idx,

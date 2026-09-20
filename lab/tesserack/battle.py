@@ -340,7 +340,7 @@ COMPARABLE_SCORE_RATIO = 0.85
 
 def choose_move_index(attacker_moves: tuple, attacker_types: tuple,
                       defender_types: tuple, attacker_level: Optional[int] = None,
-                      defender_hp: Optional[int] = None) -> int:
+                      defender_hp: Optional[int] = None, *, disabled_move: int = 0) -> int:
     """Index (0-3) of the move to use from `attacker_moves` (a tuple of
     (move_id, pp) as Pokemon.moves stores it) against `defender_types`.
 
@@ -372,12 +372,14 @@ def choose_move_index(attacker_moves: tuple, attacker_types: tuple,
     """
     scored = []  # (slot, move_id, pp, score)
     for i, (move_id, pp) in enumerate(attacker_moves[:4]):
+        if move_id == disabled_move and disabled_move:
+            continue
         scored.append((i, move_id, pp, _score(move_id, pp, attacker_types, defender_types)))
     usable = [t for t in scored if t[3] > 0.0]
 
     if not usable:
         for i, (move_id, pp) in enumerate(attacker_moves[:4]):
-            if pp > 0:
+            if pp > 0 and (not disabled_move or move_id != disabled_move):
                 return i
         return 0
 

@@ -1,0 +1,192 @@
+[
+  {
+    "executor_call": 0,
+    "in_battle": true,
+    "active_slot": 0,
+    "disabled_move": 10,
+    "party_hp": [
+      24,
+      17,
+      38,
+      18,
+      30,
+      15
+    ],
+    "enemy_hp": [
+      29,
+      31,
+      31
+    ]
+  },
+  {
+    "executor_call": 1,
+    "in_battle": true,
+    "active_slot": 0,
+    "disabled_move": 10,
+    "party_hp": [
+      5,
+      17,
+      38,
+      18,
+      30,
+      15
+    ],
+    "enemy_hp": [
+      2,
+      31,
+      31
+    ]
+  },
+  {
+    "executor_call": 2,
+    "in_battle": true,
+    "active_slot": 1,
+    "disabled_move": 0,
+    "party_hp": [
+      0,
+      17,
+      38,
+      18,
+      30,
+      15
+    ],
+    "enemy_hp": [
+      0,
+      31,
+      24
+    ]
+  },
+  {
+    "executor_call": 3,
+    "in_battle": true,
+    "active_slot": 2,
+    "disabled_move": 0,
+    "party_hp": [
+      0,
+      0,
+      29,
+      18,
+      30,
+      15
+    ],
+    "enemy_hp": [
+      0,
+      31,
+      0
+    ]
+  },
+  {
+    "executor_call": 4,
+    "in_battle": true,
+    "active_slot": 2,
+    "disabled_move": 0,
+    "party_hp": [
+      0,
+      0,
+      21,
+      18,
+      30,
+      15
+    ],
+    "enemy_hp": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "executor_call": 5,
+    "in_battle": true,
+    "active_slot": 2,
+    "disabled_move": 0,
+    "party_hp": [
+      0,
+      0,
+      21,
+      18,
+      30,
+      15
+    ],
+    "enemy_hp": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "executor_call": 6,
+    "in_battle": true,
+    "active_slot": 2,
+    "disabled_move": 0,
+    "party_hp": [
+      0,
+      0,
+      21,
+      18,
+      30,
+      15
+    ],
+    "enemy_hp": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "executor_call": 7,
+    "in_battle": true,
+    "active_slot": 2,
+    "disabled_move": 0,
+    "party_hp": [
+      0,
+      0,
+      21,
+      18,
+      30,
+      15
+    ],
+    "enemy_hp": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "executor_call": 8,
+    "in_battle": true,
+    "active_slot": 2,
+    "disabled_move": 0,
+    "party_hp": [
+      0,
+      0,
+      21,
+      18,
+      30,
+      15
+    ],
+    "enemy_hp": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "executor_call": 9,
+    "in_battle": true,
+    "active_slot": 2,
+    "disabled_move": 0,
+    "party_hp": [
+      0,
+      0,
+      21,
+      18,
+      30,
+      15
+    ],
+    "enemy_hp": [
+      0,
+      0,
+      0
+    ]
+  }
+]

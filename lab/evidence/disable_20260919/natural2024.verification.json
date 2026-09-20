@@ -1,0 +1,154 @@
+{
+  "verified": true,
+  "expected_badges": 2,
+  "badges_before": 2,
+  "badges_after": 2,
+  "location": "CERULEAN CITY GYM (9, 6)",
+  "in_battle": false,
+  "party": [
+    {
+      "species": "PIKACHU",
+      "level": 26,
+      "hp": 62,
+      "max_hp": 62,
+      "moves": [
+        [
+          84,
+          28
+        ],
+        [
+          98,
+          30
+        ],
+        [
+          21,
+          20
+        ],
+        [
+          85,
+          13
+        ]
+      ]
+    },
+    {
+      "species": "CATERPIE",
+      "level": 4,
+      "hp": 17,
+      "max_hp": 17,
+      "moves": [
+        [
+          33,
+          35
+        ],
+        [
+          81,
+          40
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "species": "CHARMANDER",
+      "level": 16,
+      "hp": 38,
+      "max_hp": 38,
+      "moves": [
+        [
+          10,
+          35
+        ],
+        [
+          45,
+          40
+        ],
+        [
+          52,
+          25
+        ],
+        [
+          232,
+          35
+        ]
+      ]
+    },
+    {
+      "species": "KAKUNA",
+      "level": 4,
+      "hp": 18,
+      "max_hp": 18,
+      "moves": [
+        [
+          106,
+          30
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "species": "MANKEY",
+      "level": 15,
+      "hp": 37,
+      "max_hp": 37,
+      "moves": [
+        [
+          10,
+          35
+        ],
+        [
+          43,
+          30
+        ],
+        [
+          67,
+          20
+        ],
+        [
+          2,
+          25
+        ]
+      ]
+    },
+    {
+      "species": "RATTATA",
+      "level": 3,
+      "hp": 15,
+      "max_hp": 15,
+      "moves": [
+        [
+          33,
+          35
+        ],
+        [
+          39,
+          30
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    }
+  ]
+}

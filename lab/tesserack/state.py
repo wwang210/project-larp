@@ -100,6 +100,14 @@ class Addresses:
     # MANKEY!" in the same frame.
     ENEMY_PARTY_START = 0x0202402C
 
+    # FireRed battle globals. Verified against the seed 7/2024 Grimer saves:
+    # active player slots 2/0, disabled Ember/Scratch, timer 4/start value 5.
+    BATTLERS_COUNT = 0x02023BCC
+    BATTLER_PARTY_INDEXES = 0x02023BCE
+    BATTLER_POSITIONS = 0x02023BD6
+    DISABLE_STRUCTS = 0x02023E0C
+    DISABLE_STRUCT_SIZE = 0x1C  # pret include/battle.h: struct DisableStruct
+
     # Party Pokemon. Species/moves/exp live in the encrypted substructures at
     # +0x20..+0x4F; the tail fields below are plaintext, which is why level and
     # HP work without decryption.
@@ -579,6 +587,27 @@ class StateReader:
     # into a fence). Signs and NPCs are separate events, handled elsewhere.
     IMPASSABLE_BEHAVIORS = frozenset({0x60})
     NUM_METATILES_IN_PRIMARY = 640
+
+    def read_disabled_move(self, party_slot: int) -> int:
+        """Current player's Disable restriction, never a stale field value.
+
+        Battler positions identify the side; party indexes identify the mon.
+        Disable is temporary battle state, not part of the saved party moves.
+        """
+        if not self.emu.read_memory(0x030030F0 + 0x439) & 2:
+            return 0  # gMain.inBattle: field mode can retain battle scratch RAM
+        count = self.emu.read_memory(Addresses.BATTLERS_COUNT)
+        if count not in (2, 4):
+            return 0
+        for battler in range(count):
+            position = self.emu.read_memory(Addresses.BATTLER_POSITIONS + battler)
+            slot = self.emu.read_u16(Addresses.BATTLER_PARTY_INDEXES + 2 * battler)
+            if position not in (0, 2) or slot != party_slot:
+                continue
+            base = Addresses.DISABLE_STRUCTS + battler * Addresses.DISABLE_STRUCT_SIZE
+            if self.emu.read_memory(base + 0x0B) & 0xF:
+                return self.emu.read_u16(base + 4)
+        return 0
 
     def read_walkable_grid(self):
         """The WHOLE current map's walkability from VMap, for a planner that
