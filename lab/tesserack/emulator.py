@@ -937,6 +937,52 @@ class Emulator:
 
         return party_size() > start_party
 
+    # Evolution scene (src/evolution_scene.c, pinned pokefirered c75f352).
+    # Both addresses read identically from two independent frozen runs
+    # (seeds 7 and 42, 2026-09-21): gMain.callback2 is CB2_EvolutionSceneUpdate
+    # and gTasks[0] runs Task_EvolutionScene. gMain.inBattle stays set for the
+    # whole scene, so every battle and stale-flag path believes it is in a
+    # battle with all enemies fainted - and those paths press B.
+    EVOLUTION_CB2 = 0x080CE711
+    EVOLUTION_TASK_FUNC = 0x080CE8DD
+    TASKS = 0x03005090
+    TASK_SIZE = 0x28
+
+    @staticmethod
+    def evolution_key(task_data) -> str:
+        """The only key that advances the evolution scene without harm.
+
+        B held while the sprites cycle (EVOSTATE_WAIT_CYCLE_MON_SPRITE) CANCELS
+        the evolution; A is ignored there and advances every text box, so A is
+        the default. The one exception is the "Delete a move?" yes/no, where A
+        (cursor starts on YES) opens the move-forget summary: B answers NO,
+        then A answers YES to "Stop learning?", so a move is never deleted.
+        """
+        EVOSTATE_REPLACE_MOVE, MVSTATE_HANDLE_YES_NO, MVSTATE_SHOW_MOVE_SELECT = 22, 4, 5
+        if (task_data is not None and task_data[0] == EVOSTATE_REPLACE_MOVE
+                and task_data[6] == MVSTATE_HANDLE_YES_NO
+                and task_data[7] == MVSTATE_SHOW_MOVE_SELECT):
+            return 'b'
+        return 'a'
+
+    def evolution_scene_active(self) -> bool:
+        return self.read_u32(0x030030F4) == self.EVOLUTION_CB2
+
+    def advance_evolution_scene(self) -> bool:
+        """Press one safe key in an active evolution scene; False if none is up."""
+        if not self.evolution_scene_active():
+            return False
+        data = None
+        for i in range(16):
+            base = self.TASKS + i * self.TASK_SIZE
+            if self.read_u32(base) == self.EVOLUTION_TASK_FUNC and self.read_memory(base + 4):
+                raw = self.read_memory_range(base + 8, 32)
+                data = [int.from_bytes(raw[k:k + 2], 'little', signed=True) for k in range(0, 32, 2)]
+                break
+        self.press(self.evolution_key(data), 8, 12)
+        self.step(30)
+        return True
+
     def resolve_move_learning(self, replacement_slot: int) -> bool:
         """Own the entire level-up learning script, including both yes/no boxes.
 

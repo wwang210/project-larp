@@ -1046,6 +1046,21 @@ class Harness:
         )
         return self.state_reader.read()
 
+    def _evolution_step(self):
+        """Advance a post-battle evolution scene; None when none is showing.
+
+        The scene reads as in_battle with every enemy fainted, so without this
+        the stale-flag watchdog drained it with B (cancelling the evolution),
+        and navigation then pressed only directions at "stopped evolving!",
+        which the scene ignores: 11,588 and 13,083 frozen steps on seeds 7
+        and 42 (2026-09-21), and no Charmander evolved on any seed. It must
+        run before anything else that can press B in the same step.
+        """
+        advance = getattr(self.emulator, 'advance_evolution_scene', None)
+        if advance is None or not advance():
+            return None
+        return self.state_reader.read()
+
     def _clear_stuck_dialog(self, state: GameState) -> GameState:
         """Dismiss aftermath without reopening the adjacent NPC's dialogue.
 
@@ -1202,6 +1217,9 @@ class Harness:
         are cleared below by tapping B when stuck; battles are fought for real
         via _handle_trainer_battle.
         """
+        evolved = self._evolution_step()
+        if evolved is not None:
+            return evolved
         if (not state.in_battle and 'POKEMON CENTER 1F' in state.map_name
                 and battle.needs_healing(state.party)):
             stand = self.emulator.NURSE_STAND_TILE
@@ -1398,11 +1416,15 @@ class Harness:
                 npc = self.state_reader.read_object_template(3)
                 if npc is not None:
                     nav_target = (*nav_target, *npc)
+        evolved = self._evolution_step()
         prepared = (self._prepare_misty_step(state)
-                    if task.type == TaskType.BATTLE and normalize(task.target) == 'MISTY'
+                    if evolved is None and task.type == TaskType.BATTLE
+                    and normalize(task.target) == 'MISTY'
                     else None)
         from .story import needs_fossil_interaction
-        if task.type == TaskType.BATTLE and normalize(task.target) == 'LT SURGE':
+        if evolved is not None:
+            prepared = evolved
+        elif task.type == TaskType.BATTLE and normalize(task.target) == 'LT SURGE':
             from .story import surge_step
             prepared = surge_step(self, state)
         elif task.type == TaskType.USE_ITEM and normalize(task.target) == 'HM01 CUT':
@@ -1877,6 +1899,10 @@ class Harness:
         Returns True if it acted, meaning the caller must re-read state.
         """
         if not state.in_battle:
+            return False
+        # An evolution scene also reads as in_battle; fleeing would press B
+        # and cancel it. The caller's own step advances it (_evolution_step).
+        if getattr(self.emulator, 'evolution_scene_active', lambda: False)():
             return False
 
         active = battle.active_slot(state.party)
